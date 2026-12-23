@@ -63,6 +63,7 @@
 </section>
 
 <footer class="dock">
+  <button class="grip" id="grip" type="button" aria-label="Resize the message box" title="Drag up for a bigger message box, or click to switch between big and small"></button>
   <div class="dock-top">
     <div class="seg" id="seg">
       <button id="modeContinue" class="on" type="button">Ask <span id="selName">…</span></button>
@@ -84,12 +85,12 @@
   <div class="queued" id="queued" hidden></div>
   <div class="attach" id="attach" hidden></div>
   <form class="row" id="form" autocomplete="off">
-    <input id="prompt" type="text" placeholder="What should we do today?" maxlength="20000" title="Paste a screenshot or drop a picture here to show it to your pal">
+    <textarea id="prompt" rows="1" placeholder="What should we do today?" maxlength="20000" title="Option+Enter (Alt+Enter) starts a new line. Paste a screenshot or drop a picture here to show it to your pal"></textarea>
     <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ Send now</button>
     <button class="go" id="go" type="submit">Go!</button>
   </form>
   <div class="hint" id="hint" hidden>Enter queues it for right after this step · Ctrl+Enter (or ⚡) interrupts and sends it now</div>
-  <div class="cwd" id="cwdRow"><label for="cwd">📁 Folder</label><input id="cwd" type="text" placeholder="~/some/project (empty = server default)"></div>
+  <div class="cwd" id="cwdRow"><label for="cwd">📁 Folder</label><input id="cwd" type="text" placeholder="~/some/project (empty = server default)"><button class="chip" id="cwdBtn" type="button" title="Pick a folder you used before" aria-label="Folders you used before" aria-haspopup="menu" hidden>▾</button></div>
 </footer>
 
 <div class="update" id="update" hidden>✨ Claude Pals was updated. <button type="button" id="updateBtn">Refresh</button></div>
@@ -97,6 +98,7 @@
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
 <div class="gmenu" id="themeMenu" hidden></div>
+<div class="gmenu cwdmenu" id="cwdMenu" role="menu" aria-label="Folders you used before" hidden></div>
 <div class="gmenu palmenu" id="palMenu" role="menu" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
