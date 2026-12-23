@@ -237,7 +237,7 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   wrap.innerHTML = `
     ${kid ? '' : '<div class="bubble"></div>'}
     <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}">${petSVG(look, `p${svgN++}`)}</div>
-    <div class="label"><span class="name"></span><br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button>'}</div>
+    <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button>'}</div>
     ${kid ? '' : '<div class="kids"></div>'}`;
   const el = wrap.querySelector('.pet');
   for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
@@ -251,7 +251,7 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   p.vacEl?.addEventListener('click', (e) => { e.stopPropagation(); giveVacation(p); });
   p.bubble?.addEventListener('click', (e) => { e.stopPropagation(); select(p); openLog(); });
   if (!kid) {
-    wrap.addEventListener('click', () => { select(p); poke(p); if ($('shop').hidden) openLog(); else logFocus = null; });
+    wrap.addEventListener('click', (e) => { if (p.action === 'sleep') return togglePalMenu(p, e, wrap); select(p); poke(p); if ($('shop').hidden) openLog(); else logFocus = null; });
     if (pick) select(p);
     scheduleSleep(p);
   }
@@ -317,6 +317,7 @@ function glow(p) {                                                             /
 }
 
 function removePet(p) {
+  if (menuPal === p) closePalMenu();
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
   clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
   p.house?.remove(); p.house = null; layoutHomes();
@@ -327,6 +328,7 @@ function removePet(p) {
   arrangeGroups();
   if (selected === p) {
     const next = [...pets.values()].find((q) => !q.kid) || null;
+    if (next && unreadOf(next).length) $('logpanel').hidden = true;             // (you didn't ask for its mail: leave it unread)
     if (next) select(next); else { selected = null; renderDock(); renderLog(); }
   }
   renderEmpty();
@@ -341,11 +343,12 @@ function setAction(p, action, detail = '') {
   p.status.textContent = text ? (detail ? `${text} ${clip(detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
   if (!p.kid) scheduleSleep(p);
-  if (!p.kid) watchHome(p);
+  if (!p.kid) { watchHome(p); renderUnread(p); }
+  if (menuPal === p && action !== 'sleep') closePalMenu();                     // it woke up by itself
   renderNow();
 }
 // A pal that has been asleep for 2 minutes moves into its little house on the left, so the yard is free for pals that are working.
-// Clicking the house (or sending the pal anything) wakes it and puts it back in front.
+// "Wake up" in the house's menu (or sending the pal anything) wakes it and puts it back in front.
 const HOME_AFTER = 120_000;
 function watchHome(p) {
   clearTimeout(p.homeTimer);
@@ -361,14 +364,14 @@ function goHome(p) {
   if (p === selected) renderDock();
   const h = document.createElement('button');
   h.type = 'button'; h.className = 'house'; h.dataset.species = p.look.species;
-  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">${p.tired ? '🥵' : '💤'}</span><span class="house-name"></span><span class="house-role" hidden></span>`;
+  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">${p.tired ? '🥵' : '💤'}</span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span>`;
   h.querySelector('.house-name').textContent = p.name;
   houseRole(p, h);
   const head = h.querySelector('.house-pet');
   for (const [k, v] of Object.entries(lookVars(p.look))) head.style.setProperty(k, v);
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
-  h.addEventListener('click', () => { select(p); poke(p); });
-  p.house = h;
+  h.addEventListener('click', (e) => togglePalMenu(p, e, h));
+  p.house = h; renderUnread(p);
   $('homes').appendChild(h);
   layoutHomes();
 }
@@ -377,7 +380,7 @@ function houseRole(p, h = p.house) {
   if (!h) return;
   const r = h.querySelector('.house-role');
   r.hidden = !p.role; r.textContent = p.role ? `🏷️ ${p.role}` : '';
-  h.title = `${p.name} is napping${p.role ? ` — ${p.role}` : ''}. Click to wake up.`;
+  h.title = `${p.name} is napping${p.role ? ` — ${p.role}` : ''}. Click to see its log, wake it up or say bye.`;
 }
 // The Sleep button: nap right now, in the house, without waiting for the 2 minutes
 function sendToSleep(p) {
@@ -556,6 +559,7 @@ const HOUSES = {
   bunny: `<svg viewBox="0 0 100 86" class="house-svg"><path d="M2 82 Q6 22 50 20 Q94 22 98 82 Z" fill="#7fd45a" stroke="#23202e" stroke-width="3"/><path d="M14 70 Q20 44 40 36" fill="none" stroke="#a5e783" stroke-width="4" stroke-linecap="round"/><path d="M32 82 V62 a18 18 0 0 1 36 0 V82 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3"/><path d="M78 46 q4-12 8-14 q-1 8 3 14" fill="#ff9f43" stroke="#23202e" stroke-width="2" stroke-linejoin="round"/><path d="M80 44 l-3-8 M84 44 l1-9" stroke="#3fae3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="60" r="4" fill="#fff" stroke="#23202e" stroke-width="1.5"/><circle cx="22" cy="60" r="1.5" fill="#ffd04d"/></svg>`,
   bear: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="70" y="10" width="12" height="22" fill="#9a9aa8" stroke="#23202e" stroke-width="3"/><rect x="10" y="34" width="80" height="46" rx="3" fill="#b9793f" stroke="#23202e" stroke-width="3"/><path d="M10 46h80M10 58h80M10 70h80" stroke="#8a5628" stroke-width="2.5"/><path d="M2 38 L50 8 L98 38 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 80 V60 a14 14 0 0 1 28 0 V80 Z" fill="#3b3350" stroke="#23202e" stroke-width="3"/><path d="M78 80 v-10 q0-3 3-3 h6 q3 0 3 3 v10 Z" fill="#ffc107" stroke="#23202e" stroke-width="2"/><path d="M78 69 q9 4 15 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
 };
+const MAILBOX = `<svg viewBox="0 0 50 62" class="mailbox-svg"><path d="M25 40 V60" stroke="#23202e" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#23202e" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#23202e" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="#5cb8ff" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="#2f6fc4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#23202e" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="#ff5a6e" stroke="#23202e" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 const houseSVG = (species) => HOUSES[species] || HOUSES.cat;
 function scheduleSleep(p) {
   clearTimeout(p.sleepTimer);
@@ -588,7 +592,7 @@ function poke(p) {
 }
 
 function select(p) {
-  if (p !== selected) logFocus = null;
+  if (p !== selected) { logFocus = null; if (selected) selected.newMark = null; }
   selected = p;
   try { if (p && !p.kid) localStorage.setItem(SEL_KEY, p.id); } catch {}
   for (const q of pets.values()) { q.wrap.classList.toggle('selected', q === p); q.house?.classList.toggle('selected', q === p); }
@@ -623,6 +627,7 @@ function renderDock() {
   $('stopBtn').hidden = !(hasSel && selected.busy);
   $('homeBtn').hidden = !hasSel;
   $('groupBtn').hidden = !hasSel;
+  showCount($('logCount'), hasSel ? unreadOf(selected).length : 0);
   $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
   $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
   if (!hasSel || selected !== homeFor) resetHome();
@@ -733,7 +738,7 @@ async function send(now = false) {
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
-    else if (r.mcp) { select(p); $('logpanel').hidden = false; $('shop').hidden = true; renderLog(); }   // /mcp is just a list: the answer lands in the Log
+    else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
     else if (r.queued) say(p, r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
@@ -892,11 +897,60 @@ $('homeBtn').onclick = async () => {
     homeFor = p; $('homeBtn').textContent = `Sure? Bye ${p.name} for good`; $('homeBtn').classList.add('danger');
     homeTimer = setTimeout(resetHome, 3500); return;
   }
-  resetHome();
+  resetHome(); sayBye(p);
+};
+async function sayBye(p) {
   try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
   // Don't wait for the live stream to say so: if it has gone stale the pal would stay on screen until a reload.
   if (pets.get(p.id) === p) removePet(p);
-};
+}
+
+// ---------- the menu of a napping pal: clicking it (or its house) doesn't wake it, you choose what to do ----------
+let menuPal = null, menuEvent = null, byeTimer;
+function closePalMenu() { menuPal = null; clearTimeout(byeTimer); $('palMenu').hidden = true; }
+function togglePalMenu(p, e, anchor) {
+  menuEvent = e;                                                               // (this same click must not count as a click outside the menu)
+  if (menuPal === p) return closePalMenu();
+  closePalMenu(); menuPal = p;
+  const m = $('palMenu');
+  const item = (icon, label, note, onclick) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pm-item', onclick });
+    b.setAttribute('role', 'menuitem');
+    const t = document.createElement('span'); t.append(Object.assign(document.createElement('b'), { textContent: label }), Object.assign(document.createElement('small'), { textContent: note }));
+    b.append(Object.assign(document.createElement('i'), { textContent: icon }), t); return b;
+  };
+  const logs = item('📜', 'View logs', 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
+  logs.append(Object.assign(document.createElement('span'), { className: 'newdot' }));
+  const wake = item('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
+  let sure = false;
+  const bye = item('👋', 'Say bye', 'Ends the session for good', () => {       // two clicks, like the button at the bottom
+    if (sure) { closePalMenu(); sayBye(p); return; }
+    const say = (on) => { sure = on; bye.classList.toggle('danger', on); bye.querySelector('b').textContent = on ? 'Sure? Click again' : 'Say bye'; };
+    say(true); byeTimer = setTimeout(() => say(false), 3500);
+  });
+  m.replaceChildren(Object.assign(document.createElement('div'), { className: 'gm-head', textContent: `💤 ${p.name}` }), logs, wake, bye);
+  m.setAttribute('aria-label', `${p.name} is napping`);
+  m.hidden = false; renderUnread(p);
+  // to the right of both the mouse and the house; on the left when there is no room
+  const r = anchor.getBoundingClientRect(), mouse = e.detail > 0;                // (detail 0: opened with the keyboard)
+  const right = Math.max(r.right, mouse ? e.clientX : 0) + 8, left = Math.min(r.left, mouse ? e.clientX : r.left) - m.offsetWidth - 8;
+  const x = right + m.offsetWidth + 8 <= innerWidth ? right : left;
+  const y = (mouse ? e.clientY : r.top + r.height / 2) - m.offsetHeight / 2;
+  m.style.left = `${Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`;
+  logs.focus({ preventScroll: true });
+}
+document.addEventListener('click', (e) => { if (menuPal && e !== menuEvent && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
+document.addEventListener('keydown', (e) => {
+  if (!menuPal) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); (menuPal.house || $('prompt')).focus({ preventScroll: true }); closePalMenu(); }   // (Esc must not also say no to an approval)
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const items = [...$('palMenu').querySelectorAll('.pm-item')], i = items.indexOf(document.activeElement);
+    e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}, true);
+window.addEventListener('resize', closePalMenu);
+for (const id of ['homes', 'yard']) $(id).addEventListener('scroll', closePalMenu);
 
 // ---------- shop ----------
 // Put a pal's eyes, nose and mouth on its drawing (anything its kind can't wear falls back to its own).
@@ -990,7 +1044,45 @@ $('treat').onclick = () => {
 };
 
 // ---------- log (the server keeps it, so it survives reloads) ----------
-$('logBtn').onclick = () => { $('logpanel').hidden = !$('logpanel').hidden; $('shop').hidden = true; renderLog(); };
+$('logBtn').onclick = () => { if ($('logpanel').hidden) openLog(); else $('logpanel').hidden = true; };
+
+// ---------- unread messages ----------
+// The server marks what a pal says as unread and keeps that, so it survives restarts and is the same in every tab. It is read once
+// you really see it: the pal's own Log is open, scrolled to the end, and you are looking at this page. Until then the pal holds up
+// a flag (in its house: a mailbox) and the Log shows a "New" line above the first message you haven't seen.
+const unreadOf = (p) => p.log.filter((e) => e.unread);
+const atLogEnd = () => { const b = $('entries'); return b.scrollHeight - b.scrollTop - b.clientHeight < 90; };
+const watching = (p) => p === selected && !$('logpanel').hidden && !logFocus && !awayNow();
+function showCount(el, n) { el.hidden = !n; el.textContent = n > 99 ? '99+' : n || ''; el.title = n ? `${n} unread message${n === 1 ? '' : 's'}` : ''; }
+function renderUnread(p) {
+  const n = unreadOf(p).length;
+  showCount(p.wrap.querySelector('.label > .newdot'), n);
+  p.el.toggleAttribute('data-flag', n > 0 && !p.busy);                          // (a working pal has its hands full)
+  if (p.house) { const m = p.house.querySelector('.mailbox'); m.hidden = !n; showCount(m.querySelector('.newdot'), n); }
+  if (menuPal === p) showCount($('palMenu').querySelector('.newdot'), n);
+  if (p === selected) { showCount($('logCount'), n); renderNewBtn(); }
+}
+function renderNewBtn() {                                                      // you scrolled up and something new came in below
+  const n = selected && !selected.kid && !logFocus ? unreadOf(selected).length : 0, b = $('logNew');
+  b.hidden = !n || atLogEnd(); b.textContent = `↓ ${n} new message${n === 1 ? '' : 's'}`;
+}
+function markSeen() {
+  const p = selected; if (!p || p.kid || !watching(p) || !atLogEnd()) return;
+  const news = unreadOf(p); if (!news.length) return;
+  for (const e of news) e.unread = false;
+  renderUnread(p); api('/api/read', { petId: p.id }).catch(() => {});
+}
+$('entries').addEventListener('scroll', () => { markSeen(); renderNewBtn(); });
+$('logNew').onclick = () => { $('entries').scrollTop = $('entries').scrollHeight; };
+window.addEventListener('focus', markSeen);
+document.addEventListener('visibilitychange', markSeen);
+const newLine = Object.assign(document.createElement('div'), { className: 'newline', textContent: 'New' });
+function placeNewLine(p) {
+  const first = p && !logFocus ? p.log.find((e) => e.unread) : null;
+  if (first) p.newMark = first;                                                // it stays there after reading, until you open the Log again
+  const node = p && !logFocus && p.newMark ? logView.nodes[logView.entries.indexOf(p.newMark)] : null;
+  if (!node) newLine.remove(); else if (newLine.nextSibling !== node) node.before(newLine);
+}
 // A pal's long messages start collapsed ("Read more"); what you've opened stays open.
 const expanded = new WeakSet();
 const LONG_MESSAGE = 700;
@@ -1036,7 +1128,12 @@ function entryNode(p, en) {
 let logView = { id: null, entries: [], nodes: [] };
 // ---------- "what is it doing right now" and the log of one helper ----------
 let logFocus = null;        // {id, label, task}: show only this helper's part of the log
-function openLog() { $('logpanel').hidden = false; $('shop').hidden = true; logFocus = null; renderLog(); renderNow(); }
+function openLog() {
+  const p = selected && !selected.kid ? selected : null, closed = $('logpanel').hidden;
+  if (p && closed) p.newMark = null;
+  if (closed || (p && unreadOf(p).length)) logView.id = null;                  // go to the latest message, even if you had scrolled up
+  $('logpanel').hidden = false; $('shop').hidden = true; logFocus = null; renderLog(); renderNow();
+}
 function openHelper(k) {
   if (!k.parent) return;
   select(k.parent);
@@ -1090,7 +1187,9 @@ function renderLog() {
     node.classList.toggle('waiting', !!waiting);
     if (waiting && !btn) node.append(nowButton(p, waiting)); else if (!waiting && btn) btn.remove();
   });
+  placeNewLine(p);
   if (stick) box.scrollTop = box.scrollHeight;
+  markSeen(); renderNewBtn();
 }
 const mdCache = new WeakMap();                                                    // rendered messages, so a busy log doesn't re-parse everything
 let logWide = false; try { logWide = localStorage.getItem('claudePals.logWide') === '1'; } catch {}
@@ -1218,6 +1317,7 @@ const handlers = {
         if (sp.away) leaveForVacation(p);
       }
       p.asks = sp.asks || []; renderAsk(p);
+      renderUnread(p);
       p.locks = sp.locks || []; renderLocks(p);                                   // questions still waiting for you
       if (p.asks.length) { p.preAsk = p.preAsk || { action: 'think', text: '💭 Thinking' }; setAction(p, 'ask'); }
       else if (p.action === 'ask') setAction(p, p.busy ? 'think' : 'idle');
@@ -1264,7 +1364,15 @@ const handlers = {
   vacation(ev) { const p = owner(ev); if (p) leaveForVacation(p); },
   back(ev) { const p = owner(ev); if (!p) return; p.vacEl.hidden = !p.tired; if (ev.ok) glow(p); if (p.action === 'vacation') setAction(p, 'think'); },
   retired(ev) { const p = owner(ev); if (p) removePet(p); },
-  log(ev) { const p = owner(ev); if (!p) return; p.log.push(ev.entry); if (p.log.length > 200) p.log.shift(); if (p === selected) renderLog(); },
+  log(ev) {
+    const p = owner(ev); if (!p) return;
+    if (ev.entry.unread && watching(p) && atLogEnd()) { ev.entry.unread = false; api('/api/read', { petId: p.id }).catch(() => {}); }   // you are reading along
+    if (ev.entry.kind === 'you' && !unreadOf(p).length) p.newMark = null;      // you answered: nothing is new any more
+    p.log.push(ev.entry); if (p.log.length > 200) p.log.shift();
+    if (p === selected) renderLog();
+    renderUnread(p);
+  },
+  read(ev) { const p = owner(ev); if (!p) return; for (const e of p.log) e.unread = false; renderUnread(p); },   // (seen, maybe in another tab)
   init() {},
   ask(ev) {
     const p = owner(ev); if (!p) return;

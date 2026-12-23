@@ -52,7 +52,7 @@ class Tour {
     const start = pal.el.getBoundingClientRect();
     this.layer = el('div', 'tour'); this.spot = el('div', 'tour-spot'); this.actor = el('div', 'tour-actor');
     this.guide = el('div', 'tour-guide'); this.pet = pal.el.cloneNode(false); this.badge = el('div', 'tour-act');
-    this.pet.removeAttribute('style'); this.pet.innerHTML = petSVG(pal.look, 'tour');
+    this.pet.removeAttribute('style'); this.pet.removeAttribute('data-flag'); this.pet.innerHTML = petSVG(pal.look, 'tour');
     for (const [k, v] of Object.entries(lookVars(pal.look))) this.pet.style.setProperty(k, v);
     this.guide.append(this.badge, this.pet);
 

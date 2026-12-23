@@ -59,6 +59,7 @@
     <div class="now-kids" id="nowKids"></div>
   </div>
   <div class="entries" id="entries"></div>
+  <button class="lognew" id="logNew" type="button" hidden></button>
 </section>
 
 <footer class="dock">
@@ -72,10 +73,10 @@
     <button class="chip" id="treat" type="button" title="Costs 5 coins">🍰 Treat</button>
     <button class="chip" id="shopBtn" type="button">🎩 Shop</button>
     <button class="chip" id="themeBtn" type="button" title="Change how the page looks">🎨 Theme</button>
-    <button class="chip" id="logBtn" type="button">📜 Log</button>
+    <button class="chip" id="logBtn" type="button">📜 Log<span class="newdot" id="logCount" hidden></span></button>
     <button class="chip" id="termBtn" type="button" title="Open a normal interactive Claude in Terminal, in this pal's folder (for logging in to MCP servers and other things that need a real terminal)" hidden>⌨️ Terminal</button>
     <button class="chip" id="groupBtn" type="button" title="Put this pal in a group: pals in a group stand and sleep together" hidden>🗂️ Group</button>
-    <button class="chip" id="sleepBtn" type="button" title="Send this pal to nap in its little house (click the house to wake it up). Its session stays." hidden>😴 Sleep</button>
+    <button class="chip" id="sleepBtn" type="button" title="Send this pal to nap in its little house (click the house to see its log or wake it up). Its session stays." hidden>😴 Sleep</button>
     <button class="chip" id="homeBtn" type="button" title="Ends this pal's session and removes it from the yard for good." hidden>👋 Say bye</button>
     <button class="chip danger" id="stopBtn" type="button" hidden>✋ Stop</button>
   </div>
@@ -96,6 +97,7 @@
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
 <div class="gmenu" id="themeMenu" hidden></div>
+<div class="gmenu palmenu" id="palMenu" role="menu" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

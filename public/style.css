@@ -507,3 +507,32 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 .vac b { display: block; font-size: 14px; } .vac small { display: block; font-size: 10.5px; font-weight: 600; opacity: .8; }
 .vac:hover:not(:disabled) { filter: brightness(1.06); } .vac:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .vac:disabled { cursor: default; opacity: .75; }
+
+/* ---------- unread messages: blue dots, the flag a pal holds up, the mailbox at its house, the "New" line in the Log ---------- */
+.newdot { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: #fff; background: #1f78e8; vertical-align: middle; }
+.newdot[hidden], .mailbox[hidden], .lognew[hidden] { display: none; }
+.label > .newdot, .chip > .newdot { margin-left: 6px; }
+
+.pet[data-flag]:is([data-action="idle"], [data-action="sleep"]) .p-flag { display: block; }
+.pet[data-flag]:is([data-action="idle"], [data-action="sleep"]) .armL { transform: rotate(75deg); }
+.flagcloth { transform-origin: 22px 72px; animation: flagwave 1.8s ease-in-out infinite alternate; }
+@keyframes flagwave { from { transform: skewY(-5deg); } to { transform: skewY(6deg) scaleX(.94); } }
+.pet[data-flag][data-action="sleep"] .flagcloth { animation-duration: 4s; }
+
+.mailbox { position: absolute; left: 0; top: 24px; width: 46px; animation: mail 3s ease-in-out infinite; transform-origin: 50% 100%; }
+.mailbox-svg { display: block; width: 100%; overflow: visible; }
+.mailbox .newdot { position: absolute; left: 1px; top: 34px; }
+@keyframes mail { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-7deg); } 90% { transform: rotate(7deg); } 95% { transform: rotate(-4deg); } }
+
+.newline { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--link); }
+.newline::before, .newline::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: currentColor; }
+.lognew { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); border: 0; border-radius: 16px; padding: 5px 14px; font-size: 13px; font-weight: 700; color: #fff; background: #1f78e8; box-shadow: 0 4px 12px var(--shadow); white-space: nowrap; }
+
+.palmenu { width: 210px; }
+.pm-item { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; border-radius: 12px; background: none; padding: 6px 8px; text-align: left; }
+.pm-item:hover, .pm-item:focus-visible { background: var(--chip); }
+.pm-item.danger { background: var(--bad); }
+.pm-item i { font-style: normal; font-size: 19px; }
+.pm-item > span:not(.newdot) { flex: 1; min-width: 0; }
+.pm-item b, .pm-item small { display: block; }
+.pm-item b { font-size: 14px; } .pm-item small { font-size: 11px; color: var(--text-dim); }

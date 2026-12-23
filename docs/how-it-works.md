@@ -19,7 +19,8 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 1. The page posts it to `/api/task`. The server starts `claude -p` in the pal's folder, continuing its earlier session if it has one.
 2. Claude reports each step as a line of JSON. The server turns it into an event, and every open page gets it through `/events`.
 3. If Claude needs permission, the question becomes a card. Your answer goes back on the same stdin, so stdin stays open until the task ends.
-4. Pals and chats are saved to `state.json` in the data folder.
+4. What the pal says is marked unread in the server's log. When a page really shows it to you, it posts to `/api/read`, and every open page drops the mark.
+5. Pals and chats are saved to `state.json` in the data folder.
 
 ## How a pal burns out
 Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.
