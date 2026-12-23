@@ -12,5 +12,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - License: free for noncommercial use, under PolyForm Noncommercial 1.0.0.
 - The first version of Claude Pals.
 
+### Changed
+- New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
+
 ### Fixed
+- Pals stay in place when the menu at the bottom grows or shrinks.
 - The README and `/explain` now say that the config file is only read by `launch.sh`, and that the page loads its font from Google Fonts.

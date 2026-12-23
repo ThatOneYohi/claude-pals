@@ -13,7 +13,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFile, stat, mkdir, writeFile, rename, readdir, unlink } from 'node:fs/promises';
 import { readFileSync, renameSync, realpathSync, readdirSync, statSync } from 'node:fs';
-import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,11 @@ const HATS = ['none', 'bow', 'party', 'top', 'crown', 'glasses', 'flowers', 'wiz
 // Looks 0-7 are girls, 8-15 boys (same order as LOOKS in public/pet.js). Boys start in a tee and shorts, girls in a dress.
 const LOOK_COUNT = 16;
 const isBoyPalette = (n) => (((n % LOOK_COUNT) + LOOK_COUNT) % LOOK_COUNT) >= LOOK_COUNT / 2;
-const nextLook = (n) => ((n % LOOK_COUNT) >> 1) + (n % 2) * (LOOK_COUNT / 2);   // surprise looks alternate girl, boy, girl, boy…
+const randomLook = () => {   // any look, but not one another pal already has (there are more looks than MAX_PETS)
+  const used = new Set([...pets.values()].map((p) => p.palette % LOOK_COUNT));
+  const free = Array.from({ length: LOOK_COUNT }, (_, i) => i).filter((i) => !used.has(i));
+  return free.length ? free[randomInt(free.length)] : randomInt(LOOK_COUNT);
+};
 const OUTFITS = ['dress', 'tee', 'sailor', 'overalls', 'hoodie', 'tutu', 'raincoat', 'apron', 'cape'];
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +61,7 @@ const clients = new Set();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- saved state ----------
-let state = { save: null, nextPalette: 0, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
 // journal: one line for every finished turn (what was asked, what came back), kept for a week, so /summarize can also tell about pals that are gone
 const JOURNAL_DAYS = 7, MAX_JOURNAL = 400;
 const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e && Number.isFinite(e.at) && typeof e.pal === 'string').slice(-MAX_JOURNAL)
@@ -117,7 +121,6 @@ function loadState() {
   try {
     const d = JSON.parse(raw);
     state.save = d.save ? cleanSave(d.save) : null;
-    state.nextPalette = Number.isInteger(d.nextPalette) ? d.nextPalette : 0;
     state.alerts = d.alerts !== false;
     state.theme = typeof d.theme === 'string' ? d.theme : DEFAULT_THEME;
     state.groups = cleanGroups(d.groups);
@@ -151,7 +154,7 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, nextPalette: state.nextPalette, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, journal: state.journal,
+  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, journal: state.journal,
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
@@ -865,7 +868,7 @@ async function startTask(body) {
     const used = new Set([...pets.values()].map((p) => p.name));
     const free = NAMES.filter((n) => !used.has(n));
     const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Pal${pets.size + 1}`;
-    const palette = Number.isInteger(body.look) && body.look >= 0 && body.look < 64 ? body.look : nextLook(state.nextPalette++);
+    const palette = randomLook();
     pet = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [] });
     pets.set(pet.id, pet);
     emit({ type: 'created', petId: pet.id, name: pet.name, cwd: pet.cwd, palette: pet.palette, outfit: pet.outfit });
@@ -883,7 +886,7 @@ function specialPal(kind) {
   let pal = [...pets.values()].find((p) => p.special === kind);
   if (pal) return pal;
   if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
-  const meta = SPECIAL[kind], palette = nextLook(state.nextPalette++);
+  const meta = SPECIAL[kind], palette = randomLook();
   const name = [...pets.values()].some((p) => p.name === meta.name) ? `${meta.name} ${pets.size + 1}` : meta.name;
   pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd: DEFAULT_CWD, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [], special: kind });
   pets.set(pal.id, pal);
