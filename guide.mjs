@@ -58,6 +58,11 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - The **🎩 Shop** has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
 
+## 🎨 Themes
+- The **🎨 Theme** button changes how the whole page looks.
+- A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
+- To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
+
 ## 💡 Good to know
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`.
 - Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder) and \`PORT\`.

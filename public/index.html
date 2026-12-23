@@ -10,6 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme-base.css">
+<link rel="stylesheet" href="__THEME__" id="theme">
 </head>
 <body data-hat="none">
 
@@ -17,11 +19,11 @@
 <div class="hill back"></div>
 <div class="fence"></div>
 <div class="hill front"></div>
-<span class="flower" style="left:6%;bottom:11vh">🌼</span>
-<span class="flower" style="left:14%;bottom:6vh">🌷</span>
-<span class="flower" style="left:83%;bottom:9vh">🌸</span>
-<span class="flower" style="left:93%;bottom:14vh">🌼</span>
-<span class="flower" style="left:48%;bottom:3vh">🍄</span>
+<span class="flower f1" style="left:6%;bottom:11vh"></span>
+<span class="flower f2" style="left:14%;bottom:6vh"></span>
+<span class="flower f3" style="left:83%;bottom:9vh"></span>
+<span class="flower f4" style="left:93%;bottom:14vh"></span>
+<span class="flower f5" style="left:48%;bottom:3vh"></span>
 
 <header class="hud">
   <h1 class="logo"><span class="a">Claude</span> <span class="b">Pals</span></h1>
@@ -68,6 +70,7 @@
     <button class="chip" id="notifyBtn" type="button">🔕 Alerts off</button>
     <button class="chip" id="treat" type="button" title="Costs 5 coins">🍰 Treat</button>
     <button class="chip" id="shopBtn" type="button">🎩 Shop</button>
+    <button class="chip" id="themeBtn" type="button" title="Change how the page looks">🎨 Theme</button>
     <button class="chip" id="logBtn" type="button">📜 Log</button>
     <button class="chip" id="termBtn" type="button" title="Open a normal interactive Claude in Terminal, in this pal's folder (for logging in to MCP servers and other things that need a real terminal)" hidden>⌨️ Terminal</button>
     <button class="chip" id="groupBtn" type="button" title="Put this pal in a group: pals in a group stand and sleep together" hidden>🗂️ Group</button>
@@ -92,6 +95,7 @@
 <div class="askdock" id="askdock" aria-live="polite"></div>
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
+<div class="gmenu" id="themeMenu" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

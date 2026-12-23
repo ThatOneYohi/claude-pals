@@ -19,6 +19,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE } from './guide.mjs';
+import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
 const HOST = '127.0.0.1';
@@ -46,6 +47,8 @@ const OUTFITS = ['dress', 'tee', 'sailor', 'overalls', 'hoodie', 'tutu', 'rainco
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(here, 'public');
+const USER_THEMES = path.join(PALS_HOME, 'themes');
+const themes = createThemes(path.join(here, 'themes'), USER_THEMES);
 const NAMES = ['Mochi', 'Biscuit', 'Pudding', 'Waffles', 'Boba', 'Noodle', 'Pixel', 'Sprinkles', 'Muffin', 'Pickle', 'Tofu', 'Bean'];
 const ACTION_TEXT = { read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online' };
 
@@ -54,7 +57,7 @@ const clients = new Set();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- saved state ----------
-let state = { save: null, nextPalette: 0, known: {}, knownLast: null, alerts: true, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+let state = { save: null, nextPalette: 0, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
 // journal: one line for every finished turn (what was asked, what came back), kept for a week, so /summarize can also tell about pals that are gone
 const JOURNAL_DAYS = 7, MAX_JOURNAL = 400;
 const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e && Number.isFinite(e.at) && typeof e.pal === 'string').slice(-MAX_JOURNAL)
@@ -116,6 +119,7 @@ function loadState() {
     state.save = d.save ? cleanSave(d.save) : null;
     state.nextPalette = Number.isInteger(d.nextPalette) ? d.nextPalette : 0;
     state.alerts = d.alerts !== false;
+    state.theme = typeof d.theme === 'string' ? d.theme : DEFAULT_THEME;
     state.groups = cleanGroups(d.groups);
     state.journal = cleanJournal(d.journal);
     state.rules = Array.isArray(d.rules) ? [...new Set(d.rules.filter((r) => typeof r === 'string' && r.length < 200))].slice(0, 300) : [];
@@ -147,7 +151,7 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, nextPalette: state.nextPalette, known: state.known, knownLast: state.knownLast, alerts: state.alerts, rules: state.rules, groups: state.groups, journal: state.journal,
+  version: 1, save: state.save, nextPalette: state.nextPalette, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, journal: state.journal,
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
@@ -1131,8 +1135,12 @@ function buildId() {
   return h.digest('hex').slice(0, 10);
 }
 
+const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.replace(os.homedir(), '~') });
+// Added, replaced or edited a theme file? Open pages change right away.
+function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
+
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups,
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, look: themeInfo(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1143,7 +1151,7 @@ const helloEvent = () => ({
 });
 
 // ---------- http ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
 
 const server = http.createServer(async (req, res) => {
@@ -1172,7 +1180,14 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
-      else if (url.pathname === '/api/prefs') { if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); } }
+      else if (url.pathname === '/api/prefs') {
+        if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
+        if (body.theme !== undefined) {
+          checkThemes();
+          if (!themes.has(body.theme)) throw fail(404, 'That theme is not there any more.');
+          state.theme = body.theme; persistSoon(); emit({ type: 'theme', ...themeInfo() });
+        }
+      }
       else if (url.pathname === '/api/alerts/test') desktopNotify('🔔 Alerts are on', "I'll ping you here when a pal needs you or is waiting for you.", { force: true });
       else if (url.pathname === '/api/now') {
         const pet = pets.get(String(body.petId));
@@ -1245,10 +1260,10 @@ const server = http.createServer(async (req, res) => {
     const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const file = path.resolve(pub, rel);
     if (!file.startsWith(pub + path.sep)) { res.writeHead(403).end('forbidden'); return; }
-    const data = await readFile(file).catch(() => null);
+    const data = await (rel === 'theme-base.css' ? themes.base() : rel.startsWith('themes/') ? themes.read(rel.slice(7)) : readFile(file)).catch(() => null);
     if (!data) { res.writeHead(404).end('not found'); return; }
-    const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId())) : data;
-    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }).end(body);
+    const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId()).replace('__THEME__', () => themes.href(state.theme))) : data;
+    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }).end(body);
   } catch (e) {
     const status = e.status || 500;
     if (!res.headersSent) res.writeHead(status, { 'content-type': 'application/json' });
@@ -1288,6 +1303,9 @@ async function recoverCutMessages() {
 }
 
 loadState();
+await mkdir(USER_THEMES, { recursive: true, mode: 0o700 }).catch(() => {});
+themes.scan();
+setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
   console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));

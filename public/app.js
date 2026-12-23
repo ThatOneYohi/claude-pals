@@ -1,6 +1,7 @@
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
+import { setupThemes, applyTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -513,6 +514,8 @@ function toggleGroupMenu(open = $('groupMenu').hidden) {
 $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
+
+setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
 const HOUSES = {
   // each kind of pal sleeps in its own kind of home
@@ -1164,6 +1167,7 @@ const handlers = {
   // Sent on every (re)connect: rebuild the yard from what the server remembers.
   hello(ev) {
     groups = ev.groups || [];
+    if (ev.look) applyTheme(ev.look);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`;
@@ -1235,6 +1239,7 @@ const handlers = {
   role(ev) { const p = pets.get(ev.petId); if (p && ev.role !== p.role) showRole(p, ev.role); },
   face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
   hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
+  theme(ev) { applyTheme(ev); },
   groups(ev) {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }

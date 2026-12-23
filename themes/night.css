@@ -1,0 +1,55 @@
+/* Theme: Night */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  color-scheme: dark;
+
+  /* page */
+  --font: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;   /* the lettering */
+  --text: #eeeafc;   /* normal text */
+  --text-dim: #b3adcf;   /* small, less important text */
+  --link: #9fd0ff;   /* links and small buttons */
+  --ink: #17142a;   /* outlines and dark badges (keep this dark) */
+
+  /* scenery */
+  --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-top: #12143a;
+  --sky-mid: #2b2d68;
+  --sky-low: #5a4b8a;
+  --cloud: #6d6aa6;
+  --hill-back: #2f5a55;
+  --hill-front: #244a45;
+  --hill-edge: #3b7168;   /* the light rim on the front hill */
+  --fence: #8f8bbd;
+  --scene-text: #ffffff;   /* "Your yard is empty!" */
+  --decor-1: '🌙';   /* the five little things on the grass: any emoji */
+  --decor-2: '⭐';
+  --decor-3: '🍄';
+  --decor-4: '✨';
+  --decor-5: '🦉';
+
+  /* main colours */
+  --accent: #8f6bff;   /* the Go! button, the selected pal */
+  --accent-light: #a78aff;   /* top of the Go! button */
+  --accent-dark: #6241cf;   /* its edge */
+  --accent-text: #c9b6ff;   /* accent-coloured text on a panel */
+  --on-accent: #ffffff;   /* text on top of the accent colour */
+  --accent-2: #5cc4ff;   /* second colour: the logo, the box you type in */
+
+  /* panels */
+  --panel: #29264a;   /* the dock, shop, log, cards and bubbles */
+  --panel-soft: #332f59;   /* items inside a panel */
+  --chip: #3d3969;   /* small buttons */
+  --chip-hover: #4c477f;
+  --line: #56508a;   /* borders */
+  --selected: #4b3a78;   /* the chosen item */
+  --shadow: rgba(5,4,25,.5);
+
+  /* messages */
+  --msg: #353160;   /* a pal's message */
+  --msg-you: #54366e;   /* your message */
+  --note: #5c4d22;   /* waiting messages */
+  --bad: #6b2f47;   /* errors and Stop */
+  --good: #2b5c48;   /* things that are on */
+  --code: #16142b;   /* code blocks */
+  --code-text: #e4e0ff;
+}
