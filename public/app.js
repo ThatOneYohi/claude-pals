@@ -7,6 +7,7 @@ import { placeHelpers } from './helpers.js';
 import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
+import { setupShopfront } from './shopfront.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1018,8 +1019,7 @@ $('modeNew').addEventListener('click', updateSuggest);
 new MutationObserver(() => document.body.classList.toggle('has-asks', $('askdock').children.length > 0)).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
-  const h = document.querySelector('.dock').offsetHeight;
-  $('logpanel').style.bottom = `${h + 28}px`; $('shop').style.bottom = `${h + 28}px`;
+  document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 28}px`);
 }).observe(document.querySelector('.dock'));
 
 $('sleepBtn').onclick = () => sendToSleep(selected);
@@ -1169,7 +1169,8 @@ function renderShop() {
   }
   $('items').replaceChildren(...nodes);
 }
-$('shopBtn').onclick = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+const toggleShop = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+$('shopBtn').onclick = toggleShop; setupShopfront(toggleShop);
 $('treat').onclick = () => {
   const p = selected && !selected.kid ? selected : [...pets.values()].find((q) => !q.kid);
   if (!p) return toast('No pal to feed yet!');
