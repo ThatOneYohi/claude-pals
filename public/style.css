@@ -52,7 +52,7 @@ button { cursor: pointer; }
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 212px); }
 @media (max-width: 560px) { .yard { bottom: 290px; max-height: calc(100vh - 290px); } }   /* the dock's buttons wrap onto more lines */
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
-.yard > .pet-wrap { flex: none; }
+.yard > .pet-wrap { flex: none; margin: 0 var(--room, 0px); scroll-margin-inline: var(--room, 0px); }   /* --room: space for its helpers */
 .pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes pop { from { transform: scale(.1) translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
 .pet-wrap.leaving { animation: leave .5s ease-in both; }
@@ -62,7 +62,7 @@ button { cursor: pointer; }
 .label { text-align: center; margin-top: 4px; }
 .name { display: inline-block; background: var(--panel); border: 3px solid var(--panel); outline: 3px solid var(--ink); border-radius: 20px; padding: 1px 12px; font-weight: 700; font-size: 16px; }
 .status { margin-top: 5px; font-size: 13px; font-weight: 500; background: color-mix(in srgb, var(--panel) 88%, transparent); border-radius: 12px; padding: 2px 10px; display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pet-wrap.selected .name { background: var(--accent); color: var(--on-accent); outline-color: var(--accent-dark); }
+.pet-wrap.selected > .label .name { background: var(--accent); color: var(--on-accent); outline-color: var(--accent-dark); }
 .pet-wrap.selected::after { content: '▼'; position: absolute; top: 52px; left: 50%; transform: translateX(-50%); color: var(--accent); font-size: 22px; text-shadow: 0 2px 0 #fff; animation: arrow 1s ease-in-out infinite; display: none; }
 @keyframes arrow { 50% { translate: 0 6px; } }
 
@@ -71,10 +71,13 @@ button { cursor: pointer; }
 .bubble.show { transform: translateX(-50%) scale(1); }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -12px; width: 16px; height: 16px; background: var(--panel); border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
 
-.kids { position: absolute; right: -34px; bottom: 56px; display: flex; flex-direction: column; gap: 4px; align-items: center; z-index: 1; }
-.kid { width: 86px; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; text-align: center; }
-.kid .label .name { font-size: 11px; padding: 0 7px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kid .status { font-size: 10px; }
+.kids { position: absolute; inset: 0; pointer-events: none; z-index: 1; }   /* helpers.js puts them around the pal */
+.kid { position: absolute; width: 84px; pointer-events: auto; transition: left .4s, top .4s; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; text-align: center; }
+.kid .pet { width: var(--kid, 84px); margin: 0 auto; transition: width .4s; }
+.kid .label { margin-top: 0; line-height: 1.1; }
+.kid .label br { display: none; }
+.kid .label .name { font-size: 11px; padding: 0 7px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kid .status { font-size: 10px; margin-top: 3px; padding: 1px 6px; }
 
 .float { position: absolute; left: 50%; top: 40%; font-size: 24px; pointer-events: none; animation: floatup 1.4s ease-out forwards; z-index: 4; }
 @keyframes floatup { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(calc(-50% + var(--dx, 0px)), -110px) scale(1.2); opacity: 0; } }
@@ -369,7 +372,7 @@ button { cursor: pointer; }
 [data-action="wait"] .cl-hr { transform-origin: 166px 6px; animation: spin 36s linear infinite; }
 
 /* ---------- /btw: a second little head pops up beside the pal ---------- */
-.btws { position: absolute; left: -92px; top: 30px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
+.btws { position: absolute; left: calc(-92px - var(--room, 0px)); top: 30px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
 .btw { position: relative; width: 96px; cursor: pointer; animation: pop .45s cubic-bezier(.3,1.6,.5,1) both; }
 .btw.leaving { animation: leave .4s ease-in both; }
 .btw .pet { border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, var(--panel), var(--chip)); overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,.12); }
@@ -457,8 +460,8 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 /* groups: pals in a group stand together in a dashed frame; in the house panel they get a dashed rectangle with the name on top */
 .yframe { position: absolute; z-index: -1; box-sizing: border-box; pointer-events: none; border: 2.5px dashed var(--g); border-radius: 18px; background: color-mix(in srgb, var(--g) 13%, transparent); }
 .gtag { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 0 9px; border-radius: 10px; color: #fff; background: var(--g); border: 2px solid rgba(35,32,46,.55); text-shadow: 0 1px 0 rgba(0,0,0,.25); }
-.yard > .pet-wrap.gfirst { margin-left: 12px; }
-.yard > .pet-wrap.glast { margin-right: 12px; }
+.yard > .pet-wrap.gfirst { margin-left: calc(12px + var(--room, 0px)); }
+.yard > .pet-wrap.glast { margin-right: calc(12px + var(--room, 0px)); }
 .hgroup { position: relative; flex: none; width: 148px; margin-top: 12px; padding: 10px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2.5px dashed var(--g); border-radius: 16px; background: color-mix(in srgb, var(--g) 14%, transparent); }
 .hg-name { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 0 9px; border-radius: 10px; color: #fff; background: var(--g); border: 2px solid rgba(35,32,46,.55); text-shadow: 0 1px 0 rgba(0,0,0,.25); }
 .gmenu { position: fixed; z-index: 30; width: 270px; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px; padding: 8px; box-shadow: 0 6px 0 rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px; }

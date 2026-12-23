@@ -3,6 +3,7 @@ import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './fac
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
+import { placeHelpers } from './helpers.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 
@@ -259,7 +260,11 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   }
   if (kid) { wrap.classList.add('clickable'); wrap.title = 'Click to see what this helper is doing'; wrap.addEventListener('click', (e) => { e.stopPropagation(); openHelper(p); }); }
   setAction(p, 'idle');
-  if (!kid) { frameWatch.observe(wrap); arrangeGroups(); }
+  if (!kid) {
+    p.room = 0;                                                                // (space its helpers take on each side)
+    new MutationObserver(() => { p.room = placeHelpers(wrap, p.kidsBox); layoutFramesSoon(); }).observe(p.kidsBox, { childList: true, subtree: true, attributeFilter: ['class'] });
+    frameWatch.observe(wrap); arrangeGroups();
+  }
   renderStats(); renderEmpty();
   return p;
 }
@@ -438,8 +443,8 @@ function layoutFrames() {
   // measure every group first, then give all the frames the same top and bottom, so they are level across the whole row
   const boxes = [...runs].map(([id, members]) => ({
     id, members, g: groupOf(members[0]),
-    left: Math.min(...members.map((p) => p.wrap.offsetLeft)) - 7,
-    right: Math.max(...members.map((p) => p.wrap.offsetLeft + p.wrap.offsetWidth)) + 7,
+    left: Math.min(...members.map((p) => p.wrap.offsetLeft - p.room)) - 7,
+    right: Math.max(...members.map((p) => p.wrap.offsetLeft + p.wrap.offsetWidth + p.room)) + 7,
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.wrap.offsetHeight)) + 6,
     top: Math.min(...members.map((p) => p.wrap.offsetTop + 40)),
   }));

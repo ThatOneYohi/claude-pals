@@ -19,6 +19,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- Helpers stand around their pal instead of in a column, and the pal gets more room so they don't cover its neighbours.
 - The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.
 - The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
 - In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.

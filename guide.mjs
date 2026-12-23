@@ -50,7 +50,7 @@ A pal acts out its work, and the status line under its name says what it is up t
 - 🔭 **Looking online**: it holds a flashlight
 - 💭 thinking, ⏳ waiting for something, 🙋 needs your OK, 🎉 all done, 😵 ran into a problem, 💤 napping
 
-The small pals next to a working pal are its **helpers** (sub-agents). Click one to see what it is doing.
+The small pals around a working pal are its **helpers** (sub-agents). Click one to see what it is doing.
 The tag under the name is the pal's **role**: it gets a short title from its first job. Click the tag to rename it.
 
 ## 🙋 When a pal needs you
