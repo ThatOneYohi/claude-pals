@@ -16,6 +16,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Changed
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
+- New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed
+- Pals stay in place when the menu at the bottom grows or shrinks.
 - The README and `/explain` now say that the config file is only read by `launch.sh`, and that the page loads its font from Google Fonts.

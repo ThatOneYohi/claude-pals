@@ -8,7 +8,7 @@
 export const TOUR = [
   { text: "Hi! I'm your **guide**! 🐾 Every pal in this yard is a real Claude Code session, working in a folder on your computer. Come, I'll show you around!", demo: 'wave' },
   { at: '#form', text: 'It all starts here. Type a task, press **Go!** and a pal gets to work. You can paste or drop a **screenshot** here too.', demo: 'type', type: ['Fix the login bug', 'Tidy up my downloads folder'] },
-  { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder and its look. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
+  { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder, and its look is a surprise. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
   { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
   { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and **✋ Stop** ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
@@ -33,7 +33,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 
 ## 🐶 Pals and tasks
 - Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
-- In **New pal** mode you can pick the **folder** the pal works in, and choose its **look** (cat, dog, bunny or bear, girls and boys) or leave it as a surprise.
+- In **New pal** mode you can pick the **folder** the pal works in, and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
 - Click a pal to select it and open its **📜 Log**: the whole conversation, with answers shown as Markdown.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Paste or drop a screenshot into the box to send a picture along with your message.

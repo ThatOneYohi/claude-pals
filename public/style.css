@@ -46,9 +46,11 @@ button { cursor: pointer; }
 .stat { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* ---------- yard & pets ---------- */
-.yard { position: fixed; left: 0; right: 0; bottom: 156px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 16px; z-index: 2;
+/* the pals never move with the dock: its bottom is fixed, and clears the dock with its folder row open */
+.yard { position: fixed; left: 0; right: 0; bottom: 212px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 16px; z-index: 2;
   /* one row that scrolls sideways when there are more pals than fit; the top padding leaves room for bubbles, hats and helpers, and the strip below the pals is where the scrollbar sits */
-  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 174px); }
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 212px); }
+@media (max-width: 560px) { .yard { bottom: 290px; max-height: calc(100vh - 290px); } }   /* the dock's buttons wrap onto more lines */
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
 .yard > .pet-wrap { flex: none; }
 .pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -274,18 +276,6 @@ button { cursor: pointer; }
 @keyframes twitchR { 0%, 90%, 100% { transform: rotate(0); } 94% { transform: rotate(7deg); } }
 [data-species="dog"] .tail { animation-duration: .55s; }
 [data-species="bunny"] .tail { animation: none; }
-
-/* ---------- look picker ---------- */
-.looks { margin-top: 8px; display: none; align-items: center; gap: 10px; }
-.looks.show { display: flex; }
-.looks-label { font-size: 13px; font-weight: 600; opacity: .75; white-space: nowrap; }
-.looklist { display: flex; gap: 6px; flex-wrap: wrap; }
-.lookbtn { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--line); background: var(--chip); padding: 0; overflow: hidden; font-size: 22px; line-height: 1; display: grid; place-items: center; transition: transform .15s; }
-.lookbtn:hover { transform: scale(1.1); }
-.lookbtn.on { border-color: var(--accent); background: var(--selected); }
-.lookbtn .pet { display: block; width: 100%; }
-.lookbtn .pet-svg { width: 100%; height: 100%; display: block; }
-.lookbtn .all, .lookbtn .head, .lookbtn .tail, .lookbtn .blink, .lookbtn .earL, .lookbtn .earR { animation: none; }
 
 /* ---------- "page is out of date" banner ---------- */
 .update { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 30; background: var(--ink); color: #fff; border-radius: 22px; padding: 8px 10px 8px 18px; font-weight: 600; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px var(--shadow); }
