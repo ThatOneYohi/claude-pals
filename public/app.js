@@ -18,7 +18,7 @@ let outdatedShown = false;
 function outdated() {
   if (outdatedShown) return;
   outdatedShown = true;
-  if (!$('prompt').value.trim()) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
+  if (!$('prompt').value.trim() && !attached.length && ![...drafts.values()].some((d) => d.images.length)) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
   $('update').hidden = false;                                                  // you're mid-sentence: let you finish
   $('updateBtn').onclick = () => location.reload();
 }
@@ -328,10 +328,12 @@ function removePet(p) {
   setTimeout(() => p.wrap.remove(), 500);
   pets.delete(p.id);
   arrangeGroups();
+  if (draftKey !== p.id) clearDraft(p.id);
   if (selected === p) {
     const next = [...pets.values()].find((q) => !q.kid) || null;
     if (next && unreadOf(next).length) $('logpanel').hidden = true;             // (you didn't ask for its mail: leave it unread)
     if (next) select(next); else { selected = null; renderDock(); renderLog(); }
+    clearDraft(p.id);                                                          // (now that the box shows someone else's)
   }
   renderEmpty();
 }
@@ -621,6 +623,7 @@ function setMode(m) { mode = m; renderDock(); }
 function renderDock() {
   const hasSel = !!selected && !selected.kid;
   if (!hasSel) mode = 'new';
+  syncDraft();
   $('modeContinue').disabled = !hasSel;
   $('selName').textContent = hasSel ? selected.name : '…';
   $('modeContinue').classList.toggle('on', mode === 'continue');
@@ -684,7 +687,35 @@ function renderAttached() {
     d.append(img, tag, x); return d;
   }));
 }
-function clearAttached() { for (const im of attached) URL.revokeObjectURL(im.url); attached.length = 0; renderAttached(); }
+
+// ---------- drafts: every pal keeps its own unsent message (text and pictures), and "New pal" has one too ----------
+// The box shows the draft of whoever you are talking to (draftKey); the others wait in `drafts`. The text also survives a refresh.
+const DRAFTS_KEY = 'claudePals.drafts', drafts = new Map();                    // pal id, or 'new' -> { text, images }
+let draftKey = null;
+try { for (const [k, text] of Object.entries(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || '{}'))) if (typeof text === 'string') drafts.set(k, { text, images: [] }); } catch {}
+function storeDrafts() {
+  const all = Object.fromEntries([...drafts].map(([k, d]) => [k, d.text])); if (draftKey) all[draftKey] = $('prompt').value;
+  try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).filter(([, text]) => text)))); } catch {}
+}
+function syncDraft() {                                                         // called whenever the pal or the mode may have changed
+  const key = mode === 'continue' && selected && !selected.kid ? selected.id : 'new';
+  if (key === draftKey) return;
+  const box = $('prompt');
+  if (draftKey && (box.value || attached.length)) drafts.set(draftKey, { text: box.value, images: [...attached] });
+  const d = drafts.get(key); drafts.delete(key); draftKey = key;
+  box.value = d?.text || ''; box.setSelectionRange(box.value.length, box.value.length);
+  attached.splice(0, attached.length, ...(d?.images || [])); renderAttached();
+  hideSuggest(); armedSend = false; storeDrafts();
+}
+function clearDraft(key) {                                                     // sent, or its pal is gone
+  const images = key === draftKey ? attached.splice(0) : drafts.get(key)?.images || [];
+  for (const im of images) URL.revokeObjectURL(im.url);
+  drafts.delete(key);
+  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); fitBox(); }
+  storeDrafts();
+}
+$('prompt').addEventListener('input', storeDrafts);
+
 const toB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
 // Big screenshots are shrunk first (Claude never looks at more than about 1600 pixels anyway) so messages stay small.
 async function prepareImage(file) {
@@ -709,7 +740,15 @@ async function addImage(file) {
     const p = await prepareImage(file);
     if (!p) throw new Error('unreadable');
     Object.assign(im, p);
-  } catch { attached.splice(attached.indexOf(im), 1); URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.'); }
+  } catch {
+    for (const list of [attached, ...[...drafts.values()].map((d) => d.images)]) if (list.includes(im)) list.splice(list.indexOf(im), 1);
+    URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.');
+  }
+  if (!attached.includes(im)) {                                                 // you went to another pal meanwhile: the picture stays with the first one
+    const d = [...drafts.values()].find((x) => x.images.includes(im));
+    if (d) { d.text += `[Image #${im.n}] `; storeDrafts(); }
+    return;
+  }
   renderAttached();
   const el = $('prompt'), at = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? at;   // the box says where it goes, like the terminal does
   el.setRangeText(`[Image #${im.n}] `, at, end, 'end'); el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -730,15 +769,15 @@ document.addEventListener('drop', (e) => {
 
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
-async function send(now = false) {
+async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
   const text = $('prompt').value.trim();
   if (!text && !attached.length) return;
   if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
-  const target = mode === 'continue' && selected && !selected.kid ? selected : null;
+  const target = !asNew && mode === 'continue' && selected && !selected.kid ? selected : null, from = draftKey;
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
-    $('prompt').value = ''; hideSuggest(); clearAttached();
+    clearDraft(from);                                                          // (you may be typing to another pal by now)
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
@@ -964,7 +1003,7 @@ $('prompt').addEventListener('keydown', (e) => {
     if (!document.execCommand('insertText', false, '\n')) { b.setRangeText('\n', b.selectionStart, b.selectionEnd, 'end'); b.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
     return;
   }
-  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); setMode('new'); $('form').requestSubmit(); }
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); send(false, true); }
 });
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
@@ -1413,6 +1452,7 @@ const handlers = {
       if (p.asks.length) { p.preAsk = p.preAsk || { action: 'think', text: '💭 Thinking' }; setAction(p, 'ask'); }
       else if (p.action === 'ask') setAction(p, p.busy ? 'think' : 'idle');
     }
+    for (const k of [...drafts.keys()]) if (k !== 'new' && !pets.has(k)) clearDraft(k);
     arrangeGroups();
     if (firstHello) {
       firstHello = false;
