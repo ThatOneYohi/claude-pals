@@ -1,0 +1,20 @@
+/* The time of day (sky.js sets --time-*). At 0% you see the theme's own colours. */
+body { background: var(--backdrop) center / cover no-repeat, linear-gradient(
+  color-mix(in srgb, var(--time-top, #000) var(--time-mix, 0%), var(--sky-top)) 0%,
+  color-mix(in srgb, var(--time-mid, #000) var(--time-mix, 0%), var(--sky-mid)) 45%,
+  color-mix(in srgb, var(--time-low, #000) var(--time-mix, 0%), var(--sky-low)) 70%); }
+.cloud, .cloud::before, .cloud::after { background: color-mix(in srgb, color-mix(in srgb, var(--time-mid, #000) 60%, var(--cloud)) var(--time-mix, 0%), var(--cloud)); }
+/* the ground turns blue in the dark; the rest just gets darker (so a fence that is transparent stays that way) */
+.hill.back { background: color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-back)); }
+.hill.front { background: color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-front)); box-shadow: inset 0 14px 0 color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-edge)); }
+.sea, .fence, .flower { filter: brightness(calc(1 - var(--time-dim, 0))); }
+
+.sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.sky[hidden] { display: none; }
+.stars { position: absolute; inset: 0 0 40%; }
+.stars i { position: absolute; border-radius: 50%; background: #fff; animation: starlight 4s ease-in-out infinite alternate; }
+@keyframes starlight { from { opacity: .95; } to { opacity: .35; } }
+.sun, .moon { position: absolute; width: 84px; height: 84px; margin: -42px; border-radius: 50%; transition: opacity 1s; }
+.sun { background: radial-gradient(circle at 40% 35%, #fff6c9, #ffd94f 60%, #ffc02e); box-shadow: 0 0 0 12px rgba(255,226,120,.28), 0 0 70px 24px rgba(255,214,90,.5); }
+.moon { width: 70px; height: 70px; margin: -35px; box-shadow: 0 0 50px 14px rgba(220,226,255,.28);
+  background: radial-gradient(circle at 34% 36%, #d3d5ea 0 9px, transparent 10px), radial-gradient(circle at 66% 58%, #d3d5ea 0 7px, transparent 8px), radial-gradient(circle at 42% 74%, #d8daee 0 5px, transparent 6px), radial-gradient(circle at 40% 35%, #fffef4, #e6e7f6); }

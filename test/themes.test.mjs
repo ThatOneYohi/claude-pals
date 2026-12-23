@@ -11,8 +11,8 @@ const settings = (css) => Object.fromEntries([...css.matchAll(/^\s*--([a-z0-9-]+
 const base = settings(await readFile(path.join(builtin, 'meadow.css'), 'utf8'));
 
 test('the default theme sets every colour the page uses', async () => {
-  const css = await readFile(path.join(root, 'public/style.css'), 'utf8');
-  const own = new Set(['fur', 'dress', 'hair', 'dx', 'g', 'room', 'kid']);   // set per pal, per group or per heart
+  const css = await readFile(path.join(root, 'public/style.css'), 'utf8') + await readFile(path.join(root, 'public/sky.css'), 'utf8');
+  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim']);   // set per pal, per group, per heart or by the clock
   for (const [, name] of css.matchAll(/var\(--([a-z0-9-]+)/g)) assert.ok(own.has(name) || name in base, `--${name} is missing from meadow.css`);
 });
 

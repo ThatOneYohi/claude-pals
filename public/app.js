@@ -4,6 +4,8 @@ import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { setupSky, setPlace } from './sky.js';
+import { setupFence } from './fence.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -17,7 +19,7 @@ let outdatedShown = false;
 function outdated() {
   if (outdatedShown) return;
   outdatedShown = true;
-  if (!$('prompt').value.trim()) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
+  if (!$('prompt').value.trim() && !attached.length && ![...drafts.values()].some((d) => d.images.length)) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
   $('update').hidden = false;                                                  // you're mid-sentence: let you finish
   $('updateBtn').onclick = () => location.reload();
 }
@@ -331,10 +333,12 @@ function removePet(p) {
   setTimeout(() => p.wrap.remove(), 500);
   pets.delete(p.id);
   arrangeGroups();
+  if (draftKey !== p.id) clearDraft(p.id);
   if (selected === p) {
     const next = [...pets.values()].find((q) => !q.kid) || null;
     if (next && unreadOf(next).length) $('logpanel').hidden = true;             // (you didn't ask for its mail: leave it unread)
     if (next) select(next); else { selected = null; renderDock(); renderLog(); }
+    clearDraft(p.id);                                                          // (now that the box shows someone else's)
   }
   renderEmpty();
 }
@@ -555,6 +559,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
 const HOUSES = {
@@ -623,6 +628,7 @@ function setMode(m) { mode = m; renderDock(); }
 function renderDock() {
   const hasSel = !!selected && !selected.kid;
   if (!hasSel) mode = 'new';
+  syncDraft();
   $('modeContinue').disabled = !hasSel;
   $('selName').textContent = hasSel ? selected.name : '…';
   $('modeContinue').classList.toggle('on', mode === 'continue');
@@ -643,6 +649,7 @@ function renderDock() {
   $('prompt').placeholder = mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
   renderQueued();
   renderAttention();
+  fitBox();
 }
 function renderQueued() {
   const p = selected && !selected.kid ? selected : null, box = $('queued');
@@ -685,7 +692,35 @@ function renderAttached() {
     d.append(img, tag, x); return d;
   }));
 }
-function clearAttached() { for (const im of attached) URL.revokeObjectURL(im.url); attached.length = 0; renderAttached(); }
+
+// ---------- drafts: every pal keeps its own unsent message (text and pictures), and "New pal" has one too ----------
+// The box shows the draft of whoever you are talking to (draftKey); the others wait in `drafts`. The text also survives a refresh.
+const DRAFTS_KEY = 'claudePals.drafts', drafts = new Map();                    // pal id, or 'new' -> { text, images }
+let draftKey = null;
+try { for (const [k, text] of Object.entries(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || '{}'))) if (typeof text === 'string') drafts.set(k, { text, images: [] }); } catch {}
+function storeDrafts() {
+  const all = Object.fromEntries([...drafts].map(([k, d]) => [k, d.text])); if (draftKey) all[draftKey] = $('prompt').value;
+  try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).filter(([, text]) => text)))); } catch {}
+}
+function syncDraft() {                                                         // called whenever the pal or the mode may have changed
+  const key = mode === 'continue' && selected && !selected.kid ? selected.id : 'new';
+  if (key === draftKey) return;
+  const box = $('prompt');
+  if (draftKey && (box.value || attached.length)) drafts.set(draftKey, { text: box.value, images: [...attached] });
+  const d = drafts.get(key); drafts.delete(key); draftKey = key;
+  box.value = d?.text || ''; box.setSelectionRange(box.value.length, box.value.length);
+  attached.splice(0, attached.length, ...(d?.images || [])); renderAttached();
+  hideSuggest(); armedSend = false; storeDrafts();
+}
+function clearDraft(key) {                                                     // sent, or its pal is gone
+  const images = key === draftKey ? attached.splice(0) : drafts.get(key)?.images || [];
+  for (const im of images) URL.revokeObjectURL(im.url);
+  drafts.delete(key);
+  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); fitBox(); }
+  storeDrafts();
+}
+$('prompt').addEventListener('input', storeDrafts);
+
 const toB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
 // Big screenshots are shrunk first (Claude never looks at more than about 1600 pixels anyway) so messages stay small.
 async function prepareImage(file) {
@@ -710,7 +745,15 @@ async function addImage(file) {
     const p = await prepareImage(file);
     if (!p) throw new Error('unreadable');
     Object.assign(im, p);
-  } catch { attached.splice(attached.indexOf(im), 1); URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.'); }
+  } catch {
+    for (const list of [attached, ...[...drafts.values()].map((d) => d.images)]) if (list.includes(im)) list.splice(list.indexOf(im), 1);
+    URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.');
+  }
+  if (!attached.includes(im)) {                                                 // you went to another pal meanwhile: the picture stays with the first one
+    const d = [...drafts.values()].find((x) => x.images.includes(im));
+    if (d) { d.text += `[Image #${im.n}] `; storeDrafts(); }
+    return;
+  }
   renderAttached();
   const el = $('prompt'), at = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? at;   // the box says where it goes, like the terminal does
   el.setRangeText(`[Image #${im.n}] `, at, end, 'end'); el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -731,15 +774,15 @@ document.addEventListener('drop', (e) => {
 
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
-async function send(now = false) {
+async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
   const text = $('prompt').value.trim();
   if (!text && !attached.length) return;
   if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
-  const target = mode === 'continue' && selected && !selected.kid ? selected : null;
+  const target = !asNew && mode === 'continue' && selected && !selected.kid ? selected : null, from = draftKey;
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
-    $('prompt').value = ''; hideSuggest(); clearAttached();
+    clearDraft(from);                                                          // (you may be typing to another pal by now)
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
@@ -758,6 +801,87 @@ async function send(now = false) {
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); send(false); });
 $('nowBtn').onclick = () => send(true);
+// The message box has more lines, so Enter has to send by itself. This listens on the window because the approval cards
+// (on the document) come first: they may keep an Enter for themselves.
+window.addEventListener('keydown', (e) => {
+  if (e.target !== $('prompt') || e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;   // (229: Safari, still composing)
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); if (!e.repeat) $('form').requestSubmit();
+});
+
+// ---------- the size of the message box: it grows with the text, or stays the height you dragged it to ----------
+const BOX_KEY = 'claudePals.boxHeight', BOX_MIN = 49, BOX_BIG = 240;
+let boxH = 0;                                                                  // 0: grows with the text
+try { boxH = Number(localStorage.getItem(BOX_KEY)) || 0; } catch {}
+const growsItself = CSS.supports('field-sizing', 'content');
+function fitBox() {
+  const box = $('prompt');
+  if (growsItself || boxH) return;
+  box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 6}px`;   // (6: its border)
+}
+function sizeBox(h, keep = true) {
+  const box = $('prompt');
+  boxH = h > BOX_MIN + 8 ? Math.round(Math.min(h, Math.max(BOX_MIN, innerHeight - 420))) : 0;   // (420: also in style.css)
+  box.classList.toggle('sized', !!boxH); box.style.height = boxH ? `${boxH}px` : '';
+  fitBox();
+  if (keep) try { localStorage.setItem(BOX_KEY, String(boxH)); } catch {}
+}
+if (boxH) { $('prompt').classList.add('sized'); $('prompt').style.height = `${boxH}px`; }
+$('prompt').addEventListener('input', fitBox);
+let drag = null, dragged = false;
+$('grip').addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  drag = { y: e.clientY, h: $('prompt').offsetHeight }; dragged = false; $('grip').setPointerCapture(e.pointerId);
+});
+$('grip').addEventListener('pointermove', (e) => {
+  if (!drag || (!dragged && Math.abs(e.clientY - drag.y) < 4)) return;
+  dragged = true; sizeBox(drag.h + drag.y - e.clientY, false);
+});
+for (const type of ['pointerup', 'pointercancel']) $('grip').addEventListener(type, () => { if (drag && dragged) sizeBox(boxH); drag = null; });
+$('grip').onclick = () => { if (dragged) { dragged = false; return; } sizeBox(boxH ? 0 : BOX_BIG); $('prompt').focus(); };
+$('grip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault(); sizeBox($('prompt').offsetHeight + (e.key === 'ArrowUp' ? 40 : -40));
+});
+
+// ---------- folders you used before: the ▾ next to the folder box (the server remembers them) ----------
+let folders = [];
+function setFolders(list) { folders = list || []; $('cwdBtn').hidden = !folders.length; if (!$('cwdMenu').hidden) { if (folders.length) renderFolders(); else toggleFolders(false); } }
+function renderFolders() {
+  const el = (tag, props) => Object.assign(document.createElement(tag), props), m = $('cwdMenu'), now = $('cwd').value.trim();
+  const row = (value, label) => {
+    const r = el('div', { className: `gm-row ${value === now ? 'on' : ''}` }), pick = el('button', { type: 'button', className: 'gm-pick', textContent: `${value === now ? '✓ ' : ''}${label}`, title: label });
+    pick.setAttribute('role', 'menuitem');
+    pick.onclick = () => { $('cwd').value = value; toggleFolders(false); $('prompt').focus(); };
+    r.append(pick); return r;
+  };
+  m.replaceChildren(el('div', { className: 'gm-head', textContent: 'Folders you used before' }), row('', $('cwd').placeholder), ...folders.map((f) => {
+    const r = row(f, f), x = el('button', { type: 'button', className: 'gm-ico', textContent: '×', title: 'Take it off this list (the folder itself stays)' });
+    x.setAttribute('aria-label', `Take ${f} off this list`);
+    x.onclick = () => api('/api/folders/forget', { folder: f }).catch((e) => toast(e.message));
+    r.append(x); return r;
+  }));
+}
+function toggleFolders(open = $('cwdMenu').hidden) {
+  const m = $('cwdMenu');
+  m.hidden = !open; if (!open) return;
+  renderFolders();
+  const r = $('cwd').getBoundingClientRect();
+  m.style.left = `${r.left}px`; m.style.width = `${r.width}px`; m.style.bottom = `${innerHeight - r.top + 8}px`;
+}
+const folderPicks = () => [...$('cwdMenu').querySelectorAll('.gm-pick')];
+$('cwdBtn').onclick = (e) => { toggleFolders(); if (!e.detail) folderPicks()[0]?.focus(); };   // (detail 0: opened with the keyboard)
+$('cwd').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && folders.length) { e.preventDefault(); toggleFolders(true); folderPicks()[0].focus(); } });
+document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes($('cwdBtn'))) toggleFolders(false); });
+document.addEventListener('keydown', (e) => {
+  if ($('cwdMenu').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleFolders(false); $('cwd').focus(); }   // (Esc must not also say no to an approval)
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && $('cwdMenu').contains(document.activeElement)) {
+    const items = folderPicks(), i = items.indexOf(document.activeElement.closest('.gm-row').querySelector('.gm-pick'));
+    e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}, true);
+window.addEventListener('resize', () => toggleFolders(false));
 
 // ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
 const NOTE_KEY = 'claudePals.notify';
@@ -879,7 +1003,12 @@ $('prompt').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && $('prompt').value.trim() !== `/${sg.items[sg.i]?.name}`) { e.preventDefault(); return chooseSuggest(sg.i); }
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
-  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); setMode('new'); $('form').requestSubmit(); }
+  if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line
+    e.preventDefault(); const b = $('prompt');
+    if (!document.execCommand('insertText', false, '\n')) { b.setRangeText('\n', b.selectionStart, b.selectionEnd, 'end'); b.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
+    return;
+  }
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); send(false, true); }
 });
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
@@ -1285,9 +1414,10 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
+    setPlace(ev.place);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
-    $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`;
+    $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
     if (ev.mode === 'readonly') $('prompt').title = 'Read-only mode: pals can look around but not change anything.';
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
@@ -1327,6 +1457,7 @@ const handlers = {
       if (p.asks.length) { p.preAsk = p.preAsk || { action: 'think', text: '💭 Thinking' }; setAction(p, 'ask'); }
       else if (p.action === 'ask') setAction(p, p.busy ? 'think' : 'idle');
     }
+    for (const k of [...drafts.keys()]) if (k !== 'new' && !pets.has(k)) clearDraft(k);
     arrangeGroups();
     if (firstHello) {
       firstHello = false;
@@ -1359,6 +1490,7 @@ const handlers = {
   face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
   hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
   theme(ev) { applyTheme(ev); },
+  folders(ev) { setFolders(ev.folders); },
   groups(ev) {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
