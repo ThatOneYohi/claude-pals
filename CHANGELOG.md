@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- `/explain` is now a live tour: the guide pal hops around the page, lights up each part and shows how it works. The full text is still in its Log.
 - Separate pages for [settings](docs/settings.md), [themes](docs/themes.md) and [how it works](docs/how-it-works.md), so the README stays short.
 - Themes: Meadow, Night, Beach and Autumn, or your own `.css` file. Open pages update when a theme file changes.
 - A prompt in the README that lets your AI assistant set up Claude Pals for you.

@@ -1,5 +1,28 @@
-// The text the guide pal reads out when you type /explain. Written by hand (no Claude call, so it costs nothing and is always the same).
-// Keep it in step with the app when a feature is added.
+// What the guide pal says when you type /explain. Written by hand (no Claude call, so it costs nothing and is always the same).
+// Keep both parts in step with the app when a feature is added.
+
+// 1. The tour: the guide hops around the page and shows each part (public/tour.js plays it).
+//    at: what to light up (a selector, or nothing) · demo: what happens there (see DEMOS in public/tour.js)
+//    type: example messages that are typed in the box, never sent · acts: the poses for the "acts" demo
+export const TOUR = [
+  { text: "Hi! I'm your **guide**! 🐾 Every pal in this yard is a real Claude Code session, working in a folder on your computer. Come, I'll show you around!", demo: 'wave' },
+  { at: '#form', text: 'It all starts here. Type a task, press **Go!** and a pal gets to work. You can paste or drop a **screenshot** here too.', demo: 'type', type: ['Fix the login bug', 'Tidy up my downloads folder'] },
+  { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder and its look. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
+  { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
+  { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
+  { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and **✋ Stop** ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
+  { at: '#logpanel', text: 'Click a pal to open its **📜 Log**: the whole conversation. My full guide is in here too, so you can read it any time.', demo: 'log' },
+  { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
+  { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour.' },
+  { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. Click the house to wake one up. Zzz… oh! I'm awake!", demo: 'nap' },
+  { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
+  { at: '#shop', text: 'Spend your coins in the **🎩 Shop**: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
+  { at: '#themeMenu', text: '**🎨 Theme** changes the whole page. You can add your own theme as well.', demo: 'theme' },
+  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else.' },
+  { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
+];
+
+// 2. The full guide, for reading in the guide's Log.
 
 export const GUIDE = `# 🐾 Welcome to Claude Pals!
 

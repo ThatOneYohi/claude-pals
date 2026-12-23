@@ -18,7 +18,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
-import { GUIDE } from './guide.mjs';
+import { GUIDE, TOUR } from './guide.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
@@ -896,8 +896,8 @@ function explain() {
   const pal = specialPal('guide');
   pal.lastActive = Date.now();
   if (pal.log.at(-1)?.text !== GUIDE) { addLog(pal, 'you', '/explain'); addLog(pal, 'pet', GUIDE, { open: true }); }   // (not twice in a row)
-  sayAs(pal, 'Hi! Here is the tour 📖 (open my log)');
-  return { petId: pal.id, name: pal.name, mcp: true };                          // (nothing to wait for: the answer is already in the Log)
+  sayAs(pal, 'That was the tour! The full guide is in my log 📖');
+  return { petId: pal.id, name: pal.name, tour: TOUR };                         // (only the page that asked plays it)
 }
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
