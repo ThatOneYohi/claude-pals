@@ -6,6 +6,7 @@ import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
+import { setupShopfront } from './shopfront.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1168,7 +1169,8 @@ function renderShop() {
   }
   $('items').replaceChildren(...nodes);
 }
-$('shopBtn').onclick = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+const toggleShop = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+$('shopBtn').onclick = toggleShop; setupShopfront(toggleShop);
 $('treat').onclick = () => {
   const p = selected && !selected.kid ? selected : [...pets.values()].find((q) => !q.kid);
   if (!p) return toast('No pal to feed yet!');
