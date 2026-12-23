@@ -7,6 +7,7 @@
 //                   ask (strict: reading is automatic, anything else shows you Allow / No buttons)
 //                   edits (file edits are automatic, everything else still asks) · readonly (never asks, just says no)
 // Env: PORT (4747) · PET_MODE (auto) · PET_CWD (home) · PET_TOKEN
+//      PET_TIRED (70: a pal is burnt out when its memory is this % full)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json lives)
 
 import http from 'node:http';
@@ -28,6 +29,7 @@ const TOKEN = process.env.PET_TOKEN || randomBytes(16).toString('hex');
 const MODE = ['ask', 'edits', 'readonly', 'auto'].includes(process.env.PET_MODE) ? process.env.PET_MODE : 'auto';
 const DEFAULT_CWD = process.env.PET_CWD || os.homedir();
 const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
+const TIRED_AT = Number(process.env.PET_TIRED) > 0 ? Math.min(100, Number(process.env.PET_TIRED)) : 70;   // % of the context window
 const PALS_HOME = process.env.PALS_HOME || path.join(os.homedir(), '.claude-pals');
 const STATE_FILE = path.join(PALS_HOME, 'state.json');
 const MAX_PETS = 12, MAX_LOG = 200, MAX_ENTRY = 100_000, LOG_BUDGET = 800_000; // per message, and total characters kept per pal
@@ -108,7 +110,7 @@ function faceOf(p, palette) {
 
 function newRuntime(p) {
   return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(),
-    bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], interrupting: false, stopping: false, waiters: new Map(), grace: null };
+    trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], interrupting: false, stopping: false, waiters: new Map(), grace: null };
 }
 
 function loadState() {
@@ -138,6 +140,7 @@ function loadState() {
         created: Number(p.created) || Date.now(), lastActive: Number(p.lastActive) || Date.now(), log,
         group: state.groups.some((g) => g.id === p.group) ? p.group : '',
         special: p.special === 'guide' || p.special === 'scribe' ? p.special : '',
+        ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
       });
       if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!' });
       pets.set(pet.id, pet);
@@ -152,7 +155,7 @@ function loadState() {
 
 const serialize = () => JSON.stringify({
   version: 1, save: state.save, nextPalette: state.nextPalette, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, journal: state.journal,
-  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
+  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
 function persistSoon() {
@@ -321,7 +324,7 @@ async function fallbackPlugins() { // before Claude has run once: find the newes
   return found;
 }
 const BUILTIN_DESC = {
-  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: "A short TL;DR of everything done today, by closed and working pals", compact: 'Summarize the conversation to free up space', context: 'See what is using up the context window', cost: 'Show usage and cost',
+  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: "A short TL;DR of everything done today, by closed and working pals", compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
   init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
   allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
 };
@@ -571,7 +574,7 @@ function sendQueuedNow(pet, qid) {
 function stopPet(pet) {
   if (!pet?.proc) return;
   cancelAsks(pet);
-  pet.followups = []; clearQueued(pet);
+  pet.followups = []; clearQueued(pet); tellMemory(pet);
   if (!pet.stdinOpen || pet.stopping) { pet.proc.kill('SIGTERM'); return; }
   pet.stopping = true;
   wire(pet, { type: 'control_request', request_id: `stop-${randomUUID().slice(0, 6)}`, request: { subtype: 'interrupt' } });
@@ -595,11 +598,54 @@ function dropLock(pet, id) {
 
 function finishStopped(pet) {
   pet.stopping = false; pet.gotResult = true;
+  comeBack(pet);
   clearTimeout(pet.grace); pet.grace = null;
   closeStdin(pet);
   addLog(pet, 'err', 'Stopped.');
   emit({ type: 'done', petId: pet.id, ok: false, stopped: true, text: 'Stopped.', denials: [] });
   if (pet.bgTasks > 0) { const pr = pet.proc; setTimeout(() => { try { pr?.kill('SIGTERM'); } catch {} }, 1500); }   // background helpers would keep the process alive
+}
+
+// ---------- burn-out and vacations (/compact) ----------
+// A pal's memory is Claude's context window. When it is nearly full the pal looks burnt out, and a vacation (/compact) sums the
+// conversation up. Claude also does this by itself when the memory is completely full; that is shown as a short vacation too.
+const isTrip = (text) => /^\/compact(?:\s|$)/i.test(text);
+const fullness = (p) => (p.ctx && p.window ? Math.min(100, Math.round((p.ctx / p.window) * 100)) : 0);
+const memoryOf = (p) => ({ full: fullness(p), tired: fullness(p) >= TIRED_AT, booked: p.followups.some((f) => isTrip(f.text)) });
+function tellMemory(pet) {
+  const m = memoryOf(pet), key = JSON.stringify(m);
+  if (key === pet.memoryKey) return;
+  pet.memoryKey = key; persistSoon(); emit({ type: 'memory', petId: pet.id, ...m });
+}
+function noteUsage(pet, message) {                                            // every answer says how much of the conversation Claude just read
+  const u = message.usage; if (!u) return;
+  const n = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
+  if (n) { pet.ctx = n; pet.model = message.model; tellMemory(pet); }
+}
+function noteWindow(pet, msg) {                                               // how big the memory is only comes with the result, per model
+  const used = Object.entries(msg.modelUsage || {}), m = pet.model;
+  const hit = m && used.find(([k, v]) => k === m || k.startsWith(`${m}[`) || v?.canonicalModel === m);
+  if (hit?.[1]?.contextWindow > 0) { pet.window = hit[1].contextWindow; tellMemory(pet); }
+}
+function goAway(pet) {
+  if (pet.away) return;
+  pet.away = true; emit({ type: 'vacation', petId: pet.id });
+}
+const kTokens = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+function comeBack(pet, meta) {                                                // meta: what Claude says about a compact that worked
+  if (meta) {
+    pet.rested = true;
+    addLog(pet, 'tool', `🌴 Back from vacation: summed up the conversation${meta.pre_tokens && meta.post_tokens ? ` (${kTokens(meta.pre_tokens)} → ${kTokens(meta.post_tokens)} tokens)` : ''}`);
+    pet.ctx = Number(meta.post_tokens) || 0; tellMemory(pet);
+  }
+  if (!pet.away) return;
+  pet.away = false; emit({ type: 'back', petId: pet.id, ok: !!meta });
+}
+function finishTrip(pet, msg) {                                               // a vacation is not a task: no reward, no line in the day's summary
+  const ok = pet.rested, text = ok ? '' : String(msg.result || msg.errors?.[0] || 'the conversation could not be summed up').replace(/^Error:\s*/, '');
+  if (!ok) addLog(pet, 'err', `The vacation did not work out: ${text}`);
+  emit({ type: 'done', petId: pet.id, ok, trip: true, text, denials: [] });
+  desktopNotify(ok ? `🌴 ${pet.name} is back from vacation` : `⚠️ ${pet.name} could not go on vacation`, ok ? 'All refreshed and ready for more!' : text);
 }
 
 function recordJournal(pet, ok, text) {
@@ -618,6 +664,8 @@ function finishTurn(pet, msg) {
   closeStdin(pet); // the turn is over; closing stdin lets Claude exit
   clearQueued(pet);
   pet.gotResult = true;
+  comeBack(pet);
+  if (pet.trip) return finishTrip(pet, msg);
   const ok = !msg.is_error;
   const reward = ok ? { xp: 10 + Math.min(pet.tools, 20), coins: 3 + Math.floor(pet.tools / 3) } : null;
   const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
@@ -648,6 +696,7 @@ function handleMessage(pet, msg) {
   if (msg.type === 'user' && msg.isReplay) { // Claude reading one of our messages: the echo tells us a queued one was picked up
     pet.echoed++;
     pet.interrupting = false; // the new message's turn has begun
+    if (!/^<local-command/.test(String(msg.message?.content))) { pet.trip = false; comeBack(pet); } // a normal message: this is a task (again)
     if (pet.echoed > 1 && pet.queued.length) {
       const q = pet.queued.shift();
       addLog(pet, 'tool', '📥 Got your message');
@@ -665,6 +714,11 @@ function handleMessage(pet, msg) {
     if (a) { clearTimeout(a.timer); clearTimeout(a.remind); pet.asks.delete(msg.request_id); emit({ type: 'asked', petId: pet.id, askId: msg.request_id, decision: 'cancelled' }); }
     return;
   }
+  if (msg.type === 'system' && msg.subtype === 'status' && !msg.parent_tool_use_id) {
+    if (msg.status === 'compacting') goAway(pet);
+    return;
+  }
+  if (msg.type === 'system' && msg.subtype === 'compact_boundary' && !msg.parent_tool_use_id) { comeBack(pet, msg.compact_metadata || {}); return; }
   if (msg.type === 'system' && msg.subtype === 'init') {
     pet.sessionId = msg.session_id;
     noteKnown(pet.cwd, msg);
@@ -675,6 +729,7 @@ function handleMessage(pet, msg) {
   if (msg.type === 'assistant' && Array.isArray(msg.message?.content)) {
     const actor = msg.parent_tool_use_id || pet.id; // sub-agent messages carry the parent tool_use id
     const kid = actor !== pet.id ? pet.kids.get(actor) : null;
+    if (actor === pet.id) noteUsage(pet, msg.message);
     for (const b of msg.message.content) {
       if (b.type === 'text' && b.text?.trim()) {
         emit({ type: 'say', petId: pet.id, actor, text: b.text });
@@ -718,6 +773,7 @@ function handleMessage(pet, msg) {
     return;
   }
   if (msg.type === 'result') {
+    noteWindow(pet, msg);
     // A saved session that Claude no longer has: swallow it, the close handler restarts the pal fresh.
     if (msg.is_error && /no conversation found/i.test([...(msg.errors || []), msg.result || ''].join(' '))) { pet.lostSession = true; closeStdin(pet); return; }
     if (pet.stopping) return finishStopped(pet);
@@ -730,7 +786,7 @@ function handleMessage(pet, msg) {
       return;
     }
     pet.held = null;
-    if (pet.sent > pet.echoed && pet.stdinOpen) {   // a queued message hasn't started yet: give it a moment
+    if (pet.sent > pet.echoed && pet.stdinOpen && !(pet.trip && pet.sent === 1)) {   // a queued message hasn't started yet: give it a moment
       clearTimeout(pet.grace);
       pet.grace = setTimeout(() => finishTurn(pet, msg), 8000);
       return;
@@ -758,8 +814,9 @@ function run(pet, prompt, retried = false, images = []) {
   if (resumed) args.push('--resume', pet.sessionId);
 
   Object.assign(pet, { busy: true, gotResult: false, lostSession: false, tools: 0, last: null, children: new Set(), kids: new Map(), pending: new Map(), asks: new Map(), lastActive: Date.now(),
-    bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], interrupting: false, stopping: false, waiters: new Map(), grace: null });
+    trip: isTrip(prompt), away: false, rested: false, bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], interrupting: false, stopping: false, waiters: new Map(), grace: null });
   persistSoon();
+  if (pet.trip) { addLog(pet, 'tool', `🏖️ Off on vacation (${prompt})`); tellMemory(pet); goAway(pet); }
   let stderr = '', buf = '';
   const proc = spawn(CLAUDE_BIN, args, { cwd: pet.cwd, env: PAL_ENV, stdio: ['pipe', 'pipe', 'pipe'] });
   pet.proc = proc;
@@ -787,10 +844,11 @@ function run(pet, prompt, retried = false, images = []) {
     pet.lastActive = Date.now();
     if (pet.retire) return; // pal was sent home mid-task
     if (!pet.gotResult && (pet.lostSession || /no conversation found/i.test(stderr)) && resumed && !retried) {
-      pet.sessionId = null;
+      pet.sessionId = null; pet.ctx = 0; tellMemory(pet);
       addLog(pet, 'err', 'I lost my memory of our earlier chats, so I am starting fresh.');
-      return run(pet, prompt, true, images);
+      if (!pet.trip) return run(pet, prompt, true, images);
     }
+    comeBack(pet);
     if (pet.held && !pet.gotResult) finishTurn(pet, pet.held);   // Claude ended on its own while we were holding the answer back
     pet.busy = false; pet.last = null; pet.kids = new Map(); pet.children = new Set(); pet.pending = new Map();
     if (!pet.gotResult) {
@@ -855,8 +913,17 @@ async function startTask(body) {
   if (body.petId) {
     pet = pets.get(body.petId);
     if (!pet) throw fail(404, 'No such pet');
+    if (isTrip(prompt)) {
+      noPictures();
+      if (!pet.sessionId) throw fail(400, `${pet.name} has nothing to take a break from yet.`);
+      const who = { petId: pet.id, name: pet.name };
+      if (pet.trip && pet.busy) throw fail(409, `${pet.name} is already on vacation.`);
+      if (pet.busy) { if (!memoryOf(pet).booked) { pet.followups.push({ text: prompt }); tellMemory(pet); } return { ...who, booked: true }; }   // finish the task first, then go
+      run(pet, prompt); return { ...who, vacation: true };
+    }
     if (pet.busy) { const r = pushMessage(pet, prompt, body.now === true, images); if (lockId) dropLock(pet, lockId); return { petId: pet.id, name: pet.name, ...r }; } // mid-task message
   } else {
+    if (isTrip(prompt)) throw fail(400, '/compact sends a pal on vacation. Pick a pal first.');
     if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
     let cwd = DEFAULT_CWD;
     if (body.cwd) cwd = path.resolve(String(body.cwd).replace(/^~(?=$|\/)/, os.homedir()));
@@ -1142,7 +1209,7 @@ function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo()
 const helloEvent = () => ({
   type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, look: themeInfo(),
   pets: [...pets.values()].map((p) => ({
-    id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
+    id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
     locks: [...p.locks].map(([id, l]) => ({ id, ...l })),
     pending: [...p.pending.values()].map((t) => ({ id: t.id, actor: t.actor, tool: t.tool, action: t.action, detail: t.detail, at: t.at })),

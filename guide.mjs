@@ -69,6 +69,13 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
 - \`/explain\` calls me. \`/summarize\` collects what was done today.
 
+## 🏖️ Burn-out and vacations
+- A long conversation fills up a pal's memory. When it is nearly full (70%, see \`PET_TIRED\` below) the pal looks **burnt out** and shows a **🏖️ Give vacation** button.
+- Click it and the pal leaves with a sign. Meanwhile Claude sums up the conversation (\`/compact\`), and the pal comes back refreshed, with room for more. It remembers the summary, not every detail.
+- Is the pal still working? Then the vacation is booked and starts after the task.
+- You can also type \`/compact\` yourself, at any time. Add what matters most, like \`/compact keep the test results\`.
+- If the memory gets completely full during a task, Claude does this by itself.
+
 ## 🏠 Sleeping, houses and saying bye
 - A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
 - **😴 Sleep** sends a pal to its house right now. **Click the house** (or send the pal a message) to wake it up.
@@ -91,7 +98,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 💡 Good to know
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts).
-- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder) and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
+- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %) and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
 
 Have fun! 🎈 When you say \`/explain\` again I'll be right here.`;

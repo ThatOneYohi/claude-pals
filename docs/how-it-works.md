@@ -21,6 +21,9 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 3. If Claude needs permission, the question becomes a card. Your answer goes back on the same stdin, so stdin stays open until the task ends.
 4. Pals and chats are saved to `state.json` in the data folder.
 
+## How a pal burns out
+Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.
+
 ## Why it is like this
 - **The prompt is sent as JSON on stdin**, so it can never be read as a command-line flag.
 - **`/btw` asks a throw-away copy of the session**, so the real task isn't disturbed. It starts Claude with the same settings, because the saved conversation (the prompt cache) is only reused when they are identical.
