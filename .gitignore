@@ -13,3 +13,6 @@ node_modules/
 # Editors
 .vscode/
 .idea/
+
+# Worktrees made by AI sessions
+.claude/worktrees/
