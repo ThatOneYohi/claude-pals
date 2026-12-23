@@ -15,7 +15,7 @@ export function applyTheme(ev) {
   current = href;
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
   // The old one stays until the new one is ready, so nothing flashes.
-  link.onload = () => { if (current !== href) { link.remove(); return; } $('theme')?.remove(); link.id = 'theme'; };
+  link.onload = () => { if (current !== href) { link.remove(); return; } $('theme')?.remove(); link.id = 'theme'; document.dispatchEvent(new Event('themechange')); };
   link.onerror = () => { link.remove(); if (current === href) { current = ''; onError('Could not load that theme.'); } };
   document.head.append(link);
 }

@@ -8,6 +8,8 @@ Click **🎨 Theme** to switch between Meadow, Night, Beach and Autumn. A theme 
 
 Save or replace the file and the open page changes by itself, with no restart. Your themes stay when you update the app. A file with the same name as a built-in theme (like `night.css`) is used instead of it.
 
-For a picture in the sky, put it in the same folder and set `--backdrop: url('/themes/my-picture.jpg');`.
+The sky follows your computer's clock, with fixed times for sunrise and sunset. The three `--sky-…` colours are the sky by day; the page mixes the other times over them. Set `--sky-cycle: off;` to keep your sky the same all day, like Night does.
+
+For a picture in the sky, put it in the same folder and set `--backdrop: url('/themes/my-picture.jpg');`. A picture stays the same all day.
 
 Only use theme files from people you trust: a theme can change or hide anything on the page, including the Allow / No buttons.

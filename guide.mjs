@@ -20,7 +20,7 @@ export const TOUR = [
   { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
-  { at: '#themeMenu', text: '**🎨 Theme** changes the whole page. You can add your own theme as well.', demo: 'theme' },
+  { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
   { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
@@ -96,6 +96,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 🎨 Themes
 - The **🎨 Theme** button changes how the whole page looks.
+- The **sky follows your computer's clock**: sunrise, day, sunset and night, with a sun and a moon. In the Night theme it is always night.
 - A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
 - To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
 

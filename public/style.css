@@ -7,7 +7,6 @@ html, body { height: 100%; margin: 0; }
 body {
   font-family: var(--font);
   color: var(--text); overflow: hidden; user-select: none;
-  background: var(--backdrop) center / cover no-repeat, linear-gradient(var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-low) 70%);
 }
 button, input { font: inherit; color: inherit; }
 input { background: var(--panel); }
