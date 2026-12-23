@@ -3,6 +3,8 @@ import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './fac
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
+import { setupSky, setPlace } from './sky.js';
+import { setupFence } from './fence.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -550,6 +552,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
 const HOUSES = {
@@ -1367,6 +1370,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
+    setPlace(ev.place);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);

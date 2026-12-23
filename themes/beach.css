@@ -12,14 +12,16 @@
 
   /* scenery */
   --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-cycle: on;   /* the sky follows your computer's clock: these are its colours by day (off = the same all day) */
   --sky-top: #45c4e8;
   --sky-mid: #a5e9f2;
   --sky-low: #fff3d6;
   --cloud: #ffffff;
-  --hill-back: #4fc3cf;
+  --hill-back: #fbe6b4;
+  --sea: #3fb8cc;
   --hill-front: #f6d998;
   --hill-edge: #fdeec4;   /* the light rim on the front hill */
-  --fence: #fff8ea;
+  --fence: transparent;   /* no fence in the sea */
   --scene-text: #ffffff;   /* "Your yard is empty!" */
   --decor-1: '🐚';   /* the five little things on the grass: any emoji */
   --decor-2: '🦀';

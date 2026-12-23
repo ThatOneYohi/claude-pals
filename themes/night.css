@@ -12,6 +12,7 @@
 
   /* scenery */
   --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-cycle: off;   /* it is always night here (on = the sky follows your computer's clock) */
   --sky-top: #12143a;
   --sky-mid: #2b2d68;
   --sky-low: #5a4b8a;

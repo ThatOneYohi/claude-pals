@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
 - The message box shows your whole text: it grows while you type, and you can drag the top edge of the bottom menu upwards for more room. Option+Enter (Alt+Enter) starts a new line.
 - Unread messages: a blue number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
@@ -18,10 +19,13 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
+- In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.
 - Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed
+- The hill always reaches the pals' feet, also near the edges and in small windows.
 - Pals stay in place when the menu at the bottom grows or shrinks.
 - The README and `/explain` now say that the config file is only read by `launch.sh`, and that the page loads its font from Google Fonts.

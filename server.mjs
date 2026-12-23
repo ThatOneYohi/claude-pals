@@ -8,6 +8,7 @@
 //                   edits (file edits are automatic, everything else still asks) · readonly (never asks, just says no)
 // Env: PORT (4747) · PET_MODE (auto) · PET_CWD (home) · PET_TOKEN
 //      PET_TIRED (70: a pal is burnt out when its memory is this % full)
+//      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json lives)
 
 import http from 'node:http';
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE, TOUR } from './guide.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
+import { parsePlace, zonePlace } from './place.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
 const HOST = '127.0.0.1';
@@ -30,6 +32,7 @@ const MODE = ['ask', 'edits', 'readonly', 'auto'].includes(process.env.PET_MODE)
 const DEFAULT_CWD = process.env.PET_CWD || os.homedir();
 const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
 const TIRED_AT = Number(process.env.PET_TIRED) > 0 ? Math.min(100, Number(process.env.PET_TIRED)) : 70;   // % of the context window
+const PLACE = parsePlace(process.env.PET_LOCATION) || zonePlace(Intl.DateTimeFormat().resolvedOptions().timeZone);
 const PALS_HOME = process.env.PALS_HOME || path.join(os.homedir(), '.claude-pals');
 const STATE_FILE = path.join(PALS_HOME, 'state.json');
 const MAX_PETS = 12, MAX_LOG = 200, MAX_ENTRY = 100_000, LOG_BUDGET = 800_000; // per message, and total characters kept per pal
@@ -1227,7 +1230,7 @@ const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.repl
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), look: themeInfo(),
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), look: themeInfo(), place: PLACE,
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
