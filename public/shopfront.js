@@ -1,4 +1,4 @@
-// The little shop on the right of the yard. Clicking it opens the shop panel; shopfront.css opens the door and turns the lights on.
+// The little shop in the bottom right corner. Clicking it opens the shop panel; shopfront.css opens the door and turns the lights on.
 const INK = '#23202e';
 const flaps = Array.from({ length: 7 }, (_, i) => {
   const x = 15 + i * 24.3;

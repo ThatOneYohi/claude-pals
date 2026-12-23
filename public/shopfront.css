@@ -1,7 +1,6 @@
-/* The shop on the right of the yard (drawn by shopfront.js). Hover, keyboard focus or an open shop opens the door and turns the lights on. */
-:root { --shop-room: 196px; }   /* the strip of the yard that is kept free for it */
-.yard { right: var(--shop-room); }
-.shopfront { position: fixed; right: 10px; bottom: 196px; width: 180px; padding: 0; border: 0; background: none; z-index: 3; transform-origin: 50% 100%; transition: transform .3s cubic-bezier(.3,1.6,.5,1); -webkit-tap-highlight-color: transparent; }
+/* The shop in the bottom right corner (drawn by shopfront.js). Hover, keyboard focus or an open shop opens the door and turns the lights on. */
+:root { --shop-top: 202px; }   /* the panels above it stop here */
+.shopfront { position: fixed; right: 14px; bottom: 14px; width: 154px; padding: 0; border: 0; background: none; z-index: 3; transform-origin: 50% 100%; transition: transform .3s cubic-bezier(.3,1.6,.5,1); -webkit-tap-highlight-color: transparent; }
 .shopfront svg { display: block; width: 100%; height: auto; overflow: visible; position: relative; }
 .shopfront::before { content: ''; position: absolute; inset: -30px -26px -16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,222,120,.75), rgba(255,214,100,.3) 60%, transparent); opacity: 0; transition: opacity .4s; pointer-events: none; }
 .shopfront:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 4px; border-radius: 22px; }
@@ -36,15 +35,18 @@
 @keyframes sfhop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px) rotate(-3deg); } }
 @keyframes sfsign { 30% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }
 
-/* The shop panel opens next to the building. The Log lies over it, and small windows have no room for it: then the menu has a Shop button. */
-.shop { right: calc(var(--shop-room) + 8px); max-width: calc(100vw - var(--shop-room) - 26px); }
-body:has(.shop:not([hidden])) .askdock { right: calc(var(--shop-room) + 456px); }
+/* The Log and the shop panel end above the building, and above the dock (app.js sets --dock-top). */
+.log, .shop { bottom: max(var(--dock-top, 150px), var(--shop-top)); }
+.shop { right: 18px; max-width: calc(100vw - 36px); }
 #shopBtn { display: none; }
-body:has(#logpanel:not([hidden])) { --shop-room: 0px; & .shopfront { visibility: hidden; } & #shopBtn { display: revert; } }
+/* no room for the building next to a centred dock: the dock moves to the left */
+@media (min-width: 901px) and (max-width: 1140px) {
+  .dock { left: 12px; transform: none; width: min(780px, calc(100vw - 190px)); }
+  .homes { bottom: 216px; max-height: calc(100vh - 284px); }
+}
+/* small windows have no room at all: there the menu has a Shop button */
 @media (max-width: 900px) {
-  :root { --shop-room: 0px; }
+  :root { --shop-top: 0px; }
   .shopfront { display: none; } #shopBtn { display: revert; }
-  .shop { right: 18px; max-width: calc(100vw - 36px); }
-  body:has(.shop:not([hidden])) .askdock { right: 50%; }
 }
 @media (prefers-reduced-motion: reduce) { .shopfront, .shopfront * { transition: none !important; animation: none !important; } }
