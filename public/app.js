@@ -588,7 +588,6 @@ function renderDock() {
   $('modeContinue').classList.toggle('on', mode === 'continue');
   $('modeNew').classList.toggle('on', mode === 'new');
   $('cwdRow').classList.toggle('show', mode === 'new');
-  $('looksRow').classList.toggle('show', mode === 'new');
   $('modeContinue').title = hasSel ? `Folder: ${selected.cwd}` : '';   // (it used to be squeezed in next to the chips)
   $('stopBtn').hidden = !(hasSel && selected.busy);
   $('homeBtn').hidden = !hasSel;
@@ -699,7 +698,7 @@ async function send(now = false) {
   const target = mode === 'continue' && selected && !selected.kid ? selected : null;
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
-    const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined, look: target ? undefined : chosenLook ?? undefined });
+    const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     $('prompt').value = ''; hideSuggest(); clearAttached();
     if (!target) pickLook(null);                                              // next new pal is a surprise again
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
@@ -844,31 +843,12 @@ $('prompt').addEventListener('keydown', (e) => {
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
 
-// ---------- look picker (shown while starting a new pal) ----------
-let chosenLook = null;
-function pickLook(i) {
-  chosenLook = i;
-  document.querySelectorAll('.lookbtn').forEach((b) => b.classList.toggle('on', (b.dataset.look === '' ? null : Number(b.dataset.look)) === i));
-}
-(() => {
-  const list = $('looklist');
-  const rnd = Object.assign(document.createElement('button'), { type: 'button', className: 'lookbtn on', title: 'Surprise me', textContent: '🎲' });
-  rnd.dataset.look = ''; rnd.onclick = () => pickLook(null); list.append(rnd);
-  LOOKS.forEach((look, i) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lookbtn', title: look.panda ? 'panda' : look.species });
-    b.dataset.look = i;
-    b.innerHTML = `<span class="pet" data-species="${look.species}">${petSVG(look, `l${i}`, { head: true })}</span>`;
-    for (const [k, v] of Object.entries(lookVars(look))) b.firstChild.style.setProperty(k, v);
-    b.onclick = () => pickLook(i); list.append(b);
-  });
-})();
 // question cards and the Log share the top-right corner: when cards are showing, the Log moves over (see style.css)
 new MutationObserver(() => document.body.classList.toggle('has-asks', $('askdock').children.length > 0)).observe($('askdock'), { childList: true });
-// keep the yard clear of the dock however tall it gets
+// the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
   const h = document.querySelector('.dock').offsetHeight;
-  $('yard').style.bottom = `${h + 18}px`;   // (the yard has 16px of padding under the pals, for its scrollbar)
-  $('logpanel').style.bottom = `${h + 28}px`; $('shop').style.bottom = `${h + 28}px`;   // the side panels stop above the dock too
+  $('logpanel').style.bottom = `${h + 28}px`; $('shop').style.bottom = `${h + 28}px`;
 }).observe(document.querySelector('.dock'));
 
 $('sleepBtn').onclick = () => sendToSleep(selected);
