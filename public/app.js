@@ -3,6 +3,8 @@ import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './fac
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
+import { setupSky, setPlace } from './sky.js';
+import { setupFence } from './fence.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -552,6 +554,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
 const HOUSES = {
@@ -641,6 +644,7 @@ function renderDock() {
   $('prompt').placeholder = mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
   renderQueued();
   renderAttention();
+  fitBox();
 }
 function renderQueued() {
   const p = selected && !selected.kid ? selected : null, box = $('queued');
@@ -707,7 +711,7 @@ function clearDraft(key) {                                                     /
   const images = key === draftKey ? attached.splice(0) : drafts.get(key)?.images || [];
   for (const im of images) URL.revokeObjectURL(im.url);
   drafts.delete(key);
-  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); }
+  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); fitBox(); }
   storeDrafts();
 }
 $('prompt').addEventListener('input', storeDrafts);
@@ -792,6 +796,87 @@ async function send(now = false, asNew = false) {                               
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); send(false); });
 $('nowBtn').onclick = () => send(true);
+// The message box has more lines, so Enter has to send by itself. This listens on the window because the approval cards
+// (on the document) come first: they may keep an Enter for themselves.
+window.addEventListener('keydown', (e) => {
+  if (e.target !== $('prompt') || e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;   // (229: Safari, still composing)
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); if (!e.repeat) $('form').requestSubmit();
+});
+
+// ---------- the size of the message box: it grows with the text, or stays the height you dragged it to ----------
+const BOX_KEY = 'claudePals.boxHeight', BOX_MIN = 49, BOX_BIG = 240;
+let boxH = 0;                                                                  // 0: grows with the text
+try { boxH = Number(localStorage.getItem(BOX_KEY)) || 0; } catch {}
+const growsItself = CSS.supports('field-sizing', 'content');
+function fitBox() {
+  const box = $('prompt');
+  if (growsItself || boxH) return;
+  box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 6}px`;   // (6: its border)
+}
+function sizeBox(h, keep = true) {
+  const box = $('prompt');
+  boxH = h > BOX_MIN + 8 ? Math.round(Math.min(h, Math.max(BOX_MIN, innerHeight - 420))) : 0;   // (420: also in style.css)
+  box.classList.toggle('sized', !!boxH); box.style.height = boxH ? `${boxH}px` : '';
+  fitBox();
+  if (keep) try { localStorage.setItem(BOX_KEY, String(boxH)); } catch {}
+}
+if (boxH) { $('prompt').classList.add('sized'); $('prompt').style.height = `${boxH}px`; }
+$('prompt').addEventListener('input', fitBox);
+let drag = null, dragged = false;
+$('grip').addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  drag = { y: e.clientY, h: $('prompt').offsetHeight }; dragged = false; $('grip').setPointerCapture(e.pointerId);
+});
+$('grip').addEventListener('pointermove', (e) => {
+  if (!drag || (!dragged && Math.abs(e.clientY - drag.y) < 4)) return;
+  dragged = true; sizeBox(drag.h + drag.y - e.clientY, false);
+});
+for (const type of ['pointerup', 'pointercancel']) $('grip').addEventListener(type, () => { if (drag && dragged) sizeBox(boxH); drag = null; });
+$('grip').onclick = () => { if (dragged) { dragged = false; return; } sizeBox(boxH ? 0 : BOX_BIG); $('prompt').focus(); };
+$('grip').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault(); sizeBox($('prompt').offsetHeight + (e.key === 'ArrowUp' ? 40 : -40));
+});
+
+// ---------- folders you used before: the ▾ next to the folder box (the server remembers them) ----------
+let folders = [];
+function setFolders(list) { folders = list || []; $('cwdBtn').hidden = !folders.length; if (!$('cwdMenu').hidden) { if (folders.length) renderFolders(); else toggleFolders(false); } }
+function renderFolders() {
+  const el = (tag, props) => Object.assign(document.createElement(tag), props), m = $('cwdMenu'), now = $('cwd').value.trim();
+  const row = (value, label) => {
+    const r = el('div', { className: `gm-row ${value === now ? 'on' : ''}` }), pick = el('button', { type: 'button', className: 'gm-pick', textContent: `${value === now ? '✓ ' : ''}${label}`, title: label });
+    pick.setAttribute('role', 'menuitem');
+    pick.onclick = () => { $('cwd').value = value; toggleFolders(false); $('prompt').focus(); };
+    r.append(pick); return r;
+  };
+  m.replaceChildren(el('div', { className: 'gm-head', textContent: 'Folders you used before' }), row('', $('cwd').placeholder), ...folders.map((f) => {
+    const r = row(f, f), x = el('button', { type: 'button', className: 'gm-ico', textContent: '×', title: 'Take it off this list (the folder itself stays)' });
+    x.setAttribute('aria-label', `Take ${f} off this list`);
+    x.onclick = () => api('/api/folders/forget', { folder: f }).catch((e) => toast(e.message));
+    r.append(x); return r;
+  }));
+}
+function toggleFolders(open = $('cwdMenu').hidden) {
+  const m = $('cwdMenu');
+  m.hidden = !open; if (!open) return;
+  renderFolders();
+  const r = $('cwd').getBoundingClientRect();
+  m.style.left = `${r.left}px`; m.style.width = `${r.width}px`; m.style.bottom = `${innerHeight - r.top + 8}px`;
+}
+const folderPicks = () => [...$('cwdMenu').querySelectorAll('.gm-pick')];
+$('cwdBtn').onclick = (e) => { toggleFolders(); if (!e.detail) folderPicks()[0]?.focus(); };   // (detail 0: opened with the keyboard)
+$('cwd').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && folders.length) { e.preventDefault(); toggleFolders(true); folderPicks()[0].focus(); } });
+document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes($('cwdBtn'))) toggleFolders(false); });
+document.addEventListener('keydown', (e) => {
+  if ($('cwdMenu').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleFolders(false); $('cwd').focus(); }   // (Esc must not also say no to an approval)
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && $('cwdMenu').contains(document.activeElement)) {
+    const items = folderPicks(), i = items.indexOf(document.activeElement.closest('.gm-row').querySelector('.gm-pick'));
+    e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}, true);
+window.addEventListener('resize', () => toggleFolders(false));
 
 // ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
 const NOTE_KEY = 'claudePals.notify';
@@ -913,6 +998,11 @@ $('prompt').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && $('prompt').value.trim() !== `/${sg.items[sg.i]?.name}`) { e.preventDefault(); return chooseSuggest(sg.i); }
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
+  if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line
+    e.preventDefault(); const b = $('prompt');
+    if (!document.execCommand('insertText', false, '\n')) { b.setRangeText('\n', b.selectionStart, b.selectionEnd, 'end'); b.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
+    return;
+  }
   if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); send(false, true); }
 });
 $('modeContinue').addEventListener('click', updateSuggest);
@@ -1319,9 +1409,10 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
+    setPlace(ev.place);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
-    $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`;
+    $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
     if (ev.mode === 'readonly') $('prompt').title = 'Read-only mode: pals can look around but not change anything.';
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
@@ -1394,6 +1485,7 @@ const handlers = {
   face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
   hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
   theme(ev) { applyTheme(ev); },
+  folders(ev) { setFolders(ev.folders); },
   groups(ev) {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
