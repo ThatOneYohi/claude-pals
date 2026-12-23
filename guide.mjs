@@ -19,7 +19,7 @@ export const TOUR = [
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
   { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
-  { at: '#shop', text: 'Spend your coins in the **🎩 Shop**: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
+  { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
   { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
@@ -93,7 +93,8 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 🎩 Shop, coins and treats
 - Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins) cheers up your pals.
-- The **🎩 Shop** has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
+- Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a Shop button in the bottom menu instead.
+- It has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
 
 ## 🎨 Themes
