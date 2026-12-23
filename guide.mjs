@@ -64,8 +64,8 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
 
 ## 💡 Good to know
-- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`.
-- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder) and \`PORT\`.
+- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts).
+- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder) and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
 
 Have fun! 🎈 When you say \`/explain\` again I'll be right here.`;
