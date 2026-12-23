@@ -13,7 +13,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `themes.mjs`: finds theme files and notices changes.
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill. `face.js` (eyes, hair, tools…) is used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task

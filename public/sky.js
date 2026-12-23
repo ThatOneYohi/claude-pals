@@ -23,7 +23,7 @@ const between = (a, b, f) => a + (b - a) * f;
 const mix = (a, b, f) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((v, i) => Math.round(between(v, y[i], f))).join(' ')})`; };
 const wrap = (h) => ((h % 24) + 24) % 24;
 // Where the sun or the moon stands: x and y in % of the window, or null when it is down.
-function arc(f) { return f < 0 || f > 1 ? null : { x: 6 + 88 * f, y: 82 - 70 * Math.sin(Math.PI * f) ** 0.7 }; }
+function arc(f) { return f < 0 || f > 1 ? null : { x: 6 + 88 * f, y: 70 - 58 * Math.sin(Math.PI * f) ** 0.7 }; }
 
 // Sunrise and sunset on this day, in hours on a clock that is `ahead` hours ahead of UTC (the usual formula, good to a minute or two).
 // Close to the poles the sun can stay up or down all day: then the day is made 23.5 or 0.5 hours long.

@@ -17,10 +17,13 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
+- In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.
 - Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed
+- The hill always reaches the pals' feet, also near the edges and in small windows.
 - Pals stay in place when the menu at the bottom grows or shrinks.
 - The README and `/explain` now say that the config file is only read by `launch.sh`, and that the page loads its font from Google Fonts.

@@ -4,7 +4,10 @@ body { background: var(--backdrop) center / cover no-repeat, linear-gradient(
   color-mix(in srgb, var(--time-mid, #000) var(--time-mix, 0%), var(--sky-mid)) 45%,
   color-mix(in srgb, var(--time-low, #000) var(--time-mix, 0%), var(--sky-low)) 70%); }
 .cloud, .cloud::before, .cloud::after { background: color-mix(in srgb, color-mix(in srgb, var(--time-mid, #000) 60%, var(--cloud)) var(--time-mix, 0%), var(--cloud)); }
-.hill, .fence, .flower { filter: brightness(calc(1 - var(--time-dim, 0))); }
+/* the ground turns blue in the dark; the rest just gets darker (so a fence that is transparent stays that way) */
+.hill.back { background: color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-back)); }
+.hill.front { background: color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-front)); box-shadow: inset 0 14px 0 color-mix(in srgb, #18204f calc(var(--time-dim, 0) * 115%), var(--hill-edge)); }
+.sea, .fence, .flower { filter: brightness(calc(1 - var(--time-dim, 0))); }
 
 .sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .sky[hidden] { display: none; }
