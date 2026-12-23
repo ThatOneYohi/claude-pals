@@ -38,6 +38,18 @@ test('every built-in slash command is in the /explain guide', () => {
   for (const n of names) assert.ok(read('guide.mjs').includes(`/${n}`), `/${n} is a built-in command but guide.mjs does not explain it. Add it there.`);
 });
 
+test('every stop of the /explain tour points at something that exists', async () => {
+  const { TOUR } = await import('../guide.mjs'), { DEMOS } = await import('../public/tour.js');
+  const html = read('public/index.html');
+  for (const { at, demo, text } of TOUR) {
+    assert.ok(text, 'a tour step has no text');
+    if (demo) assert.ok(DEMOS[demo], `the tour uses the demo "${demo}", which is not in DEMOS in public/tour.js`);
+    if (!at || at.startsWith('.tour-')) continue;                                // (the tour draws those itself)
+    const name = at.slice(1), found = at[0] === '#' ? html.includes(`id="${name}"`) : new RegExp(`class="(?:[^"]* )?${name}[ "]`).test(html);
+    assert.ok(found, `the tour points at ${at}, which is not in public/index.html. Update TOUR in guide.mjs.`);
+  }
+});
+
 test('the front page and the rules stay short', () => {
   for (const [f, max] of [['README.md', 80], ['AGENTS.md', 60]]) {
     const n = read(f).trimEnd().split('\n').length;

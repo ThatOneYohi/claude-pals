@@ -2,6 +2,7 @@ import { petSVG, LOOKS, lookVars } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
+import { startTour } from './tour.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -703,6 +704,7 @@ async function send(now = false) {
     if (!target) pickLook(null);                                              // next new pal is a surprise again
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
+    else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
     else if (r.mcp) { select(p); $('logpanel').hidden = false; $('shop').hidden = true; renderLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.queued) say(p, r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
     else {

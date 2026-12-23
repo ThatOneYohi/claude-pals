@@ -11,8 +11,8 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `server.mjs`: serves the page, runs Claude Code, keeps the pals and saves them.
 - `rules.mjs`: decides which commands can get an "Always allow" rule, and which ones a rule covers.
 - `themes.mjs`: finds theme files and notices changes.
-- `guide.mjs`: the text of `/explain`.
-- `public/`: the page. `app.js` runs it, `pet.js` draws the pals, `md.js` shows Markdown. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown. `face.js` (eyes, hair, tools…) is used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task
