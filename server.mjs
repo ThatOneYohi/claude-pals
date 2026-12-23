@@ -145,7 +145,7 @@ function loadState() {
         special: p.special === 'guide' || p.special === 'scribe' ? p.special : '',
         ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
       });
-      if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!' });
+      if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!', unread: true });
       pets.set(pet.id, pet);
     }
     console.log(`   Remembered ${pets.size} pal${pets.size === 1 ? '' : 's'} from ${STATE_FILE}`);
@@ -182,13 +182,21 @@ const emit = (ev) => {
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function addLog(pet, kind, text, extra = {}) {
-  const entry = { kind, text: clip(String(text), MAX_ENTRY), ...extra };
+  const mail = (kind === 'pet' || kind === 'err') && !extra.actor;                // the pal talking to you (not its steps, or its helpers): unread until you see it in the Log
+  const entry = { kind, text: clip(String(text), MAX_ENTRY), ...(mail ? { unread: true } : {}), ...extra };
   pet.log.push(entry);
   if (pet.log.length > MAX_LOG) pet.log.shift();
   let total = 0; for (const e of pet.log) total += e.text.length;
   while (total > LOG_BUDGET && pet.log.length > 1) total -= pet.log.shift().text.length; // oldest go first, never the newest
   emit({ type: 'log', petId: pet.id, entry });
   persistSoon();
+}
+
+function markRead(pet) {
+  const news = pet.log.filter((e) => e.unread);
+  if (!news.length) return;
+  for (const e of news) delete e.unread;
+  emit({ type: 'read', petId: pet.id }); persistSoon();
 }
 
 // ---------- desktop pings (macOS) ----------
@@ -604,7 +612,7 @@ function finishStopped(pet) {
   comeBack(pet);
   clearTimeout(pet.grace); pet.grace = null;
   closeStdin(pet);
-  addLog(pet, 'err', 'Stopped.');
+  addLog(pet, 'err', 'Stopped.', { unread: false });                           // (you did that yourself: not news)
   emit({ type: 'done', petId: pet.id, ok: false, stopped: true, text: 'Stopped.', denials: [] });
   if (pet.bgTasks > 0) { const pr = pet.proc; setTimeout(() => { try { pr?.kill('SIGTERM'); } catch {} }, 1500); }   // background helpers would keep the process alive
 }
@@ -857,7 +865,7 @@ function run(pet, prompt, retried = false, images = []) {
     if (!pet.gotResult) {
       const stopped = signal === 'SIGTERM' || wasStopping;
       const text = stopped ? 'Stopped.' : stderr.trim() || `Claude exited (${code ?? signal})`;
-      addLog(pet, 'err', text);
+      addLog(pet, 'err', text, stopped ? { unread: false } : {});
       emit({ type: 'done', petId: pet.id, ok: false, stopped, text, denials: [] });
       if (!stopped) desktopNotify(`⚠️ ${pet.name} ran into a problem`, text);
     }
@@ -1249,6 +1257,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
+      else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
