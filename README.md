@@ -52,3 +52,9 @@ Pals, chats and "always allow" rules are saved in `~/.claude-pals`.
 ## Good to know
 - Desktop alerts and the Terminal button work on macOS only. Everything else works on any system with Node.
 - Type `/explain` in the box and a guide pal tells you everything it can do.
+
+## Contributing
+Ideas, bug reports and fixes are welcome. Open an issue, or fork the repo and send a pull request. Contributions are shared under the same license as the project.
+
+## License
+Copyright (c) 2026 ThatOneYohi. Free to use, change and share for noncommercial purposes under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use needs separate permission from the copyright holder.
