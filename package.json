@@ -1,0 +1,13 @@
+{
+  "name": "claude-pals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A cute local Pet Society-style front end for Claude Code. Zero dependencies.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

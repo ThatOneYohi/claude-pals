@@ -1,0 +1,66 @@
+// The text the guide pal reads out when you type /explain. Written by hand (no Claude call, so it costs nothing and is always the same).
+// Keep it in step with the app when a feature is added.
+
+export const GUIDE = `# 🐾 Welcome to Claude Pals!
+
+Hi! I'm the guide. Every pal in the yard is a real Claude Code session that works in a folder on your computer. You see what it is doing, answer its questions and keep an eye on all of them at once. Here is everything you can do.
+
+## 🐶 Pals and tasks
+- Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
+- In **New pal** mode you can pick the **folder** the pal works in, and choose its **look** (cat, dog, bunny or bear, girls and boys) or leave it as a surprise.
+- Click a pal to select it and open its **📜 Log**: the whole conversation, with answers shown as Markdown.
+- Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
+- Paste or drop a screenshot into the box to send a picture along with your message.
+
+## 👀 What a pal is doing
+A pal acts out its work, and the status line under its name says what it is up to:
+- 💻 **Running** a command: it holds a laptop
+- 📖 **Reading** files: it holds a book
+- 🔍 **Searching** the code: it holds a magnifying glass
+- 🔨 **Editing** files: it holds a hammer
+- 🔭 **Looking online**: it holds a flashlight
+- 💭 thinking, ⏳ waiting for something, 🙋 needs your OK, 🎉 all done, 😵 ran into a problem, 💤 napping
+
+The small pals next to a working pal are its **helpers** (sub-agents). Click one to see what it is doing.
+The tag under the name is the pal's **role**: it gets a short title from its first job. Click the tag to rename it.
+
+## 🙋 When a pal needs you
+- Before it does something risky, a card with **Allow** / **No** pops up. **Always allow** remembers the choice for safe commands, so it stops asking.
+- By default pals use Claude's **auto mode**, the same as your terminal: safe things just run and only what Claude blocks comes to you. Set \`PET_MODE=ask\` in \`~/.claude-pals/config\` if you want the strict version (\`edits\` and \`readonly\` also exist).
+- When a pal asks you a question, answer it right on the card.
+- Desktop alerts (🔔 **Alerts** button, macOS) tell you when a pal needs you or is done.
+
+## ⌨️ While a pal works
+- You can keep typing: the message is **queued** and sent after the current step.
+- **⚡ Send now** (or Ctrl+Enter) interrupts the pal and sends it right away.
+- **✋ Stop** stops the task. Its conversation stays.
+- **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
+
+## 💬 Slash commands
+Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
+- \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the bubble to jump to it in the Log.
+- \`/mcp\` lists the MCP servers a pal can use.
+- \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
+- \`/explain\` calls me. \`/summarize\` collects what was done today.
+
+## 🏠 Sleeping, houses and saying bye
+- A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
+- **😴 Sleep** sends a pal to its house right now. **Click the house** (or send the pal a message) to wake it up.
+- **👋 Say bye** (click twice) ends the session and removes the pal for good.
+- Pals and their chats are saved, so they are still here after a restart.
+
+## 🗂️ Groups
+- **🗂️ Group** puts the selected pal in a group (make one, rename it, change its colour, delete it).
+- Grouped pals stand together inside a dashed frame with the group's name on top. When they sleep, their houses sit together in a dashed rectangle with the name.
+
+## 🎩 Shop, coins and treats
+- Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins) cheers up your pals.
+- The **🎩 Shop** has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
+- Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
+
+## 💡 Good to know
+- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`.
+- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder) and \`PORT\`.
+- Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
+
+Have fun! 🎈 When you say \`/explain\` again I'll be right here.`;

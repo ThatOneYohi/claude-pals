@@ -1,0 +1,1303 @@
+// Claude Pals server: serves the page, streams pet events (SSE), runs Claude Code headless,
+// and REMEMBERS your pals (name, folder, Claude session, chat log, game save) across reloads and restarts.
+// Zero dependencies. Binds to 127.0.0.1 only. API calls need the token printed at startup.
+//
+// Modes (PET_MODE): auto (default: same as Claude Code's auto mode, so your ~/.claude autoMode rules apply; Claude's classifier
+//                   approves the safe things and only what it blocks shows you Allow / No buttons)
+//                   ask (strict: reading is automatic, anything else shows you Allow / No buttons)
+//                   edits (file edits are automatic, everything else still asks) · readonly (never asks, just says no)
+// Env: PORT (4747) · PET_MODE (auto) · PET_CWD (home) · PET_TOKEN
+//      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json lives)
+
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { readFile, stat, mkdir, writeFile, rename, readdir, unlink } from 'node:fs/promises';
+import { readFileSync, renameSync, realpathSync, readdirSync, statSync } from 'node:fs';
+import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { offerFor, covered } from './rules.mjs';
+import { GUIDE } from './guide.mjs';
+import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.PORT || 4747);
+const TOKEN = process.env.PET_TOKEN || randomBytes(16).toString('hex');
+const MODE = ['ask', 'edits', 'readonly', 'auto'].includes(process.env.PET_MODE) ? process.env.PET_MODE : 'auto';
+const DEFAULT_CWD = process.env.PET_CWD || os.homedir();
+const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
+const PALS_HOME = process.env.PALS_HOME || path.join(os.homedir(), '.claude-pals');
+const STATE_FILE = path.join(PALS_HOME, 'state.json');
+const MAX_PETS = 12, MAX_LOG = 200, MAX_ENTRY = 100_000, LOG_BUDGET = 800_000; // per message, and total characters kept per pal
+
+// What a pet may do without asking. Headless mode cannot show permission prompts,
+// so anything not allowed here is denied and the pet tells you so.
+const ALLOWED_TOOLS = [
+  'Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch',
+  'Bash(ls:*)', 'Bash(pwd)', 'Bash(git status:*)', 'Bash(git log:*)', 'Bash(git diff:*)',
+];
+const HATS = ['none', 'bow', 'party', 'top', 'crown', 'glasses', 'flowers', 'wizard', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout'];
+// Looks 0-7 are girls, 8-15 boys (same order as LOOKS in public/pet.js). Boys start in a tee and shorts, girls in a dress.
+const LOOK_COUNT = 16;
+const isBoyPalette = (n) => (((n % LOOK_COUNT) + LOOK_COUNT) % LOOK_COUNT) >= LOOK_COUNT / 2;
+const nextLook = (n) => ((n % LOOK_COUNT) >> 1) + (n % 2) * (LOOK_COUNT / 2);   // surprise looks alternate girl, boy, girl, boy…
+const OUTFITS = ['dress', 'tee', 'sailor', 'overalls', 'hoodie', 'tutu', 'raincoat', 'apron', 'cape'];
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pub = path.join(here, 'public');
+const NAMES = ['Mochi', 'Biscuit', 'Pudding', 'Waffles', 'Boba', 'Noodle', 'Pixel', 'Sprinkles', 'Muffin', 'Pickle', 'Tofu', 'Bean'];
+const ACTION_TEXT = { read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online' };
+
+const pets = new Map();
+const clients = new Set();
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// ---------- saved state ----------
+let state = { save: null, nextPalette: 0, known: {}, knownLast: null, alerts: true, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+// journal: one line for every finished turn (what was asked, what came back), kept for a week, so /summarize can also tell about pals that are gone
+const JOURNAL_DAYS = 7, MAX_JOURNAL = 400;
+const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e && Number.isFinite(e.at) && typeof e.pal === 'string').slice(-MAX_JOURNAL)
+  .map((e) => ({ at: e.at, palId: String(e.palId ?? '').slice(0, 20), pal: e.pal.slice(0, 30), role: String(e.role ?? '').slice(0, 60), group: String(e.group ?? '').slice(0, 30), cwd: String(e.cwd ?? '').slice(0, 300), ask: String(e.ask ?? '').slice(0, 500), answer: String(e.answer ?? '').slice(0, 1500), ok: e.ok !== false }));
+const MAX_GROUPS = 12;
+const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
+const cleanGroupName = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+const cleanGroups = (list) => (Array.isArray(list) ? list : []).filter((g) => g && typeof g.id === 'string' && cleanGroupName(g.name))
+  .slice(0, MAX_GROUPS).map((g) => ({ id: g.id.slice(0, 12), name: cleanGroupName(g.name), color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0] }));
+
+// What Claude itself reported (in its init message) the last time it ran in a folder: every usable
+// slash command, which of those are skills, and the installed plugins. Powers the "/" autocomplete.
+function cleanKnown(e) {
+  const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 200).slice(0, 500) : []);
+  return {
+    at: Number(e?.at) || Date.now(), slash: strs(e?.slash), skills: strs(e?.skills),
+    plugins: (Array.isArray(e?.plugins) ? e.plugins : []).filter((p) => typeof p?.name === 'string' && typeof p?.path === 'string').slice(0, 60).map((p) => ({ name: p.name, path: p.path })),
+  };
+}
+function noteKnown(cwd, msg) {
+  const terminalOnly = new Set(Array.isArray(msg.terminal_slash_commands) ? msg.terminal_slash_commands : []);
+  const e = cleanKnown({ slash: (msg.slash_commands || []).filter((n) => !terminalOnly.has(n)), skills: msg.skills, plugins: msg.plugins });
+  state.known[cwd] = e; state.knownLast = cwd;
+  const keys = Object.keys(state.known).sort((a, b) => state.known[a].at - state.known[b].at);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 20))) delete state.known[k];
+}
+
+function cleanSave(s) {
+  const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d);
+  const owned = Array.isArray(s?.owned) ? [...new Set(s.owned.filter((h) => HATS.includes(h)))] : [];
+  if (!owned.includes('none')) owned.unshift('none');
+  const wardrobe = Array.isArray(s?.wardrobe) ? [...new Set(s.wardrobe.filter((o) => OUTFITS.includes(o)))] : [];
+  if (!wardrobe.includes('dress')) wardrobe.unshift('dress');
+  const face = Array.isArray(s?.face) ? [...new Set(s.face.filter((k) => typeof k === 'string' && faceKnown(k)))] : [];
+  return {
+    wardrobe, face,
+    xp: num(s?.xp, 0, 1e9, 0), coins: num(s?.coins, 0, 1e9, 0), tasks: num(s?.tasks, 0, 1e9, 0), joy: num(s?.joy, 0, 100, 70),
+    hat: HATS.includes(s?.hat) && owned.includes(s.hat) ? s.hat : 'none', owned,
+  };
+}
+
+// A pal's eyes, nose and mouth: only things its kind may wear, otherwise its own.
+function faceOf(p, palette) {
+  const sp = speciesOf(palette), boy = isBoyPalette(palette), out = {};
+  for (const k of FACE_KINDS) out[k] = faceOk(k, p?.[k], sp, boy) ? p[k] : 'default';
+  return out;
+}
+
+function newRuntime(p) {
+  return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(),
+    bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], interrupting: false, stopping: false, waiters: new Map(), grace: null };
+}
+
+function loadState() {
+  let raw;
+  try { raw = readFileSync(STATE_FILE, 'utf8'); } catch { return; } // first run
+  try {
+    const d = JSON.parse(raw);
+    state.save = d.save ? cleanSave(d.save) : null;
+    state.nextPalette = Number.isInteger(d.nextPalette) ? d.nextPalette : 0;
+    state.alerts = d.alerts !== false;
+    state.groups = cleanGroups(d.groups);
+    state.journal = cleanJournal(d.journal);
+    state.rules = Array.isArray(d.rules) ? [...new Set(d.rules.filter((r) => typeof r === 'string' && r.length < 200))].slice(0, 300) : [];
+    if (d.known && typeof d.known === 'object') for (const [cwd, e] of Object.entries(d.known).slice(0, 20)) state.known[cwd] = cleanKnown(e);
+    state.knownLast = typeof d.knownLast === 'string' && state.known[d.knownLast] ? d.knownLast : null;
+    for (const p of Array.isArray(d.pets) ? d.pets.slice(0, MAX_PETS) : []) {
+      if (typeof p?.id !== 'string' || typeof p.name !== 'string' || typeof p.cwd !== 'string') continue;
+      const log = Array.isArray(p.log) ? p.log.filter((e) => e && typeof e.text === 'string' && typeof e.kind === 'string').slice(-MAX_LOG) : [];
+      const pet = newRuntime({
+        id: p.id, name: p.name.slice(0, 30), role: typeof p.role === 'string' ? p.role.slice(0, 60) : '', cwd: p.cwd, sessionId: typeof p.sessionId === 'string' ? p.sessionId : null,
+        palette: Number.isInteger(p.palette) ? p.palette : 0, busy: false,
+        // each pal has its own outfit; pals saved before that existed keep the one shared hat they used to wear
+        hat: HATS.includes(p.hat) ? p.hat : p.hat === undefined && HATS.includes(state.save?.hat) ? state.save.hat : 'none',
+        outfit: OUTFITS.includes(p.outfit) ? p.outfit : 'dress',
+        ...faceOf(p, Number.isInteger(p.palette) ? p.palette : 0),
+        created: Number(p.created) || Date.now(), lastActive: Number(p.lastActive) || Date.now(), log,
+        group: state.groups.some((g) => g.id === p.group) ? p.group : '',
+        special: p.special === 'guide' || p.special === 'scribe' ? p.special : '',
+      });
+      if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!' });
+      pets.set(pet.id, pet);
+    }
+    console.log(`   Remembered ${pets.size} pal${pets.size === 1 ? '' : 's'} from ${STATE_FILE}`);
+  } catch (e) {
+    const bad = `${STATE_FILE}.corrupt-${Date.now()}`;
+    try { renameSync(STATE_FILE, bad); } catch {}
+    console.error(`   Could not read saved pals (${e.message}); moved the file to ${bad} and starting fresh.`);
+  }
+}
+
+const serialize = () => JSON.stringify({
+  version: 1, save: state.save, nextPalette: state.nextPalette, known: state.known, knownLast: state.knownLast, alerts: state.alerts, rules: state.rules, groups: state.groups, journal: state.journal,
+  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
+});
+let writing = Promise.resolve(), saveTimer;
+function persistSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { writing = writing.then(persistNow); }, 300);
+}
+async function persistNow() {
+  try {
+    await mkdir(PALS_HOME, { recursive: true, mode: 0o700 });
+    const tmp = `${STATE_FILE}.tmp`;
+    await writeFile(tmp, serialize(), { mode: 0o600 });
+    await rename(tmp, STATE_FILE);
+  } catch (e) { console.error('could not save pals:', e.message); }
+}
+
+// ---------- helpers ----------
+const emit = (ev) => {
+  const line = `data: ${JSON.stringify(ev)}\n\n`;
+  for (const res of clients) res.write(line);
+};
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+function addLog(pet, kind, text, extra = {}) {
+  const entry = { kind, text: clip(String(text), MAX_ENTRY), ...extra };
+  pet.log.push(entry);
+  if (pet.log.length > MAX_LOG) pet.log.shift();
+  let total = 0; for (const e of pet.log) total += e.text.length;
+  while (total > LOG_BUDGET && pet.log.length > 1) total -= pet.log.shift().text.length; // oldest go first, never the newest
+  emit({ type: 'log', petId: pet.id, entry });
+  persistSoon();
+}
+
+// ---------- desktop pings (macOS) ----------
+// So a pal that needs you doesn't sit waiting while you're in another app. Sent by the server (not the browser), so
+// it works with Chrome hidden or closed. Skipped while you're looking at the page.
+const IS_MAC = process.platform === 'darwin';
+const DRYRUN = !!process.env.PALS_NOTIFY_DRYRUN;   // tests: print instead of showing
+const NOTIFY_FILE = path.join(PALS_HOME, 'notify.txt');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let presence = { focused: false, at: 0 };           // the page reports whether it is focused
+const present = () => presence.focused && Date.now() - presence.at < 30_000;
+const oneLine = (s, n) => clip(String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim(), n);
+const pings = []; let pinging = false;
+
+function desktopNotify(title, body, { force = false } = {}) {
+  if (!IS_MAC || !state.alerts) return;
+  if (!force && present()) return;                  // you're looking right at it
+  pings.push({ title: oneLine(title, 80), body: oneLine(body, 220) || 'Take a look!' });
+  pump();
+}
+async function pump() {
+  if (pinging) return;
+  pinging = true;
+  try { while (pings.length) { await showPing(pings.shift()); await sleep(1700); } } finally { pinging = false; }
+}
+async function showPing({ title, body }) {
+  if (DRYRUN) { console.log(`[ping] ${title} | ${body}`); return; }
+  // Preferred: the "Claude Pals" app posts it, so it carries the cat icon and clicking it opens the page.
+  try {
+    await mkdir(PALS_HOME, { recursive: true, mode: 0o700 });
+    await writeFile(NOTIFY_FILE, `${title}\n${body}\n`, { mode: 0o600 });
+    spawn('open', ['-g', '-a', 'Claude Pals'], { stdio: 'ignore' }).on('error', () => {});
+    for (let i = 0; i < 12; i++) { await sleep(250); if (!(await stat(NOTIFY_FILE).catch(() => null))) return; } // the app picked it up
+  } catch {}
+  await unlink(NOTIFY_FILE).catch(() => {});
+  // Fallback: plain osascript (shows as "Script Editor"). The text goes in as arguments, never spliced into code.
+  spawn('osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"', '-e', 'end run', '--', title, body], { stdio: 'ignore' }).on('error', () => {});
+}
+// A pal still waiting on you: nudge again later (cleared as soon as you answer).
+function armReminder(pet, ask, n = 0) {
+  ask.remind = setTimeout(() => {
+    if (!pet.asks.has(ask.id)) return;
+    desktopNotify(`⏳ ${pet.name} is still waiting for you`, ask.kind === 'question' ? ask.questions[0]?.question : `Needs your OK to ${ask.title}`);
+    if (n + 1 < REMIND_GAPS.length) armReminder(pet, ask, n + 1);
+  }, REMIND_GAPS[n]);
+}
+
+function authed(req, url) {
+  const t = String(req.headers['x-pet-token'] || url.searchParams.get('t') || '');
+  const a = Buffer.from(t), b = Buffer.from(TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+// Blocks DNS-rebinding and cross-site requests from other web pages.
+const hostOk = (req) => [`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host);
+const originOk = (req) => !req.headers.origin || [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(req.headers.origin);
+
+function readJson(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(fail(413, 'too big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(fail(400, 'bad json')); } });
+    req.on('error', reject);
+  });
+}
+
+const TOOL_ACTION = {
+  Read: 'read', Grep: 'search', Glob: 'search', NotebookRead: 'read',
+  Edit: 'edit', MultiEdit: 'edit', Write: 'edit', NotebookEdit: 'edit',
+  Bash: 'run', BashOutput: 'run', WebSearch: 'web', WebFetch: 'web',
+  TodoWrite: 'think', ExitPlanMode: 'think',
+};
+const base = (p) => (typeof p === 'string' ? path.basename(p) : '');
+function describeTool(name, input = {}) {
+  const c = (s, n = 48) => clip(String(s), n);
+  switch (name) {
+    case 'Read': case 'Edit': case 'MultiEdit': case 'Write': return base(input.file_path);
+    case 'NotebookEdit': return base(input.notebook_path);
+    case 'Grep': case 'Glob': return c(input.pattern || '');
+    case 'Bash': return c(input.command || '');
+    case 'WebSearch': return c(input.query || '');
+    case 'WebFetch': return c(input.url || '');
+    default: return '';
+  }
+}
+
+// ---------- skills & commands (for the "/" autocomplete) ----------
+// Names come from what Claude reported on its last run; descriptions come from the SKILL.md / command files.
+function parseFrontmatter(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  if (!m) return { meta: {}, body: text };
+  const meta = {}, lines = m[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(lines[i]);
+    if (!kv) continue;
+    let v = kv[2].trim();
+    if (v === '' || /^[>|][+-]?$/.test(v)) { // YAML block text continues on the indented lines below
+      const parts = [];
+      while (i + 1 < lines.length && /^\s+\S|^\s*$/.test(lines[i + 1])) parts.push(lines[++i].trim());
+      v = parts.join(' ').trim();
+    }
+    meta[kv[1]] = v.replace(/^(["'])([\s\S]*)\1$/, '$2');
+  }
+  return { meta, body: text.slice(m[0].length) };
+}
+const listDir = (d) => readdir(d, { withFileTypes: true }).catch(() => []);
+const head = (f) => readFile(f, 'utf8').then((t) => t.slice(0, 8000)).catch(() => null);
+
+async function scanSkills(dir, prefix, source, out) {
+  for (const e of await listDir(dir)) {
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+    const text = await head(path.join(dir, e.name, 'SKILL.md'));
+    if (text == null) continue;
+    const { meta } = parseFrontmatter(text);
+    out.push({ name: (prefix ? `${prefix}:` : '') + (meta.name || e.name), desc: clip(meta.description || '', 220), kind: 'skill', source });
+  }
+}
+async function scanCommands(dir, prefix, source, out, sub = [], depth = 0) {
+  for (const e of await listDir(path.join(dir, ...sub))) {
+    if (e.isDirectory() && depth < 3) { await scanCommands(dir, prefix, source, out, [...sub, e.name], depth + 1); continue; }
+    if (!e.isFile() || !e.name.endsWith('.md')) continue;
+    const text = await head(path.join(dir, ...sub, e.name));
+    if (text == null) continue;
+    const { meta, body } = parseFrontmatter(text);
+    const first = body.split(/\r?\n/).map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) || '';
+    out.push({ name: (prefix ? `${prefix}:` : '') + [...sub, e.name.slice(0, -3)].join(':'), desc: clip(meta.description || first, 220), kind: 'command', source });
+  }
+}
+async function fallbackPlugins() { // before Claude has run once: find the newest version of each installed plugin
+  const found = [], root = path.join(os.homedir(), '.claude', 'plugins', 'cache');
+  for (const market of await listDir(root)) for (const plugin of await listDir(path.join(root, market.name))) {
+    if (!plugin.isDirectory()) continue;
+    const versions = (await listDir(path.join(root, market.name, plugin.name))).filter((v) => v.isDirectory()).map((v) => v.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (versions.length) found.push({ name: plugin.name, path: path.join(root, market.name, plugin.name, versions.at(-1)) });
+  }
+  return found;
+}
+const BUILTIN_DESC = {
+  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: "A short TL;DR of everything done today, by closed and working pals", compact: 'Summarize the conversation to free up space', context: 'See what is using up the context window', cost: 'Show usage and cost',
+  init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
+  allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
+};
+const SOURCE_RANK = { project: 0, yours: 1, 'built-in': 3 };
+
+async function listCommands(cwd) {
+  const claudeDir = path.join(os.homedir(), '.claude');
+  const exact = state.known[cwd] || null;
+  const known = exact || state.known[state.knownLast] || null;
+  const plugins = known?.plugins.length ? known.plugins : await fallbackPlugins();
+  const found = [];
+  await scanSkills(path.join(claudeDir, 'skills'), '', 'yours', found);
+  await scanCommands(path.join(claudeDir, 'commands'), '', 'yours', found);
+  await scanSkills(path.join(cwd, '.claude', 'skills'), '', 'project', found);
+  await scanCommands(path.join(cwd, '.claude', 'commands'), '', 'project', found);
+  for (const pl of plugins) {
+    await scanSkills(path.join(pl.path, 'skills'), pl.name, pl.name, found);
+    await scanCommands(path.join(pl.path, 'commands'), pl.name, pl.name, found);
+  }
+  const byName = new Map();
+  for (const c of found) if (!byName.has(c.name)) byName.set(c.name, c);
+  for (const n of known?.slash || []) {
+    if (byName.has(n)) continue;
+    const isSkill = known.skills.includes(n);
+    byName.set(n, { name: n, desc: BUILTIN_DESC[n] || '', kind: isSkill ? 'skill' : 'builtin', source: n.includes(':') ? n.split(':')[0] : isSkill ? 'claude.ai' : 'built-in' });
+  }
+  let list = [...byName.values()];
+  if (exact) { const real = new Set(exact.slash); list = list.filter((c) => real.has(c.name)); } // hide stale / disabled ones
+  if (!list.some((c) => c.name === 'allowed')) list.push({ name: 'allowed', desc: BUILTIN_DESC.allowed, kind: 'builtin', source: 'built-in' });
+  for (const n of ['explain', 'summarize']) if (!list.some((c) => c.name === n)) list.push({ name: n, desc: BUILTIN_DESC[n], kind: 'builtin', source: 'built-in' });   // answered by Claude Pals itself
+  if (!list.some((c) => c.name === 'btw')) list.push({ name: 'btw', desc: BUILTIN_DESC.btw, kind: 'builtin', source: 'built-in' });   // pals answer this one themselves
+  const rank = (c) => (c.kind === 'builtin' ? 3 : SOURCE_RANK[c.source] ?? 2);
+  return list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
+// ---------- running Claude Code ----------
+// ---------- permission requests (the Allow / No buttons) ----------
+const FILE_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
+const ASK_TIMEOUT_MS = 30 * 60_000;
+const REMIND_GAPS = process.env.PALS_REMIND_MS ? [Number(process.env.PALS_REMIND_MS)] : [3 * 60_000, 7 * 60_000, 10 * 60_000]; // nudges at 3, 10 and 20 minutes
+
+function describeAsk(tool, input = {}) {
+  const j = (v, n) => clip(typeof v === 'string' ? v : JSON.stringify(v, null, 1) ?? '', n);
+  const file = input.file_path || input.notebook_path, name = base(file);
+  switch (tool) {
+    case 'Edit': return { title: `edit ${name}`, body: `${file}\n\n− ${j(input.old_string ?? '', 1500)}\n+ ${j(input.new_string ?? '', 1500)}` };
+    case 'MultiEdit': {
+      const e = Array.isArray(input.edits) ? input.edits : [];
+      return { title: `edit ${name} (${e.length} changes)`, body: `${file}\n\n${e.slice(0, 4).map((x) => `− ${j(x.old_string ?? '', 300)}\n+ ${j(x.new_string ?? '', 300)}`).join('\n\n')}${e.length > 4 ? `\n\n… and ${e.length - 4} more` : ''}` };
+    }
+    case 'Write': { const c = String(input.content ?? ''); return { title: `write ${name}`, body: `${file}\n(${c.length} characters)\n\n${clip(c, 1500)}` }; }
+    case 'NotebookEdit': return { title: `edit notebook ${name}`, body: String(file) };
+    case 'Bash': { // shown in full so nothing can hide at the end of a long command
+      const c = String(input.command ?? '');
+      return { title: 'run a command', body: c.length > 4000 ? `${c.slice(0, 4000)}\n\n⚠️ ${c.length - 4000} more characters are not shown. Say no if unsure.` : c };
+    }
+    case 'WebFetch': { let host = ''; try { host = new URL(input.url).hostname; } catch {} return { title: `open ${host || 'a web page'}`, body: `${input.url}\n\n${j(input.prompt ?? '', 500)}` }; }
+    case 'WebSearch': return { title: 'search the web', body: j(input.query ?? '', 500) };
+    case 'Task': case 'Agent': return { title: 'call a helper', body: j(input.description ?? input.prompt ?? '', 800) };
+    default: return { title: `use ${tool.replace(/^mcp__/, '').replace(/__/g, ' → ')}`, body: j(input, 1500) };
+  }
+}
+
+// "Always allow edits" is only ever offered for files inside the pal's own folder, and never for
+// git/Claude/editor config or .env files (those can run code or hold secrets).
+function realish(p) {
+  const rest = []; let cur = p;
+  for (;;) {
+    try { return path.join(realpathSync(cur), ...rest.reverse()); } catch {
+      const up = path.dirname(cur); if (up === cur) return p;
+      rest.push(path.basename(cur)); cur = up;
+    }
+  }
+}
+function pathOk(pet, input = {}) {
+  const f = input.file_path || input.notebook_path;
+  if (typeof f !== 'string') return false;
+  const abs = realish(path.resolve(pet.cwd, f)), root = realish(pet.cwd).replace(/\/+$/, '');
+  if (!abs.startsWith(root + path.sep)) return false;
+  const rel = abs.slice(root.length + 1);
+  return !/(^|\/)(\.git|\.claude|\.vscode|\.idea)(\/|$)/.test(rel) && !/^\.env/.test(path.basename(abs));
+}
+const publicAsk = (a) => ({ id: a.id, tool: a.tool, kind: a.kind || 'permission', title: a.title, body: a.body, canAlways: a.canAlways, alwaysLabel: a.alwaysLabel, questions: a.questions });
+
+// AskUserQuestion is the terminal's multiple-choice question tool (skills use it for their "questions" steps).
+// We answer it by handing back `answers`: question text -> chosen label (several labels joined by ", ", or free text).
+function cleanAnswers(ask, raw) {
+  if (!Array.isArray(raw) || raw.length !== ask.questions.length) return null;
+  const out = raw.map((a) => (Array.isArray(a) ? a.map((x) => String(x).slice(0, 2000)).slice(0, 12) : String(a ?? '').slice(0, 2000)));
+  return out.every((a) => (Array.isArray(a) ? a.length > 0 && a.every((x) => x.trim()) : a.trim())) ? out : null;
+}
+
+function onPermissionRequest(pet, msg) {
+  const req = msg.request, id = msg.request_id, tool = String(req.tool_name || ''), input = req.input || {};
+  const reply = (response) => {
+    try { pet.proc?.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } }) + '\n'); } catch {}
+  };
+  if (tool === 'AskUserQuestion') {
+    const raw = Array.isArray(input.questions) ? input.questions.slice(0, 4) : [];
+    if (!raw.length) { reply({ behavior: 'deny', message: 'No questions were given.' }); return; }
+    const questions = raw.map((q) => ({
+      question: String(q?.question ?? '').slice(0, 600), header: String(q?.header ?? '').slice(0, 40), multi: !!q?.multiSelect,
+      options: (Array.isArray(q?.options) ? q.options : []).slice(0, 8).map((o) => ({ label: String(o?.label ?? '').slice(0, 150), description: String(o?.description ?? '').slice(0, 300) })),
+    }));
+    const ask = { id, tool, kind: 'question', title: 'answer a question', body: '', questions, input, reply, canAlways: false,
+      timer: setTimeout(() => settleAsk(pet, id, 'deny', 'Nobody answered in time.'), ASK_TIMEOUT_MS) };
+    pet.asks.set(id, ask);
+    emit({ type: 'ask', petId: pet.id, ask: publicAsk(ask) });
+    addLog(pet, 'tool', `🙋 Asked you: ${clip(questions[0].question, 120)}`);
+    desktopNotify(`🙋 ${pet.name} has a question for you`, questions[0].question);
+    armReminder(pet, ask);
+    return;
+  }
+  const d = describeAsk(tool, input);
+  if (FILE_TOOLS.has(tool) && pet.always.has(tool) && pathOk(pet, input)) {
+    reply({ behavior: 'allow', updatedInput: input });
+    addLog(pet, 'tool', `✅ Auto-allowed: ${d.title}`);
+    return;
+  }
+  if (covered(tool, input, new Set(state.rules))) {                          // you said "always" to this kind of thing before
+    reply({ behavior: 'allow', updatedInput: input });
+    addLog(pet, 'tool', `✅ Auto-allowed (your rule): ${d.title}`);
+    return;
+  }
+  const offer = offerFor(tool, input);
+  const ask = { id, tool, title: d.title, body: d.body, input, reply, canAlways: (FILE_TOOLS.has(tool) && pathOk(pet, input)) || !!offer,
+    alwaysLabel: offer?.label, offer,
+    timer: setTimeout(() => settleAsk(pet, id, 'deny', 'Nobody answered in time.'), ASK_TIMEOUT_MS) };
+  pet.asks.set(id, ask);
+  emit({ type: 'ask', petId: pet.id, ask: publicAsk(ask) });
+  addLog(pet, 'tool', `🙋 Asked: may I ${d.title}?`);
+  desktopNotify(`🙋 ${pet.name} needs your OK`, `Wants to ${d.title}${tool === 'Bash' ? `: ${d.body}` : ''}`);
+  armReminder(pet, ask);
+}
+
+function settleAsk(pet, id, decision, why, answers) {
+  const ask = pet.asks.get(id);
+  if (!ask) return false;
+  const isQuestion = ask.kind === 'question';
+  if (isQuestion ? !['answer', 'deny'].includes(decision) : decision === 'answer') return false; // the wrong kind of reply for this card
+  clearTimeout(ask.timer); clearTimeout(ask.remind); pet.asks.delete(id);
+  if (decision === 'answer') {
+    const raw = ask.input.questions, map = {};
+    ask.questions.forEach((q, i) => { map[String(raw[i].question)] = Array.isArray(answers[i]) ? answers[i].join(', ') : answers[i]; });
+    ask.reply({ behavior: 'allow', updatedInput: { ...ask.input, answers: map } });
+    ask.questions.forEach((q, i) => addLog(pet, 'tool', `💬 ${q.header || 'Answer'}: ${clip(Array.isArray(answers[i]) ? answers[i].join(', ') : answers[i], 160)}`));
+  } else if (decision === 'allow' || decision === 'always') {
+    const always = decision === 'always' && ask.canAlways;
+    if (always && ask.offer) { for (const r of ask.offer.rules) if (!state.rules.includes(r)) state.rules.push(r); persistSoon(); }
+    else if (always) for (const t of FILE_TOOLS) pet.always.add(t);
+    ask.reply({ behavior: 'allow', updatedInput: ask.input });
+    addLog(pet, 'tool', `✅ Allowed: ${ask.title}${always ? (ask.offer ? ` (and from now on: ${ask.offer.rules.map((r) => r.replace(/^tool:/, '')).join(', ')})` : ' (and edits inside this folder from now on)') : ''}`);
+  } else {
+    ask.reply({ behavior: 'deny', message: why || (isQuestion ? 'The user chose not to answer these questions. Carry on with sensible defaults, or ask in plain text.' : 'The user said no. Do not try the same thing again; ask what they would like instead.') });
+    addLog(pet, 'tool', `🙅 ${isQuestion ? 'Skipped the question' : 'Said no'}: ${ask.title}${why ? ` (${why})` : ''}`);
+  }
+  emit({ type: 'asked', petId: pet.id, askId: id, decision });
+  return true;
+}
+function cancelAsks(pet) {
+  for (const [id, a] of pet.asks) {
+    clearTimeout(a.timer); clearTimeout(a.remind);
+    // Claude is still waiting for an answer to this one: if it never gets one, it waits forever and the pal looks stuck
+    // (Send now and Stop both cancel cards). Tell it no, so the interrupt that follows can take effect.
+    if (pet.proc && pet.proc.exitCode === null && pet.stdinOpen) try { a.reply({ behavior: 'deny', message: 'The user stepped in before answering this. Do not retry it; wait for their message.' }); } catch {}
+    emit({ type: 'asked', petId: pet.id, askId: id, decision: 'cancelled' });
+  }
+  pet.asks.clear();
+}
+
+// ---------- talking to a running Claude: messages mid-task, interrupts, stopping ----------
+// Pictures pasted into the box. Each goes to Claude as an image block, labelled "[Image #n]" like the terminal does, so "look at image 2" works.
+const IMG_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+function cleanImages(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list) || list.length > 6) throw fail(400, 'Up to 6 pictures per message.');
+  let total = 0;
+  return list.map((im, i) => {
+    const data = typeof im?.data === 'string' ? im.data : '';
+    if (!IMG_TYPES.has(im?.type) || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || !data) throw fail(400, 'That picture is not a PNG, JPEG, GIF or WebP.');
+    if (data.length > 7_000_000 || (total += data.length) > 24_000_000) throw fail(400, 'Those pictures are too big. Try a smaller screenshot.');
+    return { n: Number.isInteger(im.n) && im.n > 0 && im.n < 100 ? im.n : i + 1, type: im.type, data };
+  });
+}
+const content = (text, images) => !images?.length ? text
+  : [{ type: 'text', text }, ...images.flatMap((im) => [{ type: 'text', text: `[Image #${im.n}]` }, { type: 'image', source: { type: 'base64', media_type: im.type, data: im.data } }])];
+const imageNote = (images) => images?.length ? `\n\n🖼️ ${images.map((im) => `Image #${im.n}`).join(', ')}` : '';
+const userMsg = (text, images) => ({ type: 'user', message: { role: 'user', content: content(text, images) } });
+function wire(pet, obj) {
+  if (!pet.proc || !pet.stdinOpen) return false;
+  try { pet.proc.stdin.write(JSON.stringify(obj) + '\n'); return true; } catch { return false; }
+}
+function closeStdin(pet) { // closing stdin is how Claude is told "no more messages, you can exit"
+  if (!pet.stdinOpen) return;
+  pet.stdinOpen = false;
+  try { pet.proc?.stdin.end(); } catch {}
+}
+function clearQueued(pet) {
+  for (const q of pet.queued) emit({ type: 'delivered', petId: pet.id, id: q.id });
+  pet.queued = [];
+}
+
+// A message for a pal that is busy. "now" interrupts the current step first (like pressing Esc and then typing),
+// otherwise Claude reads it after the step it is on (like typing while it works in the terminal).
+function pushMessage(pet, text, now, images) {
+  if (!pet.proc || !pet.stdinOpen) { // Claude is just wrapping up: this becomes the next task
+    addLog(pet, 'you', text + imageNote(images));
+    pet.followups.push({ text, images });
+    addLog(pet, 'tool', '📨 Queued: I will start on this as soon as I finish up');
+    return { queued: true };
+  }
+  const item = { id: randomUUID().slice(0, 6), text: clip(text, 300), now: !!now };
+  addLog(pet, 'you', text + imageNote(images), now ? {} : { qid: item.id }); // qid lets the log offer "send now" while it is still waiting
+  pet.queued.push(item);
+  emit({ type: 'queued', petId: pet.id, item });
+  const deliver = () => { if (wire(pet, userMsg(text, images))) pet.sent++; };
+  if (now) {
+    addLog(pet, 'tool', '⚡ Stopped what I was doing to read this right away');
+    cancelAsks(pet);
+    pet.interrupting = true;
+    const rid = `int-${randomUUID().slice(0, 6)}`;
+    const t = setTimeout(() => { pet.waiters.delete(rid); deliver(); }, 1500); // no answer? send anyway
+    pet.waiters.set(rid, () => { clearTimeout(t); deliver(); });
+    wire(pet, { type: 'control_request', request_id: rid, request: { subtype: 'interrupt' } });
+  } else {
+    addLog(pet, 'tool', '📨 Queued: I will see it after this step');
+    deliver();
+  }
+  return { queued: true, now: !!now };
+}
+
+// A message that is already queued but not read yet: cut the current step short so Claude reads it right away.
+// (A queued message survives an interrupt, so the interrupt alone is enough.)
+function sendQueuedNow(pet, qid) {
+  const item = pet.queued.find((q) => q.id === qid);
+  if (!item || !pet.proc || !pet.stdinOpen) return false;
+  item.now = true;
+  emit({ type: 'queuedNow', petId: pet.id, id: qid });
+  addLog(pet, 'tool', '⚡ Stopped what I was doing to read your queued message right away');
+  cancelAsks(pet);
+  pet.interrupting = true;
+  wire(pet, { type: 'control_request', request_id: `int-${randomUUID().slice(0, 6)}`, request: { subtype: 'interrupt' } });
+  return true;
+}
+
+// Stop = a clean interrupt (the same as Esc in the terminal) instead of killing the process.
+function stopPet(pet) {
+  if (!pet?.proc) return;
+  cancelAsks(pet);
+  pet.followups = []; clearQueued(pet);
+  if (!pet.stdinOpen || pet.stopping) { pet.proc.kill('SIGTERM'); return; }
+  pet.stopping = true;
+  wire(pet, { type: 'control_request', request_id: `stop-${randomUUID().slice(0, 6)}`, request: { subtype: 'interrupt' } });
+  setTimeout(() => { if (pet.stopping && pet.proc) pet.proc.kill('SIGTERM'); }, 5000); // it didn't wind down
+}
+// Some skills are marked "only the user may start this" (disable-model-invocation). When a pal tries anyway, Claude refuses and
+// tells it to ask the user. We turn that into a card with a Run button, which sends the slash command as the user's own message.
+function lockSkill(pet, skill, content) {
+  const text = Array.isArray(content) ? content.map((c) => c?.text || '').join(' ') : String(content ?? '');
+  if (!/disable-model-invocation/.test(text) || !/^[\w:.-]{1,80}$/.test(skill.name)) return;
+  const args = String(skill.args || '').slice(0, 4000);
+  for (const l of pet.locks.values()) if (l.skill === skill.name && l.args === args) return;
+  const id = randomUUID().slice(0, 6);
+  pet.locks.set(id, { skill: skill.name, args });
+  addLog(pet, 'tool', `🔒 /${skill.name} is reserved for you to start`);
+  emit({ type: 'skillLocked', petId: pet.id, id, skill: skill.name, args });
+}
+function dropLock(pet, id) {
+  if (pet.locks.delete(id)) emit({ type: 'lockGone', petId: pet.id, id });
+}
+
+function finishStopped(pet) {
+  pet.stopping = false; pet.gotResult = true;
+  clearTimeout(pet.grace); pet.grace = null;
+  closeStdin(pet);
+  addLog(pet, 'err', 'Stopped.');
+  emit({ type: 'done', petId: pet.id, ok: false, stopped: true, text: 'Stopped.', denials: [] });
+  if (pet.bgTasks > 0) { const pr = pet.proc; setTimeout(() => { try { pr?.kill('SIGTERM'); } catch {} }, 1500); }   // background helpers would keep the process alive
+}
+
+function recordJournal(pet, ok, text) {
+  if (pet.special) return;
+  const ask = [...pet.log].reverse().find((e) => e.kind === 'you')?.text ?? '';
+  state.journal.push({ at: Date.now(), palId: pet.id, pal: pet.name, role: pet.role || '', group: state.groups.find((g) => g.id === pet.group)?.name || '', cwd: pet.cwd,
+    ask: clip(String(ask).replace(/\s+/g, ' ').trim(), 500), answer: clip(String(text || '').trim(), 1500), ok });
+  const from = Date.now() - JOURNAL_DAYS * 864e5;
+  state.journal = state.journal.filter((e) => e.at >= from).slice(-MAX_JOURNAL);
+  persistSoon();
+}
+function finishTurn(pet, msg) {
+  if (pet.gotResult) return;
+  pet.held = null;
+  clearTimeout(pet.grace); pet.grace = null;
+  closeStdin(pet); // the turn is over; closing stdin lets Claude exit
+  clearQueued(pet);
+  pet.gotResult = true;
+  const ok = !msg.is_error;
+  const reward = ok ? { xp: 10 + Math.min(pet.tools, 20), coins: 3 + Math.floor(pet.tools / 3) } : null;
+  const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
+  const text = typeof msg.result === 'string' ? msg.result : '';
+  if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
+  else addLog(pet, 'err', text || 'Something went wrong.');
+  recordJournal(pet, ok, text);
+  emit({ type: 'done', petId: pet.id, ok, text, denials, reward, turns: msg.num_turns, cost: msg.total_cost_usd });
+  const t = text.replace(/\s+/g, ' ').trim(), asking = ok && /\?["')\]]*$/.test(t);
+  desktopNotify(ok ? (asking ? `❓ ${pet.name} has a question` : `✅ ${pet.name} is done`) : `⚠️ ${pet.name} ran into a problem`, asking ? t.slice(-180) : t || 'Take a look!');
+}
+
+function handleMessage(pet, msg) {
+  if (pet.grace && ['assistant', 'user', 'system'].includes(msg.type)) { clearTimeout(pet.grace); pet.grace = null; } // the next turn did start
+  if (msg.type === 'system' && msg.subtype === 'background_tasks_changed') {   // helpers / shell commands running in the background
+    pet.bgTasks = Array.isArray(msg.tasks) ? msg.tasks.length : 0;
+    if (!pet.bgTasks && pet.held) {   // they all finished: Claude wakes up by itself to read their reports. If it doesn't, finish with the held answer.
+      clearTimeout(pet.grace);
+      pet.grace = setTimeout(() => { const m = pet.held; pet.held = null; if (m) finishTurn(pet, m); }, 45_000);
+    }
+    return;
+  }
+  if (msg.type === 'control_response') { // answer to something we asked (e.g. the interrupt)
+    const rid = msg.response?.request_id, w = pet.waiters.get(rid);
+    if (w) { pet.waiters.delete(rid); w(); }
+    return;
+  }
+  if (msg.type === 'user' && msg.isReplay) { // Claude reading one of our messages: the echo tells us a queued one was picked up
+    pet.echoed++;
+    pet.interrupting = false; // the new message's turn has begun
+    if (pet.echoed > 1 && pet.queued.length) {
+      const q = pet.queued.shift();
+      addLog(pet, 'tool', '📥 Got your message');
+      emit({ type: 'delivered', petId: pet.id, id: q.id });
+    }
+    return;
+  }
+  if (msg.type === 'control_request') {
+    if (msg.request?.subtype === 'can_use_tool') onPermissionRequest(pet, msg);
+    else { try { pet.proc?.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: msg.request_id, error: 'Not supported by Claude Pals' } }) + '\n'); } catch {} }
+    return;
+  }
+  if (msg.type === 'control_cancel_request') { // Claude gave up waiting for an answer
+    const a = pet.asks.get(msg.request_id);
+    if (a) { clearTimeout(a.timer); clearTimeout(a.remind); pet.asks.delete(msg.request_id); emit({ type: 'asked', petId: pet.id, askId: msg.request_id, decision: 'cancelled' }); }
+    return;
+  }
+  if (msg.type === 'system' && msg.subtype === 'init') {
+    pet.sessionId = msg.session_id;
+    noteKnown(pet.cwd, msg);
+    persistSoon();
+    emit({ type: 'init', petId: pet.id, model: msg.model });
+    return;
+  }
+  if (msg.type === 'assistant' && Array.isArray(msg.message?.content)) {
+    const actor = msg.parent_tool_use_id || pet.id; // sub-agent messages carry the parent tool_use id
+    const kid = actor !== pet.id ? pet.kids.get(actor) : null;
+    for (const b of msg.message.content) {
+      if (b.type === 'text' && b.text?.trim()) {
+        emit({ type: 'say', petId: pet.id, actor, text: b.text });
+        addLog(pet, 'pet', (kid ? `${kid.label}: ` : '') + b.text, kid ? { actor } : {});
+      } else if (b.type === 'thinking') {
+        emit({ type: 'act', petId: pet.id, actor, action: 'think', tool: 'thinking', detail: '' });
+        (kid || pet).last = { action: 'think', detail: '' };
+      } else if (b.type === 'tool_use') {
+        if (b.name === 'Task' || b.name === 'Agent') {
+          const label = String(b.input?.description || b.input?.subagent_type || 'helper').slice(0, 40);
+          pet.children.add(b.id);
+          const task = clip(String(b.input?.prompt || b.input?.description || '').replace(/\s+/g, ' ').trim(), 400);
+          pet.kids.set(b.id, { label, task, last: { action: 'think', detail: '' } });
+          emit({ type: 'spawn', petId: pet.id, child: b.id, label, task });
+          addLog(pet, 'tool', `🐣 Called a helper: ${label}`, { actor: b.id, start: true });
+        } else {
+          const action = TOOL_ACTION[b.name] || (b.name.startsWith('mcp__') ? 'web' : 'think');
+          const detail = describeTool(b.name, b.input);
+          pet.tools++;
+          (kid || pet).last = { action, detail };
+          pet.pending.set(b.id, { id: b.id, actor, tool: b.name, action, detail, at: Date.now(), skill: b.name === 'Skill' && typeof b.input?.skill === 'string' ? { name: b.input.skill, args: typeof b.input.args === 'string' ? b.input.args : '' } : undefined });   // until its result comes back, so we can tell a slow step from a quick one
+          emit({ type: 'act', petId: pet.id, actor, action, tool: b.name, detail, id: b.id });
+          addLog(pet, 'tool', `${ACTION_TEXT[action] || `🛠️ ${b.name}`} ${detail}`.trim() + (kid ? ` (${kid.label})` : ''), kid ? { actor } : {});
+        }
+      }
+    }
+    return;
+  }
+  if (msg.type === 'user' && Array.isArray(msg.message?.content)) {
+    const actor = msg.parent_tool_use_id || pet.id;
+    for (const b of msg.message.content) {
+      if (b.type !== 'tool_result') continue;
+      const pend = pet.pending.get(b.tool_use_id);
+      if (b.is_error && pend?.skill) lockSkill(pet, pend.skill, b.content);   // the Skill tool refused: that skill is for the user to start
+      if (pet.pending.delete(b.tool_use_id)) emit({ type: 'toolDone', petId: pet.id, actor, id: b.tool_use_id });
+      if (pet.children.has(b.tool_use_id)) {
+        pet.children.delete(b.tool_use_id); pet.kids.delete(b.tool_use_id);
+        emit({ type: 'childDone', petId: pet.id, child: b.tool_use_id });
+      } else if (b.is_error && !pet.interrupting && !pet.stopping) emit({ type: 'oops', petId: pet.id, actor }); // cutting a step short on purpose isn't a mistake
+    }
+    return;
+  }
+  if (msg.type === 'result') {
+    // A saved session that Claude no longer has: swallow it, the close handler restarts the pal fresh.
+    if (msg.is_error && /no conversation found/i.test([...(msg.errors || []), msg.result || ''].join(' '))) { pet.lostSession = true; closeStdin(pet); return; }
+    if (pet.stopping) return finishStopped(pet);
+    if (pet.interrupting && msg.is_error) return; // the turn we just cut short; the new message's turn follows
+    if (pet.bgTasks > 0 && pet.stdinOpen) {
+      // The turn ended but helpers are still working in the background. Closing stdin now would cut the line their permission
+      // questions travel on ("Stream closed"), so stay open: Claude starts a new turn when they report back, and that one ends for real.
+      if (!pet.held) { addLog(pet, 'tool', `⏳ Waiting for ${pet.bgTasks === 1 ? 'a helper' : `${pet.bgTasks} helpers`} to finish…`); emit({ type: 'say', petId: pet.id, actor: pet.id, text: '⏳ Waiting for my helpers…' }); }
+      pet.held = msg;
+      return;
+    }
+    pet.held = null;
+    if (pet.sent > pet.echoed && pet.stdinOpen) {   // a queued message hasn't started yet: give it a moment
+      clearTimeout(pet.grace);
+      pet.grace = setTimeout(() => finishTurn(pet, msg), 8000);
+      return;
+    }
+    finishTurn(pet, msg);
+  }
+}
+
+// Headless Claude leaves the Artifact tools off unless asked; with this a pal can publish pages like a terminal session can.
+const PAL_ENV = { ...process.env, CLAUDE_CODE_ARTIFACT: '1' };
+
+// The settings every pal's Claude process starts with. A side question (/btw) must use exactly the same ones: the saved
+// copy of the conversation (the prompt cache) only matches when the tools and instructions are identical.
+function claudeArgs() {
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages', '--allowedTools', ALLOWED_TOOLS.join(',')];
+  if (MODE !== 'readonly') args.push('--permission-prompt-tool', 'stdio'); // Claude asks us instead of silently refusing
+  if (MODE === 'edits') args.push('--permission-mode', 'acceptEdits');
+  if (MODE === 'auto') args.push('--permission-mode', 'auto');   // the classifier decides; what it blocks still comes to us as a question
+  return args;
+}
+
+function run(pet, prompt, retried = false, images = []) {
+  const resumed = !!pet.sessionId;
+  const args = claudeArgs();
+  if (resumed) args.push('--resume', pet.sessionId);
+
+  Object.assign(pet, { busy: true, gotResult: false, lostSession: false, tools: 0, last: null, children: new Set(), kids: new Map(), pending: new Map(), asks: new Map(), lastActive: Date.now(),
+    bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], interrupting: false, stopping: false, waiters: new Map(), grace: null });
+  persistSoon();
+  let stderr = '', buf = '';
+  const proc = spawn(CLAUDE_BIN, args, { cwd: pet.cwd, env: PAL_ENV, stdio: ['pipe', 'pipe', 'pipe'] });
+  pet.proc = proc;
+  proc.stdin.on('error', () => {});
+  // The prompt goes in as a JSON message on stdin, so it can never be parsed as a flag. Stdin stays open
+  // until the result arrives, because answers to permission questions travel back the same way.
+  proc.stdin.write(JSON.stringify(userMsg(prompt, images)) + '\n');
+
+  proc.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line) continue;
+      try { handleMessage(pet, JSON.parse(line)); } catch { /* ignore non-JSON noise */ }
+    }
+  });
+  proc.stderr.on('data', (d) => { stderr = (stderr + d).slice(-1500); });
+  proc.on('error', (e) => { stderr = `Could not start "${CLAUDE_BIN}": ${e.message}`; });
+  proc.on('close', (code, signal) => {
+    pet.proc = null;
+    cancelAsks(pet);
+    clearTimeout(pet.grace); pet.grace = null; pet.stdinOpen = false; pet.waiters.clear(); clearQueued(pet);
+    const wasStopping = pet.stopping; pet.stopping = false; pet.interrupting = false;
+    pet.lastActive = Date.now();
+    if (pet.retire) return; // pal was sent home mid-task
+    if (!pet.gotResult && (pet.lostSession || /no conversation found/i.test(stderr)) && resumed && !retried) {
+      pet.sessionId = null;
+      addLog(pet, 'err', 'I lost my memory of our earlier chats, so I am starting fresh.');
+      return run(pet, prompt, true, images);
+    }
+    if (pet.held && !pet.gotResult) finishTurn(pet, pet.held);   // Claude ended on its own while we were holding the answer back
+    pet.busy = false; pet.last = null; pet.kids = new Map(); pet.children = new Set(); pet.pending = new Map();
+    if (!pet.gotResult) {
+      const stopped = signal === 'SIGTERM' || wasStopping;
+      const text = stopped ? 'Stopped.' : stderr.trim() || `Claude exited (${code ?? signal})`;
+      addLog(pet, 'err', text);
+      emit({ type: 'done', petId: pet.id, ok: false, stopped, text, denials: [] });
+      if (!stopped) desktopNotify(`⚠️ ${pet.name} ran into a problem`, text);
+    }
+    persistSoon();
+    if (pet.followups.length) { const f = pet.followups.shift(); run(pet, f.text, false, f.images); } // a message that arrived while it was wrapping up
+  });
+}
+
+async function startTask(body) {
+  let prompt = String(body.prompt || '').trim();
+  let lockPet = null, lockId = null;
+  if (body.lockId) {                                                          // "Run" on a locked-skill card: the command comes from the card, not the browser
+    lockPet = pets.get(String(body.petId)); const l = lockPet?.locks.get(String(body.lockId));
+    if (!l) throw fail(404, 'That card is not there any more.');
+    prompt = `/${l.skill}${l.args ? ` ${l.args}` : ''}`; lockId = String(body.lockId);
+  }
+  const images = lockId ? [] : cleanImages(body.images);
+  if (!prompt && images.length) prompt = 'Please take a look at the attached picture.';
+  if (!prompt) throw fail(400, 'Say something first!');
+  if (prompt.length > 20000) throw fail(400, 'That is a lot to say at once.');
+  const noPictures = () => { if (images.length) throw fail(400, 'Pictures only go with a normal message, not with /btw, /mcp or /allowed.'); };
+  const side = /^\/btw(?:\s+([\s\S]*))?$/i.exec(prompt);
+  if (side) {
+    noPictures();                                                                // a quick side question: never touches the main task
+    const pal = body.petId ? pets.get(String(body.petId)) : null;
+    if (!pal) throw fail(400, '/btw asks a pal you already have a quick side question. Pick a pal first.');
+    if (!side[1]?.trim()) throw fail(400, 'Add your question after /btw, like: /btw what does this folder do?');
+    return askBtw(pal, side[1].trim());
+  }
+  const allowed = /^\/allowed(?:\s+(clear|remove)(?:\s+([\s\S]+))?)?\s*$/i.exec(prompt);
+  if (allowed) {
+    noPictures();                                                             // what "Always allow" saved: look at it, take rules back
+    const pal = body.petId ? pets.get(String(body.petId)) : null;
+    if (!pal) throw fail(400, '/allowed lists what you told pals to always allow. Pick a pal first.');
+    addLog(pal, 'you', prompt);
+    const act = (allowed[1] || '').toLowerCase(), arg = (allowed[2] || '').trim();
+    if (act === 'clear') { const n = state.rules.length; state.rules = []; persistSoon(); addLog(pal, 'pet', n ? `Forgot all ${n} "always allow" rules. Everything asks again.` : 'There were no rules to forget.'); }
+    else if (act === 'remove') {
+      const n = Number(arg), hit = Number.isInteger(n) && n >= 1 && n <= state.rules.length ? state.rules[n - 1] : state.rules.find((r) => r === arg || r === `tool:${arg}`);
+      if (hit) { state.rules = state.rules.filter((r) => r !== hit); persistSoon(); addLog(pal, 'pet', `Forgot the rule "${hit.replace(/^tool:/, '')}". It asks again now.`); }
+      else addLog(pal, 'err', `No rule "${arg}". Say /allowed to see the numbered list.`);
+    } else addLog(pal, 'pet', state.rules.length
+      ? `**Always allowed (${state.rules.length})** — for every pal, in every folder\n\n` + state.rules.map((r, i) => `${i + 1}. \`${r.replace(/^tool:/, '')}\`${r.startsWith('tool:') ? ' (tool)' : ' …'}`).join('\n') + '\n\nTake one back with `/allowed remove <number>`, or everything with `/allowed clear`.'
+      : 'Nothing is always allowed yet. Use **Always allow** on a question card to add something.');
+    return { petId: pal.id, name: pal.name, mcp: true };                        // (same handling as /mcp: no task started, the answer lands in the Log)
+  }
+  if (/^\/mcp\s*$/i.test(prompt)) {
+    noPictures();                                           // the terminal's /mcp screen can't run headless (it only prints one summary line), so list the servers ourselves
+    const pal = body.petId ? pets.get(String(body.petId)) : null;
+    if (!pal) throw fail(400, '/mcp shows the servers a pal can use. Pick a pal first.');
+    return showMcp(pal);
+  }
+  if (/^\/explain\s*$/i.test(prompt)) { noPictures(); return explain(); }                // built in: a guide pal shows up and explains everything
+  if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); return summarizeDay(); }     // built in: the day so far, short
+  let pet;
+  if (body.petId) {
+    pet = pets.get(body.petId);
+    if (!pet) throw fail(404, 'No such pet');
+    if (pet.busy) { const r = pushMessage(pet, prompt, body.now === true, images); if (lockId) dropLock(pet, lockId); return { petId: pet.id, name: pet.name, ...r }; } // mid-task message
+  } else {
+    if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
+    let cwd = DEFAULT_CWD;
+    if (body.cwd) cwd = path.resolve(String(body.cwd).replace(/^~(?=$|\/)/, os.homedir()));
+    const st = await stat(cwd).catch(() => null);
+    if (!st?.isDirectory()) throw fail(400, `Folder not found: ${cwd}`);
+    const used = new Set([...pets.values()].map((p) => p.name));
+    const free = NAMES.filter((n) => !used.has(n));
+    const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Pal${pets.size + 1}`;
+    const palette = Number.isInteger(body.look) && body.look >= 0 && body.look < 64 ? body.look : nextLook(state.nextPalette++);
+    pet = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [] });
+    pets.set(pet.id, pet);
+    emit({ type: 'created', petId: pet.id, name: pet.name, cwd: pet.cwd, palette: pet.palette, outfit: pet.outfit });
+  }
+  if (lockId) dropLock(pet, lockId);
+  addLog(pet, 'you', prompt + imageNote(images));
+  if (!pet.role) giveRole(pet);
+  run(pet, prompt, false, images);
+  return { petId: pet.id, name: pet.name };
+}
+
+// ---------- /explain and /summarize: two built-in pals that answer without a task ----------
+const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' } };
+function specialPal(kind) {
+  let pal = [...pets.values()].find((p) => p.special === kind);
+  if (pal) return pal;
+  if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
+  const meta = SPECIAL[kind], palette = nextLook(state.nextPalette++);
+  const name = [...pets.values()].some((p) => p.name === meta.name) ? `${meta.name} ${pets.size + 1}` : meta.name;
+  pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd: DEFAULT_CWD, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [], special: kind });
+  pets.set(pal.id, pal);
+  emit({ type: 'created', petId: pal.id, name: pal.name, cwd: pal.cwd, palette: pal.palette, outfit: pal.outfit });
+  setRole(pal, meta.role, 'auto');
+  return pal;
+}
+const sayAs = (pal, text) => emit({ type: 'say', petId: pal.id, actor: pal.id, text });
+function explain() {
+  const pal = specialPal('guide');
+  pal.lastActive = Date.now();
+  if (pal.log.at(-1)?.text !== GUIDE) { addLog(pal, 'you', '/explain'); addLog(pal, 'pet', GUIDE, { open: true }); }   // (not twice in a row)
+  sayAs(pal, 'Hi! Here is the tour 📖 (open my log)');
+  return { petId: pal.id, name: pal.name, mcp: true };                          // (nothing to wait for: the answer is already in the Log)
+}
+
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const shortDir = (c) => String(c).replace(os.homedir(), '~');
+// What is still open for a pal, from what we know for sure (the model adds the softer things it finds in the messages: "next steps", ticket keys…)
+function openSignals(p) {
+  const sig = [];
+  if (p.asks.size) sig.push('waiting for the user (an approval or a question)');
+  if (p.busy) sig.push('still working');
+  if (p.queued?.length) sig.push(`${p.queued.length} queued message${p.queued.length === 1 ? '' : 's'} not handled yet`);
+  const lastLog = [...p.log].reverse().find((e) => e.kind === 'pet' || e.kind === 'err');
+  if (lastLog?.kind === 'err') sig.push('its last task failed or was stopped');
+  else if (lastLog && /\?["')\]]*\s*$/.test(lastLog.text.trim())) sig.push('its last message ended with a question for the user');
+  return sig;
+}
+// Everything we know about today: finished turns (from the journal, which includes pals that are gone), what live pals are doing right now,
+// and pals still in the yard from earlier days (their last message may carry open items).
+function todaysWork() {
+  const since = startOfToday();
+  const turns = state.journal.filter((e) => e.at >= since);
+  const live = [], carry = [];
+  for (const p of pets.values()) {
+    if (p.special) continue;
+    const lastAsk = [...p.log].reverse().find((e) => e.kind === 'you')?.text ?? '';
+    if (!lastAsk) continue;                                                           // never given a task
+    const lastSaid = [...p.log].reverse().find((e) => e.kind === 'pet')?.text ?? '';
+    const base = { pal: p.name, role: p.role || '', cwd: p.cwd, ask: clip(String(lastAsk).replace(/\s+/g, ' ').trim(), 500), at: p.lastActive };
+    const sig = openSignals(p), hasToday = turns.some((e) => e.palId === p.id);
+    if (sig.length) live.push({ ...base, open: true, state: sig.join('; ') + (p.busy && p.last?.detail ? ` (now: ${clip(String(p.last.detail), 120)})` : ''), answer: hasToday ? '' : clip(String(lastSaid).trim(), 1200) });
+    else if (!hasToday && p.lastActive >= since) live.push({ ...base, state: 'finished earlier today (only its last message is known)', answer: clip(String(lastSaid).trim(), 1200) });
+    else if (!hasToday) carry.push({ ...base, state: `last active ${new Date(p.lastActive).toLocaleDateString()}; finished its last task`, answer: clip(String(lastSaid).trim(), 1000) });
+  }
+  carry.sort((a, b) => b.at - a.at);
+  return { turns, live, carry: carry.slice(0, 8) };
+}
+function dayMaterial({ turns, live, carry }) {
+  const parts = [];
+  if (turns.length) parts.push('## Finished turns today\n' + turns.map((e) => `[${hhmm(e.at)}] ${e.pal}${e.role ? ` — ${e.role}` : ''}${e.group ? ` (group ${e.group})` : ''}, folder ${shortDir(e.cwd)} ${e.ok ? '✅' : '⚠️ FAILED'}\nASKED: ${e.ask}\nRESULT: ${e.answer || '(no text)'}`).join('\n\n'));
+  const entry = (e) => `${e.pal}${e.role ? ` — ${e.role}` : ''}, folder ${shortDir(e.cwd)}: ${e.state}\nASKED: ${e.ask}${e.answer ? `\nLAST MESSAGE: ${e.answer}` : ''}`;
+  if (live.length) parts.push('## Pals open right now, or not covered above (OPEN = it needs something)\n' + live.map((e) => `${e.open ? 'OPEN — ' : ''}${entry(e)}`).join('\n\n'));
+  if (carry.length) parts.push('## Pals still in the yard from earlier days (look in their last message for work left over)\n' + carry.map(entry).join('\n\n'));
+  return parts.join('\n\n').slice(-30_000);
+}
+// no Claude available: still give a plain list
+function plainDay({ turns, live }) {
+  const lines = [];
+  for (const e of turns) lines.push(`- ${e.ok ? '✅' : '⚠️'} **${e.pal}**${e.role ? ` (${e.role})` : ''} — ${e.ask ? clip(e.ask, 140) : 'a task'}${e.answer ? ` → ${clip(e.answer.split('\n').find((l) => l.trim()) || '', 160)}` : ''}`);
+  const open = live.filter((e) => e.open);
+  if (open.length) { lines.push('', '**📌 Still open**'); for (const e of open) lines.push(`- ⏳ **${e.pal}**${e.role ? ` (${e.role})` : ''} — ${clip(e.ask, 140)} (${e.state})`); }
+  return lines.join('\n');
+}
+function summarizeDay() {
+  const pal = specialPal('scribe');
+  if (pal.scribeBusy) return { petId: pal.id, name: pal.name, mcp: true };
+  pal.lastActive = Date.now();
+  addLog(pal, 'you', '/summarize');
+  const work = todaysWork(), count = new Set([...work.turns.map((e) => e.pal), ...work.live.map((e) => e.pal)]).size;
+  if (!work.turns.length && !work.live.length && !work.carry.length) { addLog(pal, 'pet', 'Nothing to summarize yet: no pal has done any work. Come back after they have done some! 🐾'); sayAs(pal, 'Nothing to report yet 😴'); return { petId: pal.id, name: pal.name, mcp: true }; }
+  pal.scribeBusy = true;
+  sayAs(pal, '📝 Gathering your day…');
+  const nOpen = work.live.filter((e) => e.open).length;
+  const head = `**📝 Your day so far** — ${work.turns.length} finished task${work.turns.length === 1 ? '' : 's'} · ${count} pal${count === 1 ? '' : 's'}${nOpen ? ` · ${nOpen} still open 📌` : ''}\n\n`;
+  const finish = (text, ai) => {
+    pal.scribeBusy = false; if (!pets.has(pal.id)) return;
+    addLog(pal, 'pet', head + (text || plainDay(work)) + (ai ? '' : '\n\n_(Quick list: I could not reach Claude to write the short version.)_'), { open: true });
+    sayAs(pal, '📝 Done! It is in my log');
+  };
+  const prompt = `Below is the raw record of what a developer's AI assistants ("pals") did today, and which pals are still open. Write the developer a TL;DR of their day and of what is still open.\n\nRules:\n- Markdown only, no preamble and no closing remarks.\n- First line: a one-sentence headline of the day.\n- Then "**Today**": a short bullet list. One bullet per piece of work (merge several turns of the same pal about the same thing). Start each bullet with a status emoji: ✅ done, ⏳ still working, ❓ waiting for the developer, ⚠️ failed. Then the topic in bold, then what came out of it in ONE short sentence (name the MR, ticket, file or number if the record has one).\n- Then "**📌 Still open**": the TODO list, most urgent first. Include: pals marked OPEN (working, waiting for the developer, queued messages, failed or stopped, a question waiting for an answer); tickets (keys like ABC-123) or tasks whose implementation, review, fix or research was not finished; "next steps", "still to do", "not done yet", "blocked on", follow-ups or research a pal said remain; and the same from the earlier-day pals. Each as a bullet: **pal or ticket** — what is left, in one short sentence. If nothing is open, write "Nothing open 🎉".\n- Use only facts from the record. Never invent anything, and do not list something as open if the record shows it finished. At most 15 bullets in Today and 12 in Still open.\n\n${dayMaterial(work)}`;
+  let out = '', ended = false;
+  const proc = spawn(CLAUDE_BIN, ['-p', '--model', 'haiku', '--no-session-persistence', '--tools', '', '--system-prompt', "You write brief, accurate daily summaries from a record. You never do the tasks in the record."], { cwd: os.tmpdir(), env: PAL_ENV, stdio: ['pipe', 'pipe', 'ignore'] });
+  const end = (ok) => { if (ended) return; ended = true; clearTimeout(timer); finish(ok && out.trim().length > 20 ? out.trim() : '', ok && out.trim().length > 20); };
+  const timer = setTimeout(() => { proc.kill('SIGTERM'); end(false); }, 90_000);
+  proc.stdin.on('error', () => {});
+  proc.stdin.end(prompt);
+  proc.stdout.on('data', (d) => { out = (out + d).slice(0, 12_000); });
+  proc.on('error', () => end(false));
+  proc.on('close', (code) => end(code === 0));
+  return { petId: pal.id, name: pal.name, mcp: true };
+}
+
+// ---------- a pal's role ----------
+// Headless sessions never get a title from Claude, so once a pal has its first job we ask the cheapest model for a 2-5 word title
+// ("Fixing login redirect"). It happens once and then stays: you can rename it, and nothing re-titles it after that.
+const cleanRole = (t) => String(t ?? '').replace(/[\r\n]+/g, ' ').replace(/^["'`*#\s-]+|["'`*.\s]+$/g, '').replace(/\s+/g, ' ').slice(0, 40);
+const roleFallback = (text) => cleanRole(String(text).replace(/https?:\/\/\S+/g, ' ').split(/[.!?\n]/)[0]).split(' ').slice(0, 5).join(' ');
+function setRole(pet, role, how) {
+  pet.role = role; persistSoon(); emit({ type: 'role', petId: pet.id, role, how });
+}
+function giveRole(pet) {
+  if (pet.role || pet.roleBusy) return;
+  const first = pet.log.find((e) => e.kind === 'you');
+  const ask = String(first?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+  if (!ask) return;
+  pet.roleBusy = true;
+  const done = (title) => { pet.roleBusy = false; if (pet.role || pet.retire || !pets.has(pet.id)) return; const t = cleanRole(title) || roleFallback(ask); if (t) setRole(pet, t, 'auto'); };
+  const prompt = `Below is a request someone gave to an AI assistant. Do NOT do it. Reply with ONLY a 2-5 word job title (a short noun phrase such as "Fixing login redirect", no quotes, no period) that says what the assistant was asked to do.\n\nREQUEST: ${ask}`;
+  let out = '', ended = false;
+  const proc = spawn(CLAUDE_BIN, ['-p', '--model', 'haiku', '--no-session-persistence', '--tools', '', '--system-prompt', 'You write short job titles. You never do the request itself.'], { cwd: os.tmpdir(), env: PAL_ENV, stdio: ['pipe', 'pipe', 'ignore'] });
+  const finish = (ok) => { if (ended) return; ended = true; clearTimeout(timer); const line = out.trim().split('\n')[0]; done(ok && line.split(/\s+/).length <= 8 ? line : ''); };
+  const timer = setTimeout(() => { proc.kill('SIGTERM'); finish(false); }, 45_000);
+  proc.stdin.on('error', () => {});
+  proc.stdin.end(prompt);
+  proc.stdout.on('data', (d) => { out = (out + d).slice(0, 2000); });
+  proc.on('error', () => finish(false));
+  proc.on('close', (code) => finish(code === 0));
+}
+
+// ---------- real terminal ----------
+// Headless sessions can't do interactive things (logging in to an MCP server, the /mcp menu...). This opens Terminal.app in the
+// pal's folder with a normal interactive Claude that starts on /mcp. Only the pal's own folder goes into the command (single-quoted).
+const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+function openTerminal(pet) {
+  if (!IS_MAC) throw fail(400, 'Opening a terminal only works on a Mac.');
+  const cmd = `cd ${shq(pet.cwd)} && ${shq(CLAUDE_BIN)} /mcp`;
+  spawn('osascript', ['-e', 'on run argv', '-e', 'tell application "Terminal"', '-e', 'activate', '-e', 'do script (item 1 of argv)', '-e', 'end tell', '-e', 'end run', '--', cmd], { stdio: 'ignore' }).on('error', () => {});
+  return { opened: true };
+}
+
+// ---------- /mcp: the full server list ----------
+// Headless Claude answers /mcp with a single "31 MCP servers: 9 connected..." line; the detailed screen only exists in the
+// interactive terminal. `claude mcp list` is the same data (it health-checks every server), so we run that and lay it out.
+function formatMcpList(out) {
+  const groups = { ok: [], auth: [], bad: [] };
+  for (const raw of String(out).split('\n')) {
+    const m = /^(.+?): (.+) - (✔|✓|!|✗|✘|x)\s*(.*)$/.exec(raw.trim());
+    if (!m) continue;
+    const [, name, target, mark, status] = m;
+    const item = { name, target: target.replace(/\s*\(HTTP\)$/, ''), status: status || '' };
+    (mark === '✔' || mark === '✓' ? groups.ok : /auth/i.test(status) ? groups.auth : groups.bad).push(item);
+  }
+  const total = groups.ok.length + groups.auth.length + groups.bad.length;
+  if (!total) return String(out).trim() || 'No MCP servers are set up.';
+  const sec = (title, list, mark) => list.length ? `\n**${title} (${list.length})**\n` + list.map((i) => `- ${mark} **${i.name}**${i.status && mark === '❌' ? ` — ${i.status}` : ''}\n  \`${clip(i.target, 150)}\``).join('\n') + '\n' : '';
+  return `**${total} MCP servers:** ${groups.ok.length} connected, ${groups.auth.length} need login, ${groups.bad.length} failed\n`
+    + sec('Connected', groups.ok, '✅') + sec('Need authentication', groups.auth, '🔑') + sec('Failed', groups.bad, '❌')
+    + (groups.auth.length ? '\nTo log in to one of these, click **⌨️ Terminal** under the log (it opens a normal Claude in Terminal on `/mcp`), pick the server, and finish in the browser.' : '');
+}
+function showMcp(pet) {
+  addLog(pet, 'you', '/mcp');
+  const proc = spawn(CLAUDE_BIN, ['mcp', 'list'], { cwd: pet.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', err = '', done = false;
+  const finish = (ok, text) => {
+    if (done) return; done = true; clearTimeout(timer);
+    if (!pets.has(pet.id)) return;
+    addLog(pet, ok ? 'pet' : 'err', text);
+  };
+  const timer = setTimeout(() => { proc.kill('SIGTERM'); finish(false, 'Checking the MCP servers took too long (over 2 minutes).'); }, 120_000);
+  proc.stdout.on('data', (d) => { out += d; });
+  proc.stderr.on('data', (d) => { err = (err + d).slice(-800); });
+  proc.on('error', (e) => finish(false, `Could not start "${CLAUDE_BIN}": ${e.message}`));
+  proc.on('close', (code) => finish(code === 0 || !!out.trim(), code === 0 || out.trim() ? formatMcpList(out) : err.trim() || 'Could not list the MCP servers.'));
+  return { petId: pet.id, name: pet.name, mcp: true };
+}
+
+// ---------- /btw: a quick side question ----------
+// Like in the terminal: the pal answers from what it already knows about the conversation, with no tools, and the
+// answer never becomes part of the conversation. We ask a throw-away copy (fork) of the pal's session, so the real
+// task keeps going untouched. (The first side question has to read the whole conversation once, so it can take a moment.)
+const BTW_MAX = 3;
+const btwWrap = (q) => `[Quick side question, like /btw. Answer it briefly and directly from what you already know in this conversation. Do not use any tools, do not continue or restart the main task, and do not offer to run anything.]\n\n${q}`;
+function askBtw(pet, question) {
+  if (pet.btw.size >= BTW_MAX) throw fail(429, 'Still answering a few side questions, give them a moment.');
+  const id = randomUUID().slice(0, 6);
+  // Same settings as the pal itself (so the saved conversation is reused instead of re-read), on a throw-away copy.
+  // The instructions ride along in the question, and any tool request is turned down.
+  const args = claudeArgs();
+  if (pet.sessionId) args.push('--resume', pet.sessionId, '--fork-session');
+  const proc = spawn(CLAUDE_BIN, args, { cwd: pet.cwd, env: PAL_ENV, stdio: ['pipe', 'pipe', 'pipe'] });
+  const job = { proc, err: '', text: '' };
+  pet.btw.set(id, job);
+  addLog(pet, 'you', `/btw ${question}`);
+  emit({ type: 'btwStart', petId: pet.id, id, q: question });
+  const timer = setTimeout(() => proc.kill('SIGTERM'), 3 * 60_000);
+  let ended = false, buf = '';
+  const finish = (ok, text, usage) => {
+    if (ended) return; ended = true; clearTimeout(timer); pet.btw.delete(id);
+    try { proc.stdin.end(); } catch {}
+    if (usage) { const hit = usage.cache_read_input_tokens || 0, all = hit + (usage.cache_creation_input_tokens || 0) + (usage.input_tokens || 0); console.log(`   /btw for ${pet.name}: reused ${hit} of ${all} tokens from the saved conversation`); }
+    if (pet.retire || !pets.has(pet.id)) return;
+    text = String(text || '').trim() || (ok ? 'Hmm, I have nothing to add.' : 'I could not answer that one.');
+    addLog(pet, ok ? 'pet' : 'err', ok ? `💭 (btw) ${text}` : text);
+    emit({ type: 'btwDone', petId: pet.id, id, ok, text });
+    if (ok) desktopNotify(`💬 ${pet.name} answered your side question`, text.replace(/\s+/g, ' ').slice(0, 180));
+  };
+  proc.stdin.on('error', () => {});
+  proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: btwWrap(question) } }) + '\n');   // on stdin, so it can never be read as a flag
+  proc.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line) continue;
+      let msg; try { msg = JSON.parse(line); } catch { continue; }
+      if (msg.type === 'control_request' && msg.request?.subtype === 'can_use_tool') {
+        try { proc.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: { behavior: 'deny', message: 'This is a quick side question: no tools. Just answer from what you already know.' } } }) + '\n'); } catch {}
+      } else if (msg.type === 'control_request') {
+        try { proc.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: msg.request_id, error: 'Not supported by Claude Pals' } }) + '\n'); } catch {}
+      } else if (msg.type === 'assistant' && Array.isArray(msg.message?.content)) {
+        job.text = msg.message.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n') || job.text;
+      } else if (msg.type === 'result') {
+        // A saved conversation with a helper that never finished makes Claude send an empty "result" (0 turns, nothing said) right
+        // when it starts. That is not the answer: wait for the real one, which follows.
+        if (!msg.is_error && !msg.num_turns && !msg.result && !job.text) continue;
+        if (msg.is_error) finish(false, typeof msg.result === 'string' && msg.result ? msg.result : 'Something went wrong with that side question.');
+        else finish(true, typeof msg.result === 'string' && msg.result ? msg.result : job.text, msg.usage);
+      }
+    }
+  });
+  proc.stderr.on('data', (d) => { job.err = (job.err + d).slice(-800); });
+  proc.on('error', (e) => finish(false, `Could not start "${CLAUDE_BIN}": ${e.message}`));
+  proc.on('close', () => finish(false, job.err.trim() || 'I could not answer that one.'));
+  return { petId: pet.id, name: pet.name, btw: id };
+}
+
+function retirePet(id) {
+  const pet = pets.get(id);
+  if (!pet) throw fail(404, 'No such pet');
+  pet.retire = true;
+  cancelAsks(pet);
+  pet.followups = [];
+  pet.proc?.kill('SIGTERM');
+  for (const b of pet.btw.values()) b.proc.kill('SIGTERM');
+  pets.delete(id);
+  emit({ type: 'retired', petId: id });
+  persistSoon();
+}
+
+// A fingerprint of the page files. The page carries the one it was loaded with, and every hello carries the
+// current one, so an open tab notices it is out of date (e.g. after an upgrade) and refreshes instead of
+// silently ignoring things it doesn't understand.
+function buildId() {
+  const h = createHash('sha1');
+  try { for (const f of readdirSync(pub).sort()) { const s = statSync(path.join(pub, f)); h.update(`${f}:${s.size}:${Math.floor(s.mtimeMs)};`); } } catch {}
+  return h.digest('hex').slice(0, 10);
+}
+
+const helloEvent = () => ({
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups,
+  pets: [...pets.values()].map((p) => ({
+    id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
+    asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
+    locks: [...p.locks].map(([id, l]) => ({ id, ...l })),
+    pending: [...p.pending.values()].map((t) => ({ id: t.id, actor: t.actor, tool: t.tool, action: t.action, detail: t.detail, at: t.at })),
+    kids: [...p.kids].map(([id, k]) => ({ id, label: k.label, task: k.task, last: k.last })),
+  })),
+});
+
+// ---------- http ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (!hostOk(req) || !originOk(req)) { res.writeHead(403).end('forbidden'); return; }
+    const url = new URL(req.url, `http://${req.headers.host}`);
+
+    if (url.pathname === '/events') {
+      if (!authed(req, url)) { res.writeHead(401).end('token please'); return; }
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      res.write(`data: ${JSON.stringify(helloEvent())}\n\n`);
+      clients.add(res);
+      const hb = setInterval(() => res.write('data: {"type":"hb"}\n\n'), 15000);   // a real event (not a comment) so the page can tell the stream is alive
+      req.on('close', () => { clearInterval(hb); clients.delete(res); });
+      return;
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      if (req.method !== 'POST') throw fail(405, 'POST only');
+      if (!authed(req, url)) throw fail(401, 'Open the link printed in the terminal (it has the token).');
+      const body = await readJson(req, url.pathname === '/api/task' ? 30_000_000 : 1_000_000);
+      let out = { ok: true };
+      if (url.pathname === '/api/task') out = await startTask(body);
+      else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
+      else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
+      else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
+      else if (url.pathname === '/api/retire') retirePet(body.petId);
+      else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
+      else if (url.pathname === '/api/prefs') { if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); } }
+      else if (url.pathname === '/api/alerts/test') desktopNotify('🔔 Alerts are on', "I'll ping you here when a pal needs you or is waiting for you.", { force: true });
+      else if (url.pathname === '/api/now') {
+        const pet = pets.get(String(body.petId));
+        if (!pet || !sendQueuedNow(pet, String(body.id))) throw fail(404, 'That message was already read.');
+      }
+      else if (url.pathname === '/api/answer') {
+        const pet = pets.get(String(body.petId)), ask = pet?.asks.get(String(body.askId));
+        if (!ask || !['allow', 'deny', 'always', 'answer'].includes(body.decision)) throw fail(404, 'That question is not waiting any more.');
+        const answers = body.decision === 'answer' ? cleanAnswers(ask, body.answers) : undefined;
+        if (body.decision === 'answer' && !answers) throw fail(400, 'Please answer every question first.');
+        if (!settleAsk(pet, ask.id, body.decision, undefined, answers)) throw fail(404, 'That question is not waiting any more.');
+      }
+      else if (url.pathname === '/api/role') {
+        const pet = pets.get(String(body.petId));
+        if (!pet) throw fail(404, 'That pal is not here any more.');
+        const role = cleanRole(body.role);
+        setRole(pet, role, 'you');
+        if (!role) giveRole(pet);                // cleared: the next title comes from the first job again
+      }
+      else if (url.pathname === '/api/group') {                                // make, rename, recolour or delete a group
+        const act = String(body.action), g = state.groups.find((x) => x.id === String(body.id));
+        if (act === 'create') {
+          const name = cleanGroupName(body.name);
+          if (!name) throw fail(400, 'Give the group a name.');
+          if (state.groups.length >= MAX_GROUPS) throw fail(400, `That is plenty of groups (${MAX_GROUPS} at most).`);
+          const color = GROUP_COLORS.includes(body.color) ? body.color : GROUP_COLORS.find((c) => !state.groups.some((x) => x.color === c)) || GROUP_COLORS[state.groups.length % GROUP_COLORS.length];
+          out = { id: randomUUID().slice(0, 8), name, color }; state.groups.push(out);
+        } else if (!g) throw fail(404, 'That group is not there any more.');
+        else if (act === 'rename') { const name = cleanGroupName(body.name); if (!name) throw fail(400, 'Give the group a name.'); g.name = name; }
+        else if (act === 'color') { if (!GROUP_COLORS.includes(body.color)) throw fail(400, 'Not one of the group colours.'); g.color = body.color; }
+        else if (act === 'delete') { state.groups = state.groups.filter((x) => x !== g); for (const q of pets.values()) if (q.group === g.id) q.group = ''; }
+        else throw fail(400, 'Unknown group action.');
+        persistSoon(); emit({ type: 'groups', groups: state.groups, pets: Object.fromEntries([...pets.values()].map((q) => [q.id, q.group || ''])) });
+      }
+      else if (url.pathname === '/api/pet-group') {                            // put a pal in a group ('' = no group)
+        const pet = pets.get(String(body.petId)), id = String(body.groupId || '');
+        if (!pet) throw fail(404, 'That pal is not here any more.');
+        if (id && !state.groups.some((x) => x.id === id)) throw fail(404, 'That group is not there any more.');
+        pet.group = id; persistSoon(); emit({ type: 'group', petId: pet.id, group: id });
+      }
+      else if (url.pathname === '/api/hat') {
+        const pet = pets.get(String(body.petId));
+        if (!pet || !HATS.includes(body.hat)) throw fail(404, 'That pal is not here any more.');
+        pet.hat = body.hat; persistSoon(); emit({ type: 'hat', petId: pet.id, hat: pet.hat });
+      }
+      else if (url.pathname === '/api/outfit') {
+        const pet = pets.get(String(body.petId));
+        if (!pet || !OUTFITS.includes(body.outfit)) throw fail(404, 'That pal is not here any more.');
+        pet.outfit = body.outfit; persistSoon(); emit({ type: 'outfit', petId: pet.id, outfit: pet.outfit });
+      }
+      else if (url.pathname === '/api/face') {
+        const pet = pets.get(String(body.petId));
+        if (!pet || !FACE_KINDS.includes(body.kind)) throw fail(404, 'That pal is not here any more.');
+        if (!faceOk(body.kind, body.id, speciesOf(pet.palette), isBoyPalette(pet.palette))) throw fail(400, 'That does not fit this kind of pal.');
+        pet[body.kind] = body.id; persistSoon(); emit({ type: 'face', petId: pet.id, eyes: pet.eyes, nose: pet.nose, mouth: pet.mouth, skin: pet.skin, hair: pet.hair, laptop: pet.laptop, book: pet.book, glass: pet.glass, hammer: pet.hammer, flash: pet.flash });
+      }
+      else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); }
+      else if (url.pathname === '/api/commands') {
+        const pet = body.petId ? pets.get(body.petId) : null;
+        let cwd = pet ? pet.cwd : body.cwd ? path.resolve(String(body.cwd).replace(/^~(?=$|\/)/, os.homedir())) : DEFAULT_CWD;
+        if (!(await stat(cwd).catch(() => null))?.isDirectory()) cwd = DEFAULT_CWD;
+        out = { cwd, commands: await listCommands(cwd) };
+      }
+      else throw fail(404, 'unknown endpoint');
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(out));
+      return;
+    }
+
+    // static files
+    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    const file = path.resolve(pub, rel);
+    if (!file.startsWith(pub + path.sep)) { res.writeHead(403).end('forbidden'); return; }
+    const data = await readFile(file).catch(() => null);
+    if (!data) { res.writeHead(404).end('not found'); return; }
+    const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId())) : data;
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }).end(body);
+  } catch (e) {
+    const status = e.status || 500;
+    if (!res.headersSent) res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: e.status ? e.message : 'server error' }));
+    if (!e.status) console.error(e);
+  }
+});
+
+// An earlier build cut saved messages at 2000 characters (ending in "…"). Claude keeps the full text in its own session
+// files, so put the cut ones back. Only touches entries that look cut, so after one run there is nothing left to do.
+async function recoverCutMessages() {
+  let fixed = 0;
+  for (const pet of pets.values()) {
+    const cut = pet.log.filter((e) => e.kind === 'pet' && e.text.length >= 1990 && e.text.length <= 2000 && e.text.endsWith('…'));
+    if (!cut.length) continue;
+    const dir = path.join(os.homedir(), '.claude', 'projects', pet.cwd.replace(/[^A-Za-z0-9]/g, '-'));
+    const files = [];
+    for (const f of await readdir(dir).catch(() => [])) {
+      const st = f.endsWith('.jsonl') ? await stat(path.join(dir, f)).catch(() => null) : null;
+      if (st && st.size < 80e6) files.push({ f, m: st.mtimeMs });
+    }
+    files.sort((a, b) => b.m - a.m);
+    const texts = [];
+    for (const { f } of files.slice(0, 80)) {
+      const raw = await readFile(path.join(dir, f), 'utf8').catch(() => '');
+      for (const line of raw.split('\n')) {
+        if (!line.includes('"assistant"')) continue;
+        try { for (const b of JSON.parse(line).message?.content ?? []) if (b.type === 'text' && b.text.length > 1990) texts.push(b.text); } catch {}
+      }
+    }
+    for (const e of cut) {
+      const key = e.text.slice(0, 1900), full = texts.find((t) => t.startsWith(key) && t.length > e.text.length);
+      if (full) { e.text = clip(full, MAX_ENTRY); fixed++; }
+    }
+  }
+  if (fixed) { console.log(`   Restored ${fixed} cut message${fixed === 1 ? '' : 's'} from Claude's session files`); persistSoon(); }
+}
+
+loadState();
+server.listen(PORT, HOST, () => {
+  console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
+  recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
+});
+
+async function shutdown() {
+  clearTimeout(saveTimer);
+  await writing; await persistNow(); // save first, while busy flags are still set
+  for (const p of pets.values()) p.proc?.kill('SIGTERM');
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

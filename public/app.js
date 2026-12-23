@@ -1,0 +1,1348 @@
+import { petSVG, LOOKS, lookVars } from './pet.js';
+import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
+import { renderMarkdown, plainMarkdown } from './md.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let TOKEN = params.get('t') || '';
+try { if (TOKEN) sessionStorage.setItem('pals-token', TOKEN); else TOKEN = sessionStorage.getItem('pals-token') || ''; } catch {}
+
+// If the server restarts with newer page files, this tab would keep running old code and quietly ignore
+// anything new it doesn't understand. So: notice, and refresh (everything important is kept by the server).
+const BUILD = document.querySelector('meta[name="build"]')?.content;
+let outdatedShown = false;
+function outdated() {
+  if (outdatedShown) return;
+  outdatedShown = true;
+  if (!$('prompt').value.trim()) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
+  $('update').hidden = false;                                                  // you're mid-sentence: let you finish
+  $('updateBtn').onclick = () => location.reload();
+}
+
+// ---------- game save (the server keeps the master copy; localStorage is a fallback) ----------
+const SAVE_KEY = 'claudePals.v1', SEL_KEY = 'claudePals.sel';
+const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [] };
+let save = { ...defaults };
+try { save = { ...defaults, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch {}
+let saveTimer;
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { if (TOKEN) api('/api/save', { save }).catch(() => {}); }, 600);
+}
+
+const levelOf = (xp) => 1 + Math.floor(Math.sqrt(xp / 25));
+const xpAt = (lv) => (lv - 1) ** 2 * 25;
+
+function renderStats() {
+  const lv = levelOf(save.xp);
+  $('lvl').textContent = lv;
+  $('coins').textContent = save.coins;
+  $('xpbar').style.width = `${Math.round(((save.xp - xpAt(lv)) / (xpAt(lv + 1) - xpAt(lv))) * 100)}%`;
+  $('joybar').style.width = `${Math.max(0, Math.min(100, save.joy))}%`;
+  for (const p of pets.values()) p.el.dataset.mood = save.joy < 30 ? 'sad' : 'ok';
+}
+function addXp(xp, coins) {
+  const before = levelOf(save.xp);
+  save.xp += xp; save.coins += coins;
+  if (levelOf(save.xp) > before) toast(`🎉 Level up! You are level ${levelOf(save.xp)}`);
+}
+function addJoy(n) { save.joy = Math.max(0, Math.min(100, save.joy + n)); }
+
+// ---------- tiny helpers ----------
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': TOKEN }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  return data;
+}
+
+// ---------- pets ----------
+const pets = new Map();   // id -> pet (also holds sub-agent kids, keyed by tool_use id)
+let selected = null;
+let groups = [];   // [{id, name, color}]: pals in the same group stand (and sleep) together; a pal's group id is p.group
+const ACTION_TEXT = {
+  idle: '', read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online',
+  think: '💭 Thinking', cheer: '🎉 All done!', oops: '😵 Oops!', sleep: '💤 Napping', ask: '🙋 Needs your OK', wait: '⏳ Waiting on',
+};
+let serverMode = 'ask';
+
+// ---------- permission cards: the pal raises a hand and asks, you press Allow or No ----------
+function renderAsk(p) {
+  const old = p.askBox; p.askBox = null;                                       // a redrawn card takes the old one's place, so the order on screen stays put
+  const place = (box) => { if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
+  p.wrap.classList.toggle('asking', p.asks.length > 0);
+  if (!p.asks.length) { old?.remove(); markKeyTarget(); return; }
+  const a = p.asks[0];
+  const box = document.createElement('div'); box.className = 'askcard';
+  box.addEventListener('click', (e) => e.stopPropagation());
+  if (a.kind === 'question') {
+    renderQuestionCard(p, a, box);
+    if (p.asks.length > 1) box.append(Object.assign(document.createElement('div'), { className: 'ask-more', textContent: `+${p.asks.length - 1} more waiting` }));
+    place(box); markKeyTarget();
+    return;
+  }
+  const title = document.createElement('div'); title.className = 'ask-title';
+  title.append(`🙋 ${p.name} would like to `, Object.assign(document.createElement('b'), { textContent: a.title }));
+  box.append(title);
+  if (a.body) box.append(Object.assign(document.createElement('pre'), { className: 'ask-body', textContent: a.body }));
+  const btns = document.createElement('div'); btns.className = 'ask-btns';
+  const mk = (cls, text, decision) => Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: text, onclick: () => answerAsk(p, a, decision, btns) });
+  const yes = mk('ask-yes', '✅ Allow', 'allow'), no = mk('ask-no', '🙅 No', 'deny');
+  for (const [b, k] of [[yes, '⏎'], [no, 'esc']]) b.append(' ', Object.assign(document.createElement('kbd'), { textContent: k }));   // shown on the card the keys will answer
+  btns.append(yes, no);
+  box.classList.add('perm'); box._pal = p; box._ask = a; box._btns = btns; a._shown ||= Date.now();
+  if (a.canAlways) btns.append(mk('ask-always', a.alwaysLabel || 'Always allow edits in this folder', 'always'));
+  box.append(btns);
+  if (p.asks.length > 1) box.append(Object.assign(document.createElement('div'), { className: 'ask-more', textContent: `+${p.asks.length - 1} more waiting` }));
+  place(box);
+  markKeyTarget();
+}
+
+// Enter allows and Esc says no, for the permission card at the top of the stack (the front one: the first to ask).
+// Enter keeps sending your message when you have typed one, but asks for a second press first, so it is never mistaken for an approval.
+function keyTarget() { return $('askdock').querySelector('.askcard.perm'); }
+function markKeyTarget() { const t = keyTarget(); for (const c of $('askdock').querySelectorAll('.askcard.perm')) c.classList.toggle('keytarget', c === t); }
+let armedSend = false, lastKeyAnswer = 0;                                              // armedSend: the first Enter already warned, the next one sends
+$('prompt').addEventListener('input', () => { armedSend = false; });
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  const t = keyTarget(); if (!t) { armedSend = false; return; }
+  const text = $('prompt').value.trim() || (attached.length ? '(picture)' : ''), el = document.activeElement;
+  if (t._btns.querySelector('button:disabled')) { if (!text) e.preventDefault(); return; }   // that card is still being answered: wait for it, do not jump to the next one
+  if (e.key === 'Enter') {
+    if (text) {                                                                          // you are writing a message
+      if (el !== $('prompt')) return;
+      if (!armedSend) { armedSend = true; e.preventDefault(); toast(`⚠️ Not sent yet: ${t._pal.name} is waiting for your OK. Press Enter again to send your message (Esc says no to the approval).`); return; }
+      armedSend = false; toast(`📨 Sent. ${t._pal.name}'s approval is still waiting: Enter allows it, Esc says no.`);
+      return;                                                                            // the second Enter goes through and sends
+    }
+    if (el && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && el.value))) return;   // Enter already means something there
+    if (Date.now() - t._ask._shown < 500 || Date.now() - lastKeyAnswer < 500) return;   // a habit-Enter, or a double tap, must not approve anything
+    lastKeyAnswer = Date.now();
+  }
+  e.preventDefault();
+  answerAsk(t._pal, t._ask, e.key === 'Enter' ? 'allow' : 'deny', t._btns);
+});
+// A multiple-choice question from the pal (the terminal's AskUserQuestion): click your options, or type your own.
+function renderQuestionCard(p, a, box) {
+  box.classList.add('qcard');
+  a._sel = a._sel || a.questions.map(() => ({ picked: [], other: '' }));   // kept on the ask so a re-render doesn't lose your picks
+  box.append(Object.assign(document.createElement('div'), { className: 'ask-title', textContent: `🙋 ${p.name} has ${a.questions.length > 1 ? 'some questions' : 'a question'} for you` }));
+  const optBtns = [];
+  const send = Object.assign(document.createElement('button'), { type: 'button', className: 'ask-yes', textContent: '✅ Send answers' });
+  const skip = Object.assign(document.createElement('button'), { type: 'button', className: 'ask-no', textContent: 'Skip' });
+  const answered = (i) => a._sel[i].picked.length > 0 || a._sel[i].other.trim() !== '';
+  const refresh = () => {
+    a.questions.forEach((q, i) => optBtns[i].forEach(({ btn, label }) => btn.classList.toggle('on', a._sel[i].picked.includes(label))));
+    send.disabled = !a.questions.every((_, i) => answered(i));
+  };
+  a.questions.forEach((q, i) => {
+    const blk = document.createElement('div'); blk.className = 'q-block';
+    if (q.header) blk.append(Object.assign(document.createElement('span'), { className: 'q-head', textContent: q.header }));
+    blk.append(Object.assign(document.createElement('div'), { className: 'q-text', textContent: q.question }));
+    if (q.multi) blk.append(Object.assign(document.createElement('div'), { className: 'q-note', textContent: 'Pick any that apply' }));
+    optBtns[i] = [];
+    const other = Object.assign(document.createElement('input'), { type: 'text', className: 'q-other', placeholder: 'Or type something else…', value: a._sel[i].other, maxLength: 500 });
+    for (const o of q.options) {
+      const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'q-opt' });
+      btn.append(Object.assign(document.createElement('b'), { textContent: o.label }));
+      if (o.description && o.description !== o.label) btn.append(Object.assign(document.createElement('span'), { textContent: o.description }));
+      btn.onclick = () => {
+        const s = a._sel[i], at = s.picked.indexOf(o.label);
+        if (q.multi) { if (at >= 0) s.picked.splice(at, 1); else s.picked.push(o.label); }
+        else { s.picked = at >= 0 ? [] : [o.label]; s.other = ''; other.value = ''; }
+        refresh();
+      };
+      optBtns[i].push({ btn, label: o.label }); blk.append(btn);
+    }
+    other.oninput = () => { a._sel[i].other = other.value; if (!q.multi && other.value.trim()) a._sel[i].picked = []; refresh(); };
+    blk.append(other); box.append(blk);
+  });
+  const btns = document.createElement('div'); btns.className = 'ask-btns'; btns.append(send, skip); box.append(btns);
+  send.onclick = () => answerAsk(p, a, 'answer', btns, a.questions.map((q, i) => {
+    const s = a._sel[i], vals = [...s.picked]; if (s.other.trim()) vals.push(s.other.trim());
+    return q.multi ? vals : vals[0];
+  }));
+  skip.onclick = () => answerAsk(p, a, 'deny', btns);
+  refresh();
+}
+async function answerAsk(p, a, decision, btns, answers) {
+  btns.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try { await api('/api/answer', { petId: p.id, askId: a.id, decision, answers }); }   // the server's 'asked' event clears the card
+  catch (e) {
+    if (/not waiting/.test(e.message)) dropAsk(p, a.id);                      // someone answered already (another tab?)
+    else { toast(e.message); btns.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+  }
+}
+function dropAsk(p, id) {
+  closeNote(id);
+  p.asks = p.asks.filter((x) => x.id !== id);
+  renderAsk(p);
+  if (!p.asks.length && p.action === 'ask') {                                  // back to what it was doing
+    const back = p.preAsk || { action: p.busy ? 'think' : 'idle', text: '' };
+    p.action = back.action; p.el.dataset.action = back.action;
+    p.status.textContent = back.text; p.status.style.display = back.text ? '' : 'none';
+  }
+  renderDock();
+}
+function renderAttention() {                                                   // shows in the browser tab, even when you're elsewhere
+  const n = [...pets.values()].filter((q) => !q.kid && q.asks.length).length;
+  document.title = n ? `(${n}) 🙋 Claude Pals` : 'Claude Pals';
+}
+
+// ---------- locked skills: a pal tried to start a skill that only YOU may start; one click sends it as your own command ----------
+function renderLocks(p) {
+  for (const el of document.querySelectorAll(`.lockcard[data-pet="${p.id}"]`)) el.remove();
+  for (const l of p.locks) {
+    const box = document.createElement('div'); box.className = 'askcard lockcard'; box.dataset.pet = p.id; box.dataset.lock = l.id;
+    box.append(Object.assign(document.createElement('div'), { className: 'ask-title', textContent: `🔒 ${p.name} can't start /${l.skill} on its own` }));
+    box.append(Object.assign(document.createElement('div'), { className: 'ask-more', textContent: 'Some skills are reserved for you to start. Press run and I will send it as your own message.' }));
+    if (l.args) box.append(Object.assign(document.createElement('pre'), { className: 'ask-body', textContent: `/${l.skill} ${l.args}` }));
+    const btns = document.createElement('div'); btns.className = 'ask-btns';
+    const run = Object.assign(document.createElement('button'), { type: 'button', className: 'ask-yes' });
+    run.textContent = p.busy ? `⏳ Waiting for ${p.name} to finish…` : `▶ Run /${l.skill}`; run.disabled = !!p.busy;
+    run.onclick = async () => {
+      run.disabled = true;
+      try {
+        const r = await api('/api/task', { petId: p.id, lockId: l.id });
+        if (!r.queued) { p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…'; select(p); say(p, 'On it!', 3000); }
+        renderDock();
+      } catch (e) { toast(e.message); run.disabled = false; if (/not there/.test(e.message)) dropLock(p, l.id); }
+    };
+    const no = Object.assign(document.createElement('button'), { type: 'button', className: 'ask-no', textContent: 'Dismiss' });
+    no.onclick = () => { api('/api/lock/dismiss', { petId: p.id, id: l.id }).catch(() => {}); dropLock(p, l.id); };
+    btns.append(run, no); box.append(btns);
+    $('askdock').append(box);
+  }
+}
+function dropLock(p, id) { p.locks = p.locks.filter((x) => x.id !== id); renderLocks(p); }
+
+let svgN = 0;   // every drawing needs its own gradient ids
+function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, pick = true, hat = 'none', outfit = 'dress' } = {}) {
+  if (pets.has(id)) return pets.get(id);
+  const look = LOOKS[palette % LOOKS.length];
+  const wrap = document.createElement('div');
+  wrap.className = kid ? 'kid' : 'pet-wrap';
+  wrap.innerHTML = `
+    ${kid ? '' : '<div class="bubble"></div>'}
+    <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}">${petSVG(look, `p${svgN++}`)}</div>
+    <div class="label"><span class="name"></span><br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button>'}</div>
+    ${kid ? '' : '<div class="kids"></div>'}`;
+  const el = wrap.querySelector('.pet');
+  for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
+  wrap.querySelector('.name').textContent = name;
+
+  const p = { id, name, role: '', roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
+    kidsBox: wrap.querySelector('.kids'), group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
+  pets.set(id, p);
+  (kid ? parent.kidsBox : $('yard')).appendChild(wrap);
+  p.roleEl?.addEventListener('click', (e) => { e.stopPropagation(); editRole(p); });
+  p.bubble?.addEventListener('click', (e) => { e.stopPropagation(); select(p); openLog(); });
+  if (!kid) {
+    wrap.addEventListener('click', () => { select(p); poke(p); if ($('shop').hidden) openLog(); else logFocus = null; });
+    if (pick) select(p);
+    scheduleSleep(p);
+  }
+  if (kid) { wrap.classList.add('clickable'); wrap.title = 'Click to see what this helper is doing'; wrap.addEventListener('click', (e) => { e.stopPropagation(); openHelper(p); }); }
+  setAction(p, 'idle');
+  if (!kid) { frameWatch.observe(wrap); arrangeGroups(); }
+  renderStats(); renderEmpty();
+  return p;
+}
+
+// A pal's role: a short title it gets from its first job (made by the server). Click it to rename it.
+function showRole(p, role) {
+  if (!p.roleEl) return;
+  p.role = role || '';
+  p.roleEl.hidden = !p.role;
+  p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : '';
+  p.roleEl.title = p.role ? `${p.name}'s job: ${p.role}. Click to rename.` : '';
+  houseRole(p);
+}
+function editRole(p) {
+  const input = Object.assign(document.createElement('input'), { className: 'role-edit', value: p.role, maxLength: 40, placeholder: 'What is this pal responsible for?' });
+  let done = false;
+  const finish = (save) => {
+    if (done) return; done = true;
+    const v = input.value.trim();
+    input.replaceWith(p.roleEl);
+    if (save && v !== p.role) { showRole(p, v); api('/api/role', { petId: p.id, role: v }).catch(() => {}); }
+  };
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('blur', () => finish(true));
+  p.roleEl.replaceWith(input); input.focus(); input.select();
+}
+
+function removePet(p) {
+  for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
+  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer);
+  p.house?.remove(); p.house = null; layoutHomes();
+  for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
+  p.wrap.classList.add('leaving');
+  setTimeout(() => p.wrap.remove(), 500);
+  pets.delete(p.id);
+  arrangeGroups();
+  if (selected === p) {
+    const next = [...pets.values()].find((q) => !q.kid) || null;
+    if (next) select(next); else { selected = null; renderDock(); renderLog(); }
+  }
+  renderEmpty();
+}
+
+function setAction(p, action, detail = '') {
+  clearTimeout(p.oopsTimer);
+  if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
+  p.action = action; p.detail = detail;
+  p.el.dataset.action = action;
+  const text = ACTION_TEXT[action] || '';
+  p.status.textContent = text ? (detail ? `${text} ${clip(detail, 28)}` : text) : '';
+  p.status.style.display = text ? '' : 'none';
+  if (!p.kid) scheduleSleep(p);
+  if (!p.kid) watchHome(p);
+  renderNow();
+}
+// A pal that has been asleep for 2 minutes moves into its little house on the left, so the yard is free for pals that are working.
+// Clicking the house (or sending the pal anything) wakes it and puts it back in front.
+const HOME_AFTER = 120_000;
+function watchHome(p) {
+  clearTimeout(p.homeTimer);
+  if (p.action === 'sleep') {
+    p.sleepSince ??= Date.now();
+    if (!p.homed) p.homeTimer = setTimeout(() => goHome(p), Math.max(0, p.sleepSince + HOME_AFTER - Date.now()));
+  } else { p.sleepSince = null; if (p.homed) leaveHome(p); }
+}
+function goHome(p) {
+  if (p.homed || p.action !== 'sleep' || p.busy || p.asks.length || !pets.has(p.id)) return;
+  p.homed = true;
+  p.wrap.classList.add('homed');
+  if (p === selected) renderDock();
+  const h = document.createElement('button');
+  h.type = 'button'; h.className = 'house'; h.dataset.species = p.look.species;
+  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">💤</span><span class="house-name"></span><span class="house-role" hidden></span>`;
+  h.querySelector('.house-name').textContent = p.name;
+  houseRole(p, h);
+  const head = h.querySelector('.house-pet');
+  for (const [k, v] of Object.entries(lookVars(p.look))) head.style.setProperty(k, v);
+  for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
+  h.addEventListener('click', () => { select(p); poke(p); });
+  p.house = h;
+  $('homes').appendChild(h);
+  layoutHomes();
+}
+// the house shows the pal's role under its name, so you remember what each sleeper is responsible for
+function houseRole(p, h = p.house) {
+  if (!h) return;
+  const r = h.querySelector('.house-role');
+  r.hidden = !p.role; r.textContent = p.role ? `🏷️ ${p.role}` : '';
+  h.title = `${p.name} is napping${p.role ? ` — ${p.role}` : ''}. Click to wake up.`;
+}
+// The Sleep button: nap right now, in the house, without waiting for the 2 minutes
+function sendToSleep(p) {
+  if (!p || p.kid || p.busy || p.asks.length || p.homed) return;
+  p.sleepSince = Date.now() - HOME_AFTER;
+  setAction(p, 'sleep');
+  toast(`${p.name} went to bed 😴`);
+}
+function leaveHome(p) {
+  p.homed = false;
+  p.house?.remove(); p.house = null;
+  p.wrap.classList.remove('homed');
+  if (p === selected) renderDock();
+  layoutHomes();
+  showPal(p);
+}
+// leave room on the left of the yard for the houses
+function layoutHomes() {
+  arrangeGroups();
+  // one scrollable column: it never gets wider, so the yard only moves over once
+  $('yard').style.left = $('homes').children.length ? '164px' : '';
+  for (const q of pets.values()) q.house?.classList.toggle('selected', q === selected);
+}
+// ---------- groups ----------
+// Pals in a group stand together in the yard (inside a dashed frame in the group's colour, with its name above each pal) and sleep
+// together in the house panel (in a dashed rectangle with the group name on top). Pals with no group come first.
+const groupOf = (p) => groups.find((g) => g.id === p.group) || null;
+function arrangeGroups() { arrangeYard(); arrangeHomes(); }
+function arrangeYard() {
+  const yard = $('yard');
+  const idx = (p) => { const i = groups.findIndex((g) => g.id === p.group); return i; };       // -1 = no group
+  const list = [...pets.values()].filter((p) => !p.kid && p.wrap.parentNode === yard);
+  const want = list.map((p, n) => ({ p, n })).sort((a, b) => idx(a.p) - idx(b.p) || a.n - b.n).map((x) => x.p);
+  let ref = [...yard.children].find((c) => c.classList.contains('pet-wrap')) || null;            // move only what is out of place (the group frames stay first)
+  for (const p of want) { if (p.wrap === ref) ref = ref.nextElementSibling; else yard.insertBefore(p.wrap, ref); }
+  const shown = want.filter((p) => !p.homed);                                                   // (a sleeping pal in its house leaves a gap, not a hole in the frame)
+  shown.forEach((p, i) => {
+    const g = groupOf(p), w = p.wrap;
+    w.classList.toggle('gfirst', !!g && shown[i - 1]?.group !== g.id);                           // (a little more room between groups)
+    w.classList.toggle('glast', !!g && shown[i + 1]?.group !== g.id);
+  });
+  layoutFrames();
+}
+// One dashed frame per group, sized to all of its pals together, so the lines stay level even when one pal is working
+// (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one chip on the top edge.
+const yframes = new Map();   // group id -> frame
+function layoutFrames() {
+  const yard = $('yard'), runs = new Map();
+  for (const p of pets.values()) if (!p.kid && !p.homed && p.wrap.parentNode === yard && groupOf(p)) { if (!runs.has(p.group)) runs.set(p.group, []); runs.get(p.group).push(p); }
+  for (const [id, f] of yframes) if (!runs.has(id)) { f.remove(); yframes.delete(id); }
+  // measure every group first, then give all the frames the same top and bottom, so they are level across the whole row
+  const boxes = [...runs].map(([id, members]) => ({
+    id, members, g: groupOf(members[0]),
+    left: Math.min(...members.map((p) => p.wrap.offsetLeft)) - 7,
+    right: Math.max(...members.map((p) => p.wrap.offsetLeft + p.wrap.offsetWidth)) + 7,
+    bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.wrap.offsetHeight)) + 6,
+    top: Math.min(...members.map((p) => p.wrap.offsetTop + 40)),
+  }));
+  if (!boxes.length) return;
+  const bottom = Math.max(...boxes.map((b) => b.bottom));
+  const top = Math.min(bottom - 392, ...boxes.map((b) => b.top));
+  for (const b of boxes) {
+    let f = yframes.get(b.id);
+    if (!f) { f = document.createElement('div'); f.className = 'yframe'; yframes.set(b.id, f); }
+    if (f.parentNode !== yard) yard.prepend(f);
+    Object.assign(f.style, { left: `${b.left}px`, top: `${top}px`, width: `${b.right - b.left}px`, height: `${bottom - top}px` });
+    f.style.setProperty('--g', b.g.color);
+    f.textContent = '';
+    f.append(Object.assign(document.createElement('span'), { className: 'gtag', textContent: b.g.name }));   // one name for the whole group, in the middle of the top edge
+  }
+}
+let frameRaf = 0;
+const layoutFramesSoon = () => { cancelAnimationFrame(frameRaf); frameRaf = requestAnimationFrame(layoutFrames); };
+const frameWatch = new ResizeObserver(layoutFramesSoon);   // a pal got taller or shorter (status, helpers), or the window changed
+frameWatch.observe($('yard'));
+const hgEls = new Map();   // group id -> its rectangle in the house panel
+function arrangeHomes() {
+  const box = $('homes');
+  const homed = [...pets.values()].filter((p) => p.house && p.homed && !p.kid);
+  const loose = homed.filter((p) => !groupOf(p));
+  const top = [...loose.map((p) => p.house)];
+  const live = new Set();
+  for (const g of groups) {
+    const members = homed.filter((p) => p.group === g.id);
+    if (!members.length) continue;
+    live.add(g.id);
+    let el = hgEls.get(g.id);
+    if (!el) { el = document.createElement('div'); el.className = 'hgroup'; el.innerHTML = '<span class="hg-name"></span>'; hgEls.set(g.id, el); }
+    el.style.setProperty('--g', g.color);
+    const nm = el.querySelector('.hg-name'); nm.textContent = g.name; nm.title = g.name;
+    let ref = nm.nextElementSibling;
+    for (const p of members) { if (p.house === ref) ref = ref.nextElementSibling; else el.insertBefore(p.house, ref); }
+    top.push(el);
+  }
+  for (const [id, el] of hgEls) if (!live.has(id)) { el.remove(); hgEls.delete(id); }
+  let ref = box.firstElementChild;
+  for (const el of top) { if (el === ref) ref = ref.nextElementSibling; else box.insertBefore(el, ref); }
+}
+// The dock's Group button: pick a group for the selected pal, or make, rename, recolour and delete groups
+const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
+let groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
+function renderGroupMenu() {
+  const m = $('groupMenu'); if (m.hidden) return;
+  const p = selected; if (!p || p.kid) { m.hidden = true; return; }
+  m.textContent = '';
+  const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: `Group for ${p.name}` });
+  m.append(head);
+  const row = (cls) => { const r = document.createElement('div'); r.className = `gm-row ${cls || ''}`; return r; };
+  const none = row(p.group ? '' : 'on'); const nb = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${p.group ? '' : '✓ '}No group` });
+  nb.onclick = () => setGroup(p, ''); none.append(nb); m.append(none);
+  for (const g of groups) {
+    const r = row(p.group === g.id ? 'on' : ''); r.style.setProperty('--g', g.color);
+    const dot = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-dot', title: 'Change the colour' });
+    dot.onclick = () => api('/api/group', { action: 'color', id: g.id, color: GROUP_COLORS[(GROUP_COLORS.indexOf(g.color) + 1) % GROUP_COLORS.length] }).catch((e) => toast(e.message));
+    r.append(dot);
+    if (groupEdit === g.id) {
+      const input = Object.assign(document.createElement('input'), { className: 'gm-input', value: g.name, maxLength: 24 });
+      let done = false;
+      const finish = (save) => { if (done) return; done = true; groupEdit = null; const v = input.value.trim(); if (save && v && v !== g.name) api('/api/group', { action: 'rename', id: g.id, name: v }).catch((e) => toast(e.message)); renderGroupMenu(); };
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+      input.addEventListener('blur', () => finish(true));
+      r.append(input); m.append(r); setTimeout(() => { input.focus(); input.select(); });
+      continue;
+    }
+    const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${p.group === g.id ? '✓ ' : ''}${g.name}` });
+    pick.title = `Put ${p.name} in ${g.name}`;
+    pick.onclick = () => setGroup(p, g.id);
+    const n = [...pets.values()].filter((q) => !q.kid && q.group === g.id).length;
+    const cnt = Object.assign(document.createElement('span'), { className: 'gm-n', textContent: String(n) });
+    const ed = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: '✏️', title: 'Rename' });
+    ed.onclick = () => { groupEdit = g.id; groupDel = null; renderGroupMenu(); };
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: groupDel === g.id ? 'Sure?' : '🗑', title: 'Delete the group (its pals stay, just without a group)' });
+    if (groupDel === g.id) del.classList.add('danger');
+    del.onclick = () => {
+      if (groupDel !== g.id) { groupDel = g.id; renderGroupMenu(); return; }
+      groupDel = null; api('/api/group', { action: 'delete', id: g.id }).catch((e) => toast(e.message));
+    };
+    r.append(pick, cnt, ed, del); m.append(r);
+  }
+  const add = row('gm-new');
+  const inp = Object.assign(document.createElement('input'), { className: 'gm-input', placeholder: groups.length >= 12 ? 'Too many groups' : '➕ New group…', maxLength: 24, disabled: groups.length >= 12 });
+  const go = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: 'Add', disabled: groups.length >= 12 });
+  const make = async () => {
+    const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+    go.disabled = true;
+    try { const g = await api('/api/group', { action: 'create', name }); await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
+  };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') make(); else if (e.key === 'Escape') toggleGroupMenu(false); });
+  go.onclick = make;
+  add.append(inp, go); m.append(add);
+}
+async function setGroup(p, id) {
+  p.group = id; arrangeGroups(); renderGroupMenu(); renderDock();            // (shown right away; the server tells the other tabs)
+  try { await api('/api/pet-group', { petId: p.id, groupId: id }); } catch (e) { toast(e.message); }
+  const g = groupOf(p); if (g) showPal(p);
+}
+function toggleGroupMenu(open = $('groupMenu').hidden) {
+  const m = $('groupMenu');
+  m.hidden = !open; groupEdit = groupDel = null;
+  if (!open) return;
+  renderGroupMenu();
+  const r = $('groupBtn').getBoundingClientRect();
+  m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  m.style.bottom = `${innerHeight - r.top + 8}px`;
+}
+$('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
+document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
+
+const HOUSES = {
+  // each kind of pal sleeps in its own kind of home
+  cat: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="4" fill="#ffe3c2" stroke="#23202e" stroke-width="3"/><path d="M4 42 L50 8 L96 42 Z" fill="#ff9ec4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="60" r="16" fill="#3b3350" stroke="#23202e" stroke-width="3"/><circle cx="50" cy="26" r="4" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="82" cy="74" r="6" fill="#7ec8ff" stroke="#23202e" stroke-width="2"/><path d="M77 72 q5 4 10 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
+  dog: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="3" fill="#d9a066" stroke="#23202e" stroke-width="3"/><path d="M22 52h56M22 66h56" stroke="#b9803f" stroke-width="2"/><path d="M4 42 L50 10 L96 42 Z" fill="#e8584f" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M34 80 V62 a16 16 0 0 1 32 0 V80 Z" fill="#3b3350" stroke="#23202e" stroke-width="3"/><g transform="translate(50 27) rotate(-18)"><rect x="-9" y="-2.5" width="18" height="5" rx="2.5" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/></g></svg>`,
+  bunny: `<svg viewBox="0 0 100 86" class="house-svg"><path d="M2 82 Q6 22 50 20 Q94 22 98 82 Z" fill="#7fd45a" stroke="#23202e" stroke-width="3"/><path d="M14 70 Q20 44 40 36" fill="none" stroke="#a5e783" stroke-width="4" stroke-linecap="round"/><path d="M32 82 V62 a18 18 0 0 1 36 0 V82 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3"/><path d="M78 46 q4-12 8-14 q-1 8 3 14" fill="#ff9f43" stroke="#23202e" stroke-width="2" stroke-linejoin="round"/><path d="M80 44 l-3-8 M84 44 l1-9" stroke="#3fae3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="60" r="4" fill="#fff" stroke="#23202e" stroke-width="1.5"/><circle cx="22" cy="60" r="1.5" fill="#ffd04d"/></svg>`,
+  bear: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="70" y="10" width="12" height="22" fill="#9a9aa8" stroke="#23202e" stroke-width="3"/><rect x="10" y="34" width="80" height="46" rx="3" fill="#b9793f" stroke="#23202e" stroke-width="3"/><path d="M10 46h80M10 58h80M10 70h80" stroke="#8a5628" stroke-width="2.5"/><path d="M2 38 L50 8 L98 38 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 80 V60 a14 14 0 0 1 28 0 V80 Z" fill="#3b3350" stroke="#23202e" stroke-width="3"/><path d="M78 80 v-10 q0-3 3-3 h6 q3 0 3 3 v10 Z" fill="#ffc107" stroke="#23202e" stroke-width="2"/><path d="M78 69 q9 4 15 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
+};
+const houseSVG = (species) => HOUSES[species] || HOUSES.cat;
+function scheduleSleep(p) {
+  clearTimeout(p.sleepTimer);
+  if (p.action === 'idle') p.sleepTimer = setTimeout(() => { if (!p.busy && p.action === 'idle') setAction(p, 'sleep'); }, 90_000);
+}
+function say(p, text, ms = 14_000) {
+  if (!p.bubble) return;
+  const plain = plainMarkdown(text);
+  p.bubble.textContent = clip(plain, 220) + (plain.length > 220 ? ' 📜' : '');   // 📜 = there is more: click to read it all
+  p.bubble.classList.add('show');
+  clearTimeout(p.bubbleTimer);
+  p.bubbleTimer = setTimeout(() => p.bubble.classList.remove('show'), ms);
+}
+function floatUp(p, emoji, n = 1) {
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('span');
+    s.className = 'float'; s.textContent = emoji;
+    s.style.setProperty('--dx', `${(Math.random() - 0.5) * 90}px`);
+    s.style.animationDelay = `${i * 0.12}s`;
+    p.wrap.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
+}
+function hop(p, px = 18) {
+  p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' });
+}
+function poke(p) {
+  if (p.action === 'sleep') { setAction(p, 'idle'); say(p, '*yawn* Oh! Hi!', 4000); }
+  floatUp(p, '❤️', 3); addJoy(2); renderStats(); persist(); hop(p);
+}
+
+function select(p) {
+  if (p !== selected) logFocus = null;
+  selected = p;
+  try { if (p && !p.kid) localStorage.setItem(SEL_KEY, p.id); } catch {}
+  for (const q of pets.values()) { q.wrap.classList.toggle('selected', q === p); q.house?.classList.toggle('selected', q === p); }
+  renderDock(); renderLog(); renderNow();
+  if (!$('shop').hidden) renderShop();
+  showPal(p);
+}
+// with lots of pals the yard scrolls sideways: bring this one into view
+function showPal(p) {
+  if (!p || p.kid || p.homed) return;
+  requestAnimationFrame(() => { try { p.wrap.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch {} });
+}
+// a mouse wheel (up and down) scrolls the row of pals sideways
+$('yard').addEventListener('wheel', (e) => {
+  const y = $('yard');
+  if (y.scrollWidth <= y.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  y.scrollLeft += e.deltaY; e.preventDefault();
+}, { passive: false });
+
+// ---------- dock ----------
+let mode = 'continue';
+function setMode(m) { mode = m; renderDock(); }
+function renderDock() {
+  const hasSel = !!selected && !selected.kid;
+  if (!hasSel) mode = 'new';
+  $('modeContinue').disabled = !hasSel;
+  $('selName').textContent = hasSel ? selected.name : '…';
+  $('modeContinue').classList.toggle('on', mode === 'continue');
+  $('modeNew').classList.toggle('on', mode === 'new');
+  $('cwdRow').classList.toggle('show', mode === 'new');
+  $('looksRow').classList.toggle('show', mode === 'new');
+  $('modeContinue').title = hasSel ? `Folder: ${selected.cwd}` : '';   // (it used to be squeezed in next to the chips)
+  $('stopBtn').hidden = !(hasSel && selected.busy);
+  $('homeBtn').hidden = !hasSel;
+  $('groupBtn').hidden = !hasSel;
+  if (hasSel) { const g = groupOf(selected); $('groupBtn').textContent = g ? `🗂️ ${g.name}` : '🗂️ Group'; $('groupBtn').style.setProperty('--g', g?.color || ''); $('groupBtn').classList.toggle('ingroup', !!g); }
+  $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
+  $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
+  if (!hasSel || selected !== homeFor) resetHome();
+  const busyTarget = mode === 'continue' && hasSel && selected.busy;   // a busy pal can still be talked to
+  $('go').disabled = false;
+  $('go').textContent = busyTarget ? 'Queue' : 'Go!';
+  $('nowBtn').hidden = !busyTarget; $('hint').hidden = !busyTarget;
+  $('prompt').placeholder = mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
+  renderQueued();
+  renderAttention();
+}
+function renderQueued() {
+  const p = selected && !selected.kid ? selected : null, box = $('queued');
+  const items = p ? p.queued : [];
+  box.hidden = !items.length;
+  box.replaceChildren(...items.map((q) => {
+    const row = Object.assign(document.createElement('div'), { className: `qitem${q.now ? ' now' : ''}` });
+    row.append(Object.assign(document.createElement('span'), { className: 'qtext', textContent: `${q.now ? '⚡ sending now' : '📨 queued'}: ${q.text}` }));
+    if (!q.now) row.append(nowButton(p, q));
+    return row;
+  }));
+}
+// "Send now" for a message that is already queued: interrupt the current step so the pal reads it immediately.
+function nowButton(p, q) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'qnow', textContent: '⚡ Send now', title: 'Interrupt the current step and read this right away' });
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await api('/api/now', { petId: p.id, id: q.id }); }
+    catch (e) { toast(e.message); b.disabled = false; }
+  };
+  return b;
+}
+function renderEmpty() { $('empty').style.display = [...pets.values()].some((p) => !p.kid) ? 'none' : ''; }
+
+$('modeContinue').onclick = () => setMode('continue');
+$('modeNew').onclick = () => setMode('new');
+// ---------- pictures: paste (or drop) a screenshot; it shows as a thumbnail, the box gets "[Image #1]" to refer to it ----------
+const attached = [];                       // { n, type, data (base64), url (for the thumbnail) }
+let imgN = 0;
+const MAX_IMAGES = 6, IMG_OK = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+function renderAttached() {
+  const box = $('attach');
+  box.hidden = !attached.length;
+  box.replaceChildren(...attached.map((im) => {
+    const d = document.createElement('div'); d.className = 'thumb' + (im.data ? '' : ' loading');
+    const img = Object.assign(document.createElement('img'), { src: im.url, alt: `Image #${im.n}` });
+    const tag = Object.assign(document.createElement('span'), { className: 'tag', textContent: `#${im.n}` });
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'x', title: 'Remove this picture', textContent: '×' });
+    x.onclick = () => { attached.splice(attached.indexOf(im), 1); URL.revokeObjectURL(im.url); renderAttached(); };
+    d.append(img, tag, x); return d;
+  }));
+}
+function clearAttached() { for (const im of attached) URL.revokeObjectURL(im.url); attached.length = 0; renderAttached(); }
+const toB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+// Big screenshots are shrunk first (Claude never looks at more than about 1600 pixels anyway) so messages stay small.
+async function prepareImage(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) return null;
+  const big = Math.max(bmp.width, bmp.height) > 1800 || file.size > 4_000_000;
+  if (!big || file.type === 'image/gif') return { type: file.type, data: await toB64(file) };
+  const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+  let blob = await new Promise((r) => cv.toBlob(r, type, 0.9));
+  if (blob && blob.size > 4_500_000) { type = 'image/jpeg'; blob = await new Promise((r) => cv.toBlob(r, type, 0.8)); }
+  return blob ? { type, data: await toB64(blob) } : null;
+}
+async function addImage(file) {
+  if (!IMG_OK.includes(file.type)) return toast('Pictures can be PNG, JPEG, GIF or WebP.');
+  if (attached.length >= MAX_IMAGES) return toast(`Up to ${MAX_IMAGES} pictures per message.`);
+  const im = { n: ++imgN, type: file.type, data: '', url: URL.createObjectURL(file) };
+  attached.push(im); renderAttached();
+  try {
+    const p = await prepareImage(file);
+    if (!p) throw new Error('unreadable');
+    Object.assign(im, p);
+  } catch { attached.splice(attached.indexOf(im), 1); URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.'); }
+  renderAttached();
+  const el = $('prompt'), at = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? at;   // the box says where it goes, like the terminal does
+  el.setRangeText(`[Image #${im.n}] `, at, end, 'end'); el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('paste', (e) => {
+  const t = e.target;
+  if (t && t !== $('prompt') && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;   // other boxes keep their own paste
+  const files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;                                                                   // plain text pastes as usual
+  e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
+});
+document.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', (e) => {
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
+});
+
+// Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
+// on, like typing while it works in the terminal); `now` interrupts the current step first.
+async function send(now = false) {
+  const text = $('prompt').value.trim();
+  if (!text && !attached.length) return;
+  if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
+  const target = mode === 'continue' && selected && !selected.kid ? selected : null;
+  $('go').disabled = true; $('nowBtn').disabled = true;
+  try {
+    const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined, look: target ? undefined : chosenLook ?? undefined });
+    $('prompt').value = ''; hideSuggest(); clearAttached();
+    if (!target) pickLook(null);                                              // next new pal is a surprise again
+    const p = pets.get(r.petId) || makePet(r.petId, r.name);
+    if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
+    else if (r.mcp) { select(p); $('logpanel').hidden = false; $('shop').hidden = true; renderLog(); }   // /mcp is just a list: the answer lands in the Log
+    else if (r.queued) say(p, r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
+    else {
+      p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…';
+      select(p); setMode('continue');
+      say(p, 'On it!', 3000);
+    }
+  } catch (err) { toast(err.message); }
+  $('nowBtn').disabled = false;
+  renderDock();
+}
+$('form').addEventListener('submit', (e) => { e.preventDefault(); send(false); });
+$('nowBtn').onclick = () => send(true);
+
+// ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
+const NOTE_KEY = 'claudePals.notify';
+let notifyOn = false; try { notifyOn = localStorage.getItem(NOTE_KEY) === '1'; } catch {}
+const liveNotes = new Map();   // ask id -> its open notification, so answering closes it
+let serverDesktop = false;     // the server can ping the desktop itself (macOS): then the browser's own pop-ups are not used
+let alertsPref = true;
+const canNotify = () => 'Notification' in window;
+const notifyReady = () => notifyOn && canNotify() && window.Notification.permission === 'granted';
+const awayNow = () => document.hidden || !document.hasFocus();
+function notify(title, body, { tag, sticky = false, pal = null, key = null } = {}) {
+  if (serverDesktop || !notifyReady() || !awayNow()) return;   // (with desktop pings on, the server does this)                                   // you're already looking at it
+  try {
+    const n = new window.Notification(title, { body, tag, requireInteraction: sticky, icon: '/icon.png' });
+    n.onclick = () => { window.focus(); if (pal && pets.has(pal.id)) select(pal); n.close(); };
+    if (key) liveNotes.set(key, n);
+  } catch {}
+}
+function closeNote(key) { liveNotes.get(key)?.close(); liveNotes.delete(key); }
+function renderNotifyBtn() {
+  const on = serverDesktop ? alertsPref : notifyReady(), b = $('notifyBtn');
+  b.classList.toggle('on', on);
+  b.textContent = on ? '🔔 Alerts on' : '🔕 Alerts off';
+  b.title = serverDesktop ? (on ? 'Desktop pings are on: you get a notification when a pal needs you and you are in another app. Click to turn off.' : 'Click to get a desktop notification when a pal needs you') : (on ? 'Click to turn off browser notifications' : 'Get a browser notification when a pal needs you');
+}
+$('notifyBtn').onclick = async () => {
+  if (serverDesktop) {                                                        // the server does the pinging
+    alertsPref = !alertsPref; renderNotifyBtn();
+    try { await api('/api/prefs', { alerts: alertsPref }); if (alertsPref) { await api('/api/alerts/test', {}); toast('🔔 Alerts on. You should get a test ping now. Nothing? System Settings → Notifications → Claude Pals → Allow.'); } else toast('🔕 Alerts off'); }
+    catch (e) { toast(e.message); }
+    return;
+  }
+  if (!canNotify()) return toast('This browser does not support notifications.');
+  const set = (v) => { notifyOn = v; try { localStorage.setItem(NOTE_KEY, v ? '1' : '0'); } catch {} renderNotifyBtn(); };
+  if (notifyReady()) { set(false); return toast('🔕 Alerts off'); }
+  let perm = window.Notification.permission;
+  if (perm === 'default') perm = await window.Notification.requestPermission(); // Chrome only asks on a click like this one
+  if (perm !== 'granted') return toast('Chrome is blocking notifications for this site. Click the 🔒 by the address, then set Notifications to Allow.');
+  set(true); toast('🔔 Alerts on');
+  try { const n = new window.Notification('🔔 Alerts are on', { body: "I'll ping you when a pal needs your OK or is waiting for you.", icon: '/icon.png' }); setTimeout(() => n.close(), 5000); } catch {}
+};
+$('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
+$('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
+
+// ---------- "/" autocomplete for skills & commands ----------
+const KIND_TAG = { skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
+const cmdCache = new Map();   // target -> { at, list }
+let sg = { items: [], i: 0, open: false, seq: 0 };
+
+async function loadCommands() {
+  const target = mode === 'continue' && selected && !selected.kid ? { petId: selected.id } : { cwd: $('cwd').value.trim() || undefined };
+  const key = JSON.stringify(target);
+  const hit = cmdCache.get(key);
+  if (hit && Date.now() - hit.at < 30_000) return hit.list;
+  const list = (await api('/api/commands', target)).commands;
+  cmdCache.set(key, { at: Date.now(), list });
+  return list;
+}
+function matchScore(c, q) {
+  if (!q) return 0;
+  const n = c.name.toLowerCase(), short = n.split(':').pop();
+  if (n.startsWith(q)) return 0;
+  if (short.startsWith(q)) return 1;
+  if (n.includes(q)) return 2;
+  if (c.desc.toLowerCase().includes(q)) return 3;
+  return 9;
+}
+function hideSuggest() { sg.open = false; sg.seq++; $('suggest').hidden = true; }
+function renderSuggest(q) {
+  const box = $('suggest');
+  box.replaceChildren(...sg.items.map((c, idx) => {
+    const row = document.createElement('div');
+    row.className = 'sg' + (idx === sg.i ? ' on' : ''); row.setAttribute('role', 'option'); row.dataset.i = idx;
+    const top = document.createElement('div'); top.className = 'sg-top';
+    const name = document.createElement('span'); name.className = 'sg-name';
+    const at = q ? c.name.toLowerCase().indexOf(q) : -1;   // bold the part you typed
+    if (at >= 0) name.append('/' + c.name.slice(0, at), Object.assign(document.createElement('b'), { textContent: c.name.slice(at, at + q.length) }), c.name.slice(at + q.length));
+    else name.textContent = '/' + c.name;
+    const tag = document.createElement('span'); tag.className = `sg-tag ${c.kind}`;
+    tag.textContent = c.kind === 'builtin' || c.source === 'project' || c.source === 'yours' || c.source === c.name.split(':')[0] ? `${KIND_TAG[c.kind] || c.kind}${c.source === 'project' ? ' · project' : ''}` : `${KIND_TAG[c.kind] || c.kind} · ${c.source}`;
+    top.append(name, tag); row.append(top);
+    if (c.desc) { const d = document.createElement('div'); d.className = 'sg-desc'; d.textContent = c.desc; row.append(d); }
+    return row;
+  }));
+  const hint = document.createElement('div'); hint.className = 'sg-hint'; hint.textContent = '↑↓ choose · Tab or Enter to complete · Esc to close';
+  box.append(hint);
+  box.hidden = false; sg.open = true;
+  box.querySelector('.sg.on')?.scrollIntoView({ block: 'nearest' });
+}
+async function updateSuggest() {
+  const v = $('prompt').value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
+  if (!m) return hideSuggest();
+  const q = m[1].toLowerCase(), seq = ++sg.seq;
+  let list; try { list = await loadCommands(); } catch { return hideSuggest(); }
+  if (seq !== sg.seq) return;                               // you kept typing; a newer lookup owns the popup
+  sg.items = list.map((c) => [matchScore(c, q), c]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 60);
+  sg.i = 0;
+  if (!sg.items.length) return hideSuggest();
+  renderSuggest(q);
+}
+function chooseSuggest(idx) {
+  const c = sg.items[idx]; if (!c) return;
+  const input = $('prompt'); input.value = `/${c.name} `; input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  hideSuggest();
+}
+$('prompt').addEventListener('input', updateSuggest);
+$('prompt').addEventListener('blur', () => setTimeout(hideSuggest, 120));
+$('suggest').addEventListener('mousedown', (e) => { e.preventDefault(); const r = e.target.closest('.sg'); if (r) chooseSuggest(Number(r.dataset.i)); });
+$('suggest').addEventListener('mousemove', (e) => { const r = e.target.closest('.sg'); if (r && Number(r.dataset.i) !== sg.i) { sg.i = Number(r.dataset.i); $('suggest').querySelector('.sg.on')?.classList.remove('on'); r.classList.add('on'); } });
+
+$('prompt').addEventListener('keydown', (e) => {
+  if (sg.open && !e.isComposing) {
+    const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(/^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
+    if (e.key === 'ArrowDown') return move(1);
+    if (e.key === 'ArrowUp') return move(-1);
+    if (e.key === 'Escape') { e.preventDefault(); return hideSuggest(); }
+    if (e.key === 'Tab') { e.preventDefault(); return chooseSuggest(sg.i); }
+    // Enter completes the highlighted skill; if you already typed it in full, Enter sends it
+    if (e.key === 'Enter' && !e.shiftKey && $('prompt').value.trim() !== `/${sg.items[sg.i]?.name}`) { e.preventDefault(); return chooseSuggest(sg.i); }
+  }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); setMode('new'); $('form').requestSubmit(); }
+});
+$('modeContinue').addEventListener('click', updateSuggest);
+$('modeNew').addEventListener('click', updateSuggest);
+
+// ---------- look picker (shown while starting a new pal) ----------
+let chosenLook = null;
+function pickLook(i) {
+  chosenLook = i;
+  document.querySelectorAll('.lookbtn').forEach((b) => b.classList.toggle('on', (b.dataset.look === '' ? null : Number(b.dataset.look)) === i));
+}
+(() => {
+  const list = $('looklist');
+  const rnd = Object.assign(document.createElement('button'), { type: 'button', className: 'lookbtn on', title: 'Surprise me', textContent: '🎲' });
+  rnd.dataset.look = ''; rnd.onclick = () => pickLook(null); list.append(rnd);
+  LOOKS.forEach((look, i) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lookbtn', title: look.panda ? 'panda' : look.species });
+    b.dataset.look = i;
+    b.innerHTML = `<span class="pet" data-species="${look.species}">${petSVG(look, `l${i}`, { head: true })}</span>`;
+    for (const [k, v] of Object.entries(lookVars(look))) b.firstChild.style.setProperty(k, v);
+    b.onclick = () => pickLook(i); list.append(b);
+  });
+})();
+// question cards and the Log share the top-right corner: when cards are showing, the Log moves over (see style.css)
+new MutationObserver(() => document.body.classList.toggle('has-asks', $('askdock').children.length > 0)).observe($('askdock'), { childList: true });
+// keep the yard clear of the dock however tall it gets
+new ResizeObserver(() => {
+  const h = document.querySelector('.dock').offsetHeight;
+  $('yard').style.bottom = `${h + 18}px`;   // (the yard has 16px of padding under the pals, for its scrollbar)
+  $('logpanel').style.bottom = `${h + 28}px`; $('shop').style.bottom = `${h + 28}px`;   // the side panels stop above the dock too
+}).observe(document.querySelector('.dock'));
+
+$('sleepBtn').onclick = () => sendToSleep(selected);
+// "Say bye" needs two clicks so a pal (and its chat log) is never lost by accident
+let homeTimer, homeFor = null;
+function resetHome() { clearTimeout(homeTimer); homeFor = null; $('homeBtn').textContent = '👋 Say bye'; $('homeBtn').classList.remove('danger'); }
+$('homeBtn').onclick = async () => {
+  const p = selected; if (!p || p.kid) return;
+  if (homeFor !== p) {
+    homeFor = p; $('homeBtn').textContent = `Sure? Bye ${p.name} for good`; $('homeBtn').classList.add('danger');
+    homeTimer = setTimeout(resetHome, 3500); return;
+  }
+  resetHome();
+  try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
+  // Don't wait for the live stream to say so: if it has gone stale the pal would stay on screen until a reload.
+  if (pets.get(p.id) === p) removePet(p);
+};
+
+// ---------- shop ----------
+// Put a pal's eyes, nose and mouth on its drawing (anything its kind can't wear falls back to its own).
+function applyFace(p, src) { for (const k of FACE_KINDS) p.el.dataset[k] = faceOk(k, src?.[k], p.look.species, !!p.look.boy) ? src[k] : 'default'; }
+const HATS = [
+  { id: 'none', name: 'No hat', e: '🚫', price: 0 }, { id: 'bow', name: 'Bow', e: '🎀', price: 10 },
+  { id: 'party', name: 'Party hat', e: '🎉', price: 20 }, { id: 'top', name: 'Top hat', e: '🎩', price: 30 }, { id: 'crown', name: 'Crown', e: '👑', price: 50 },
+  { id: 'glasses', name: 'Glasses', e: '👓', price: 25 }, { id: 'flowers', name: 'Flowers', e: '🌸', price: 40 }, { id: 'wizard', name: 'Wizard hat', e: '🧙', price: 60 },
+  { id: 'beanie', name: 'Beanie', e: '🧶', price: 15 }, { id: 'sprout', name: 'Sprout', e: '🌱', price: 15 }, { id: 'headphones', name: 'Headphones', e: '🎧', price: 30 },
+  { id: 'beret', name: 'Beret', e: '🎨', price: 30 }, { id: 'shades', name: 'Heart shades', e: '😎', price: 35 }, { id: 'sunhat', name: 'Sun hat', e: '👒', price: 35 },
+  { id: 'santa', name: 'Santa hat', e: '🎅', price: 40 }, { id: 'witch', name: 'Witch hat', e: '🎃', price: 45 }, { id: 'tiara', name: 'Tiara', e: '💎', price: 55 },
+  { id: 'halo', name: 'Halo', e: '😇', price: 70 },
+];
+const HAT_IDS = HATS.map((h) => h.id);
+const OUTFITS = [
+  { id: 'dress', name: 'Party dress', e: '👗', price: 0 }, { id: 'tee', name: 'Tee & shorts', e: '👕', price: 0 }, { id: 'overalls', name: 'Overalls', e: '👖', price: 25 }, { id: 'sailor', name: 'Sailor suit', e: '⚓', price: 30 },
+  { id: 'apron', name: 'Baking apron', e: '🍓', price: 30 }, { id: 'hoodie', name: 'Cozy hoodie', e: '🧥', price: 35 }, { id: 'raincoat', name: 'Raincoat', e: '☔', price: 40 },
+  { id: 'tutu', name: 'Ballet tutu', e: '🩰', price: 45 }, { id: 'cape', name: 'Hero cape', e: '🦸', price: 60 },
+];
+const OUTFIT_IDS = OUTFITS.map((o) => o.id);
+let shopTab = 'hats';
+// the shop is split in three sections; the section's own tabs are listed down the left side
+const SHOP_SECTIONS = [
+  { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
+  { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes']] },
+  { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] },
+];
+const sectionOf = (tab) => SHOP_SECTIONS.find((sec) => sec.tabs.some(([t]) => t === tab)) || SHOP_SECTIONS[0];
+function renderShopNav() {
+  const cur = sectionOf(shopTab);
+  $('shopsecs').replaceChildren(...SHOP_SECTIONS.map((sec) => Object.assign(document.createElement('button'), {
+    type: 'button', className: sec.id === cur.id ? 'on' : '', textContent: sec.label,
+    onclick: () => { shopTab = sec.remembered || sec.tabs[0][0]; renderShop(); },
+  })));
+  cur.remembered = shopTab;
+  $('shoptabs').replaceChildren(...cur.tabs.map(([t, label]) => Object.assign(document.createElement('button'), {
+    type: 'button', className: t === shopTab ? 'on' : '', textContent: label, onclick: () => { shopTab = t; renderShop(); },
+  })));
+}
+const TOOL_KINDS = ['laptop', 'book', 'glass', 'hammer', 'flash'];   // what a pal holds while it works
+// Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
+function renderShop() {
+  const pal = selected && !selected.kid ? selected : null;
+  const face = FACE_KINDS.includes(shopTab), clothes = shopTab === 'clothes';
+  const key = face ? shopTab : clothes ? 'outfit' : 'hat';
+  const bag = face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
+  const sp = pal?.look.species;
+  // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
+  const list = face ? FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)) : clothes ? OUTFITS : HATS;
+  const worn = pal ? (pal.el.dataset[key] || (face ? 'default' : null)) : null;
+  const tool = TOOL_KINDS.includes(shopTab);
+  $('shop').querySelector('h3').textContent = pal ? `🛍️ Shop · ${face ? 'give' : 'dress'} ${pal.name}${face ? (tool ? ' a new tool' : ' a new look') : ''}` : '🛍️ Shop · pick a pal first';
+  renderShopNav();
+  const nodes = [];
+  const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
+  let section = null;
+  for (const h of list) {
+    if (face && !tool) {
+      const s2 = h.species ? 'own' : h.girl ? 'girl' : h.boy ? 'boy' : 'all';
+      if (s2 !== section) { section = s2; head({ all: 'For every pal', girl: '👧 Just for girls', boy: '👦 Just for boys', own: `${SPECIES_ICON[sp]} Only for ${sp === 'bunny' ? 'bunnies' : sp + 's'}` }[s2]); }
+    }
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'item' + (worn === h.id ? ' on' : '');
+    const owned = h.price === 0 || bag.includes(face ? `${shopTab}:${h.id}` : h.id);
+    b.innerHTML = `<span class="e"></span><span class="t"></span>`;
+    const eEl = b.querySelector('.e');
+    if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else eEl.textContent = h.e;   // plain fur colours show as a swatch
+    const t = b.querySelector('.t'); t.textContent = worn === h.id ? `${h.name} ✓` : h.name;
+    if (!owned) { const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = `🪙${h.price}`; t.append(pr); }
+    b.onclick = () => {
+      if (!pal) return toast('Tap a pal first, then pick what it wears');
+      if (!owned) {
+        if (save.coins < h.price) return toast(`Need 🪙${h.price - save.coins} more coins`);
+        save.coins -= h.price; bag.push(face ? `${shopTab}:${h.id}` : h.id); toast(`You bought the ${h.name}!`);
+      }
+      pal.el.dataset[key] = h.id;
+      api(face ? '/api/face' : clothes ? '/api/outfit' : '/api/hat', face ? { petId: pal.id, kind: shopTab, id: h.id } : { petId: pal.id, [key]: h.id }).catch((e) => toast(e.message));
+      persist(); renderStats(); renderShop();
+    };
+    nodes.push(b);
+  }
+  $('items').replaceChildren(...nodes);
+}
+$('shopBtn').onclick = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+$('treat').onclick = () => {
+  const p = selected && !selected.kid ? selected : [...pets.values()].find((q) => !q.kid);
+  if (!p) return toast('No pal to feed yet!');
+  if (save.coins < 5) return toast('Treats cost 🪙5');
+  save.coins -= 5; addJoy(15); floatUp(p, '🍰', 1); floatUp(p, '❤️', 3); say(p, 'Yummy!! 🍰', 4000);
+  persist(); renderStats();
+};
+
+// ---------- log (the server keeps it, so it survives reloads) ----------
+$('logBtn').onclick = () => { $('logpanel').hidden = !$('logpanel').hidden; $('shop').hidden = true; renderLog(); };
+// A pal's long messages start collapsed ("Read more"); what you've opened stays open.
+const expanded = new WeakSet();
+const LONG_MESSAGE = 700;
+function entryNode(p, en) {
+  const d = document.createElement('div');
+  d.className = `entry ${en.kind}`;
+  if (en.kind !== 'pet') { d.textContent = en.text; return d; }
+  d.classList.add('md');                                                         // a pal's message: show the Markdown formatting
+  let frag = mdCache.get(en); if (!frag) { frag = renderMarkdown(en.text); mdCache.set(en, frag); }
+  const body = Object.assign(document.createElement('div'), { className: 'md-body' });
+  body.append(frag.cloneNode(true)); d.append(body);
+  for (const pre of body.querySelectorAll('pre')) {                              // every code block gets its own copy button
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'code-copy', textContent: '📋 Copy', title: 'Copy what is inside this block' });
+    b.onclick = async (e) => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(pre.querySelector('code')?.textContent ?? pre.textContent); b.textContent = '✓ Copied'; } catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = '📋 Copy'; }, 1600);
+    };
+    pre.append(b);
+  }
+  const actions = Object.assign(document.createElement('div'), { className: 'entry-actions' });
+  if (en.open) expanded.add(en);                               // (the tour and the day's summary open in full)
+  if (en.text.length > LONG_MESSAGE) {
+    d.classList.toggle('collapsed', !expanded.has(en));
+    const more = Object.assign(document.createElement('button'), { type: 'button', className: 'entry-btn', textContent: expanded.has(en) ? 'Show less ▴' : 'Read more ▾' });
+    more.onclick = () => {
+      if (expanded.has(en)) expanded.delete(en); else expanded.add(en);
+      d.classList.toggle('collapsed', !expanded.has(en));
+      more.textContent = expanded.has(en) ? 'Show less ▴' : 'Read more ▾';
+    };
+    actions.append(more);
+  }
+  const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'entry-btn', textContent: '📋 Copy', title: 'Copy this message (as written, with its Markdown)' });
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(en.text); copy.textContent = '✓ Copied'; } catch { copy.textContent = 'Select the text and press ⌘C'; }
+    setTimeout(() => { copy.textContent = '📋 Copy'; }, 1600);
+  };
+  actions.append(copy); d.append(actions);
+  return d;
+}
+
+// Only new messages are drawn when the log grows, so text you have selected doesn't vanish while a pal works.
+let logView = { id: null, entries: [], nodes: [] };
+// ---------- "what is it doing right now" and the log of one helper ----------
+let logFocus = null;        // {id, label, task}: show only this helper's part of the log
+function openLog() { $('logpanel').hidden = false; $('shop').hidden = true; logFocus = null; renderLog(); renderNow(); }
+function openHelper(k) {
+  if (!k.parent) return;
+  select(k.parent);
+  logFocus = { id: k.id, label: k.name, task: k.task || '' };
+  $('logpanel').hidden = false; $('shop').hidden = true;
+  renderLog(); renderNow();
+}
+function nowText(a) {
+  if (!a) return '✅ Finished';
+  if (a.kid && a.done) return '✅ Finished';
+  if (a.asks?.length) return '🙋 Waiting for your OK';
+  if (!a.busy) return a.action === 'sleep' ? '💤 Napping' : '😌 Not working on anything right now';
+  const t = ACTION_TEXT[a.action], secs = Math.round((Date.now() - (a.stepAt || Date.now())) / 1000);
+  return `${t ? `${t} ${a.detail || ''}`.trim() : '💭 Thinking'}${secs >= 5 ? ` · ${secs}s` : ''}`;
+}
+let nowKey = '';
+function renderNow() {
+  if ($('logpanel').hidden) return;
+  const p = selected && !selected.kid ? selected : null, box = $('lognow');
+  box.hidden = !p;
+  if (!p) return;
+  const f = logFocus, subject = f ? pets.get(f.id) : p;
+  const kids = f ? [] : activeKids(p);
+  const key = `${p.id}|${f?.id ?? ''}|${kids.map((k) => k.id).join(',')}`;
+  if (key !== nowKey) {                                                         // the buttons only change when who is working changes
+    nowKey = key;
+    const back = $('nowBack'); back.hidden = !f; back.textContent = `← Back to ${p.name}'s log`;
+    const task = $('nowTask'); task.hidden = !f || !f.task; task.textContent = f?.task ? `Task: ${f.task.replace(/^\s*task:\s*/i, '')}` : '';
+    $('nowKids').replaceChildren(...kids.map((k) => Object.assign(document.createElement('button'), { type: 'button', className: 'chip kidchip', textContent: `🐣 ${k.name}`, title: 'See only what this helper does', onclick: () => openHelper(k) })));
+  }
+  $('nowLine').textContent = (f ? '' : 'Now: ') + nowText(subject);
+}
+setInterval(renderNow, 1000);
+$('nowBack').onclick = () => { logFocus = null; renderLog(); renderNow(); };
+function renderLog() {
+  if ($('logpanel').hidden) return;
+  const p = selected && !selected.kid ? selected : null, f = p ? logFocus : null;
+  $('logtitle').textContent = f ? `🐣 ${f.label}` : p ? `📜 ${p.name}'s log` : '📜 Log';
+  const box = $('entries'), list = p ? (f ? p.log.filter((e) => e.actor === f.id) : p.log) : [], viewId = p ? p.id + (f ? ':' + f.id : '') : null;
+  const stick = !p || viewId !== logView.id || box.scrollHeight - box.scrollTop - box.clientHeight < 90;   // don't yank you down while you're reading up
+  const same = !!p && logView.id === viewId && logView.entries.length <= list.length && logView.entries.every((e, k) => e === list[k]);
+  if (!same) {
+    logView = { id: viewId, entries: [...list], nodes: list.map((en) => entryNode(p, en)) };
+    box.replaceChildren(...logView.nodes);
+  } else {
+    for (let k = logView.entries.length; k < list.length; k++) { const n = entryNode(p, list[k]); logView.entries.push(list[k]); logView.nodes.push(n); box.append(n); }
+  }
+  logView.entries.forEach((en, k) => {                                           // "send now" buttons come and go as messages get read
+    if (!en.qid) return;
+    const node = logView.nodes[k], waiting = p.queued.find((q) => q.id === en.qid && !q.now), btn = node.querySelector(':scope > .qnow');
+    node.classList.toggle('waiting', !!waiting);
+    if (waiting && !btn) node.append(nowButton(p, waiting)); else if (!waiting && btn) btn.remove();
+  });
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+const mdCache = new WeakMap();                                                    // rendered messages, so a busy log doesn't re-parse everything
+let logWide = false; try { logWide = localStorage.getItem('claudePals.logWide') === '1'; } catch {}
+function applyLogWide() { $('logpanel').classList.toggle('wide', logWide); $('logWide').textContent = logWide ? '⤡ Narrower' : '⤢ Wider'; }
+$('logWide').onclick = () => { logWide = !logWide; try { localStorage.setItem('claudePals.logWide', logWide ? '1' : '0'); } catch {} applyLogWide(); };
+applyLogWide();
+
+// ---------- events from the server ----------
+const owner = (ev) => pets.get(ev.petId);
+const actorOf = (ev) => pets.get(ev.actor) || owner(ev);
+let firstHello = true;
+
+// ---------- /btw heads ----------
+// A quick side question: a second little head pops up beside the pal and answers in its own bubble.
+const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
+function btwHead(p, id, q) {
+  const key = `${p.id}:${id}`;
+  if (btwHeads.has(key)) return btwHeads.get(key);
+  let box = p.wrap.querySelector('.btws');
+  if (!box) { box = document.createElement('div'); box.className = 'btws'; p.wrap.append(box); }
+  const el = document.createElement('div');
+  el.className = 'btw';
+  el.innerHTML = `<div class="btwbubble"></div><div class="pet" data-action="think" data-mood="ok" data-species="${p.look.species}">${petSVG(p.look, `b${svgN++}`, { head: true })}</div><span class="btwtag">btw</span>`;
+  const pet = el.querySelector('.pet');
+  for (const [k, v] of Object.entries(lookVars(p.look))) pet.style.setProperty(k, v);
+  pet.dataset.hat = p.el.dataset.hat || 'none';
+  for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
+  const bubble = el.querySelector('.btwbubble');
+  bubble.textContent = '💭 …'; bubble.classList.add('show');
+  if (q) el.title = `Side question: ${q}`;
+  const h = { el, pet, bubble, key, timer: 0, leave: 0, pal: p };
+  let dots = 0; h.timer = setInterval(() => { bubble.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
+  // the bubble opens the log at this answer; the little head itself sends it away
+  el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.btwbubble') && h.text) showBtwInLog(p, h); else btwLeave(h); });
+  box.append(el); btwHeads.set(key, h);
+  return h;
+}
+// Open the pal's log and scroll to the side question's answer (and its question just above it).
+function showBtwInLog(p, h) {
+  select(p); logFocus = null;
+  $('logpanel').hidden = false; $('shop').hidden = true;
+  const en = p.log.findLast((e) => (e.kind === 'pet' || e.kind === 'err') && (e.text === h.text || e.text === `💭 (btw) ${h.text}`));
+  if (en) { expanded.add(en); logView.id = null; }            // a long answer opens in full, and the list is rebuilt for that
+  renderLog(); renderNow();
+  const node = en && logView.nodes[logView.entries.indexOf(en)];
+  if (!node) return;
+  node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  node.classList.remove('hit'); void node.offsetWidth; node.classList.add('hit');
+}
+function btwLeave(h) {
+  clearInterval(h.timer); clearTimeout(h.leave);
+  btwHeads.delete(h.key);
+  h.el.classList.add('leaving'); setTimeout(() => h.el.remove(), 400);
+}
+
+// ---------- waiting ----------
+// A step that takes a while (a long command, a web call, a helper that is still working) shouldn't look like the pal
+// is busy typing or doing nothing at all. After a few seconds it waits visibly: crossed arms, tapping foot, a clock.
+const WAIT_MS = 8000;
+const activeKids = (p) => [...pets.values()].filter((q) => q.parent === p && !q.done);
+function trackTool(a, id, detail) {
+  untrackTool(a, id);
+  a.pending = a.pending || new Map();
+  const arm = (ms) => setTimeout(() => {
+    if (!a.pending?.has(id)) return;
+    if (!a.busy) return;
+    if (a.asks.length) { a.pending.get(id).timer = arm(4000); return; }   // waiting on YOU is a different pose
+    if (a.pending.size && [...a.pending.keys()].at(-1) === id) setAction(a, 'wait', detail || '');
+  }, ms);
+  a.pending.set(id, { timer: arm(WAIT_MS) });
+}
+function untrackTool(a, id) { const t = a.pending?.get(id); if (t) { clearTimeout(t.timer); a.pending.delete(id); } }
+// Called whenever a step or a helper finishes: waiting on helpers when nothing else is going on, otherwise back to thinking.
+function settleWait(a) {
+  if (a.kid || !a.busy || a.asks.length) return;
+  const kids = activeKids(a);
+  if (kids.length && !a.pending?.size) setAction(a, 'wait', kids.length > 1 ? `${kids.length} helpers` : kids[0].name);
+  else if (a.action === 'wait' && !a.pending?.size) setAction(a, 'think');
+}
+
+function restoreKid(p, k) {
+  const kid = pets.get(k.id) || makePet(k.id, k.label, { kid: true, parent: p, palette: pets.size + 1 });
+  kid.task = k.task || ''; kid.busy = true; setAction(kid, k.last?.action || 'think', k.last?.detail || '');
+}
+
+const handlers = {
+  // Sent on every (re)connect: rebuild the yard from what the server remembers.
+  hello(ev) {
+    groups = ev.groups || [];
+    serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
+    if (ev.build && BUILD && ev.build !== BUILD) outdated();
+    $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`;
+    if (ev.mode === 'readonly') $('prompt').title = 'Read-only mode: pals can look around but not change anything.';
+    if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
+    else persist(); // the server has no save yet: upload what this browser has
+
+    const ids = new Set(ev.pets.map((p) => p.id));
+    for (const p of [...pets.values()]) if (!p.kid && !ids.has(p.id)) removePet(p);
+    const now = Date.now();
+    for (const sp of ev.pets) {
+      const isNew = !pets.has(sp.id);
+      const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit });
+      p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
+      p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
+      applyFace(p, sp); showRole(p, sp.role); p.group = sp.group || '';
+      p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
+      if (sp.busy) {
+        setAction(p, sp.last?.action || 'think', sp.last?.detail || '');
+        const live = new Set(sp.kids.map((k) => k.id));
+        for (const k of [...pets.values()].filter((q) => q.parent === p && !live.has(q.id))) { k.wrap.remove(); pets.delete(k.id); }
+        for (const k of sp.kids) restoreKid(p, k);
+      } else if (isNew) {
+        if (now - sp.lastActive > 10 * 60_000) p.sleepSince = sp.lastActive + 10 * 60_000;   // (it fell asleep back then)
+        setAction(p, now - sp.lastActive > 10 * 60_000 ? 'sleep' : 'idle');
+      } else if (['think', 'read', 'search', 'edit', 'run', 'web'].includes(p.action)) setAction(p, 'idle');
+      p.queued = sp.queued || [];
+      if (sp.busy) {
+        for (const t of p.pending?.keys() || []) untrackTool(p, t);
+        const own = (sp.pending || []).filter((t) => t.actor === sp.id);
+        const slow = own.find((t) => Date.now() - t.at > WAIT_MS);
+        for (const t of own) if (t !== slow) trackTool(p, t.id, t.detail);
+        if (slow) setAction(p, 'wait', slow.detail || '');
+        else settleWait(p);
+      }
+      p.asks = sp.asks || []; renderAsk(p);
+      p.locks = sp.locks || []; renderLocks(p);                                   // questions still waiting for you
+      if (p.asks.length) { p.preAsk = p.preAsk || { action: 'think', text: '💭 Thinking' }; setAction(p, 'ask'); }
+      else if (p.action === 'ask') setAction(p, p.busy ? 'think' : 'idle');
+    }
+    arrangeGroups();
+    if (firstHello) {
+      firstHello = false;
+      let saved = null; try { saved = localStorage.getItem(SEL_KEY); } catch {}
+      const pick = pets.get(saved) || [...pets.values()].filter((q) => !q.kid).sort((a, b) => b.lastActive - a.lastActive)[0];
+      if (pick) { select(pick); setMode('continue'); if (!pick.busy) say(pick, 'Welcome back! 💕', 5000); }
+    } else if (selected) select(pets.get(selected.id) || null);
+    renderStats(); renderEmpty();
+  },
+  skillLocked(ev) { const p = owner(ev); if (!p || p.locks.some((l) => l.id === ev.id)) return; p.locks.push({ id: ev.id, skill: ev.skill, args: ev.args }); renderLocks(p); },
+  lockGone(ev) { const p = owner(ev); if (p) dropLock(p, ev.id); },
+  created(ev) { makePet(ev.petId, ev.name, { cwd: ev.cwd, palette: ev.palette, outfit: ev.outfit }); },
+  btwStart(ev) { const p = owner(ev); if (p) btwHead(p, ev.id, ev.q); },
+  btwDone(ev) {
+    const p = owner(ev); if (!p) return;
+    const h = btwHead(p, ev.id, '');
+    clearInterval(h.timer);
+    const plain = plainMarkdown(ev.text);
+    h.text = ev.text;
+    h.bubble.textContent = clip(plain, 150) + (plain.length > 150 ? ' 📜' : '');   // 📜 = click for the whole answer in the Log
+    h.bubble.classList.toggle('err', !ev.ok);
+    h.bubble.classList.add('show');
+    h.pet.dataset.action = ev.ok ? 'idle' : 'oops';
+    h.el.querySelector('.btwtag').textContent = ev.ok ? 'btw' : 'btw ✗';
+    clearTimeout(h.leave);
+    h.leave = setTimeout(() => btwLeave(h), Math.min(70_000, 20_000 + plain.length * 70));
+  },
+  outfit(ev) { const p = pets.get(ev.petId); if (p && OUTFIT_IDS.includes(ev.outfit)) { p.el.dataset.outfit = ev.outfit; if (!$('shop').hidden) renderShop(); } },
+  role(ev) { const p = pets.get(ev.petId); if (p && ev.role !== p.role) showRole(p, ev.role); },
+  face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
+  hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
+  groups(ev) {
+    groups = ev.groups || [];
+    for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
+    arrangeGroups(); renderGroupMenu(); renderDock();
+  },
+  group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
+  retired(ev) { const p = owner(ev); if (p) removePet(p); },
+  log(ev) { const p = owner(ev); if (!p) return; p.log.push(ev.entry); if (p.log.length > 200) p.log.shift(); if (p === selected) renderLog(); },
+  init() {},
+  ask(ev) {
+    const p = owner(ev); if (!p) return;
+    if (!p.asks.length) p.preAsk = { action: p.action, text: p.status.textContent };
+    p.asks.push(ev.ask); setAction(p, 'ask'); renderAsk(p);
+    if (ev.ask.kind === 'question') notify(`🙋 ${p.name} has a question for you`, clip(ev.ask.questions[0]?.question || 'Take a look!', 140), { tag: `ask-${ev.ask.id}`, sticky: true, pal: p, key: ev.ask.id });
+    else notify(`🙋 ${p.name} needs your OK`, `Wants to ${ev.ask.title}`, { tag: `ask-${ev.ask.id}`, sticky: true, pal: p, key: ev.ask.id });
+  },
+  queued(ev) { const p = owner(ev); if (p) { p.queued.push(ev.item); renderQueued(); renderLog(); } },
+  queuedNow(ev) { const p = owner(ev); const q = p?.queued.find((x) => x.id === ev.id); if (q) { q.now = true; renderQueued(); renderLog(); } },
+  delivered(ev) { const p = owner(ev); if (p) { p.queued = p.queued.filter((q) => q.id !== ev.id); renderQueued(); renderLog(); } },
+  asked(ev) { const p = owner(ev); if (p) dropAsk(p, ev.askId); },
+  act(ev) {
+    const a = actorOf(ev); if (!a) return;
+    if (ev.id) trackTool(a, ev.id, ev.detail);
+    if (a.asks.length) { a.preAsk = { action: ev.action, text: `${ACTION_TEXT[ev.action] || ''} ${clip(ev.detail || '', 28)}`.trim() }; return; } // keep the hand up
+    setAction(a, ev.action, ev.detail);
+  },
+  say(ev) {
+    const a = actorOf(ev); if (!a) return;
+    if (!a.kid) say(a, ev.text);
+  },
+  spawn(ev) {
+    const p = owner(ev); if (!p) return;
+    const k = makePet(ev.child, ev.label, { kid: true, parent: p, palette: pets.size + 1 });
+    k.task = ev.task || ''; k.busy = true; setAction(k, 'think', ''); floatUp(p, '🐣', 1);
+    settleWait(p);
+  },
+  toolDone(ev) { const a = actorOf(ev); if (a) { untrackTool(a, ev.id); settleWait(a); } },
+  childDone(ev) {
+    const k = pets.get(ev.child); if (!k) return;
+    k.done = true; setAction(k, 'cheer'); if (k.parent) settleWait(k.parent);
+    setTimeout(() => { k.wrap.classList.add('leaving'); setTimeout(() => { k.wrap.remove(); pets.delete(k.id); }, 500); }, 1400);
+  },
+  oops(ev) {
+    const a = actorOf(ev); if (!a) return;
+    const back = a.action, backText = a.status.textContent;
+    setAction(a, 'oops'); addJoy(-2); renderStats();
+    a.oopsTimer = setTimeout(() => { if (a.action === 'oops') { a.action = back; a.el.dataset.action = back; a.status.textContent = backText; } }, 1300);
+  },
+  done(ev) {
+    const p = owner(ev); if (!p) return;
+    p.busy = false; p.lastActive = Date.now(); p.asks = []; renderAsk(p); p.queued = [];
+    if (p.locks.length) renderLocks(p);                                       // the Run buttons wake up now
+    for (const t of [...(p.pending?.keys() || [])]) untrackTool(p, t);
+    if (ev.ok || !ev.stopped) {                                                // waiting on you now (a result, a question, or a problem)
+      const t = (ev.text || '').replace(/\s+/g, ' ').trim();
+      const asking = ev.ok && /\?["')\]]*$/.test(t);
+      notify(ev.ok ? (asking ? `❓ ${p.name} has a question` : `✅ ${p.name} is done`) : `⚠️ ${p.name} ran into a problem`,
+        clip(asking ? t.slice(-160) : t, 140) || 'Take a look!', { tag: `done-${p.id}`, pal: p });
+    }
+    for (const k of [...pets.values()].filter((q) => q.parent === p)) { k.wrap.remove(); pets.delete(k.id); }
+    if (ev.ok) {
+      addXp(ev.reward.xp, ev.reward.coins); addJoy(10); save.tasks++; persist();
+      setAction(p, 'cheer'); floatUp(p, '⭐', 3); floatUp(p, '🪙', 2);
+      let text = ev.text || 'All done!';
+      if (ev.denials?.length && serverMode === 'readonly') text += `\n\n(I'm in read-only mode, so I couldn't use: ${ev.denials.join(', ')}. Remove PET_MODE=readonly from ~/.claude-pals/config to let me ask you.)`;
+      say(p, text, 20_000);
+    } else if (ev.stopped) {
+      setAction(p, 'idle'); say(p, 'Okay, stopping!', 4000);
+    } else {
+      addJoy(-8); persist(); setAction(p, 'oops');
+      say(p, `Oh no… ${ev.text || 'Something went wrong.'}`, 20_000);
+    }
+    renderStats(); renderDock();
+    setTimeout(() => { if (!p.busy && (p.action === 'cheer' || p.action === 'oops')) setAction(p, 'idle'); }, 3600);
+  },
+};
+
+function connect() {
+  if (!TOKEN) { toast('Open the link printed in your terminal (it has the token).'); return; }
+  let es, lastMsg = Date.now(), sawHb = false;   // sawHb: an older server only sends silent heartbeats, so then there is nothing to watch
+  const open = () => {
+    es?.close();
+    lastMsg = Date.now();
+    es = new EventSource(`/events?t=${encodeURIComponent(TOKEN)}`);
+    es.onmessage = (m) => { lastMsg = Date.now(); try { const ev = JSON.parse(m.data); if (ev.type === 'hb') sawHb = true; handlers[ev.type]?.(ev); renderDock(); } catch (e) { console.error(e); } };
+    es.onerror = () => toast('Lost the connection… retrying');
+  };
+  open();
+  // The server sends a heartbeat every 15s. A stream can die without an error (laptop sleep, network switch), and then
+  // nothing the server does (pals sent home, messages) reaches the page. Silence for 45s → reconnect; the new hello re-syncs everything.
+  const revive = () => { if (sawHb && Date.now() - lastMsg > 45_000) open(); };
+  setInterval(revive, 10_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
+  window.addEventListener('focus', revive);
+  window.addEventListener('online', open);
+}
+
+// slow happiness decay + random idle hops: tiny tamagotchi life
+setInterval(() => { addJoy(-1); renderStats(); persist(); }, 120_000);
+setInterval(() => {
+  const idle = [...pets.values()].filter((p) => !p.kid && p.action === 'idle');
+  if (idle.length) hop(idle[Math.floor(Math.random() * idle.length)], 14);
+}, 7000);
+
+// Tell the server whether you're looking at this page, so desktop pings only fire when you're not.
+function reportPresence() { if (TOKEN) api('/api/presence', { focused: !document.hidden && document.hasFocus() }).catch(() => {}); }
+for (const ev of ['focus', 'blur']) window.addEventListener(ev, reportPresence);
+document.addEventListener('visibilitychange', reportPresence);
+setInterval(reportPresence, 10_000);
+
+renderStats(); renderDock(); renderEmpty(); renderNotifyBtn(); connect(); reportPresence();

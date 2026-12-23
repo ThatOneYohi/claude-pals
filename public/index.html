@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Pals</title>
+<meta name="build" content="__BUILD__">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐾%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-hat="none">
+
+<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div>
+<div class="hill back"></div>
+<div class="fence"></div>
+<div class="hill front"></div>
+<span class="flower" style="left:6%;bottom:11vh">🌼</span>
+<span class="flower" style="left:14%;bottom:6vh">🌷</span>
+<span class="flower" style="left:83%;bottom:9vh">🌸</span>
+<span class="flower" style="left:93%;bottom:14vh">🌼</span>
+<span class="flower" style="left:48%;bottom:3vh">🍄</span>
+
+<header class="hud">
+  <h1 class="logo"><span class="a">Claude</span> <span class="b">Pals</span></h1>
+  <div class="stats">
+    <span class="stat">⭐ Lv <b id="lvl">1</b></span>
+    <div class="bar xp" title="XP"><i id="xpbar"></i></div>
+    <span class="stat">❤️</span>
+    <div class="bar joy" title="Happiness"><i id="joybar"></i></div>
+    <span class="stat">🪙 <b id="coins">0</b></span>
+  </div>
+</header>
+
+<div class="empty" id="empty">Your yard is empty!<small>Give a task below and a new pal will hop over to do it.</small></div>
+<aside class="homes" id="homes" aria-label="Sleeping pals"></aside>
+<main class="yard" id="yard"></main>
+
+<section class="panel shop" id="shop" hidden>
+  <h3>🛍️ Shop</h3>
+  <div class="shopsecs" id="shopsecs"></div>
+  <div class="shopbody">
+    <nav class="shoptabs" id="shoptabs" aria-label="Shop sections"></nav>
+  <div class="items" id="items"></div>
+  </div>
+</section>
+
+<section class="panel log" id="logpanel" hidden>
+  <div class="loghead"><h3 id="logtitle">Chat log</h3><button class="chip" id="logWide" type="button" title="Make the log wider to read long messages">⤢ Wider</button></div>
+  <div class="lognow" id="lognow" hidden>
+    <button class="chip" id="nowBack" type="button" hidden></button>
+    <div class="now-line" id="nowLine"></div>
+    <div class="now-task" id="nowTask" hidden></div>
+    <div class="now-kids" id="nowKids"></div>
+  </div>
+  <div class="entries" id="entries"></div>
+</section>
+
+<footer class="dock">
+  <div class="dock-top">
+    <div class="seg" id="seg">
+      <button id="modeContinue" class="on" type="button">Ask <span id="selName">…</span></button>
+      <button id="modeNew" type="button">✨ New pal</button>
+    </div>
+    <span class="grow" id="where"></span>
+    <button class="chip" id="notifyBtn" type="button">🔕 Alerts off</button>
+    <button class="chip" id="treat" type="button" title="Costs 5 coins">🍰 Treat</button>
+    <button class="chip" id="shopBtn" type="button">🎩 Shop</button>
+    <button class="chip" id="logBtn" type="button">📜 Log</button>
+    <button class="chip" id="termBtn" type="button" title="Open a normal interactive Claude in Terminal, in this pal's folder (for logging in to MCP servers and other things that need a real terminal)" hidden>⌨️ Terminal</button>
+    <button class="chip" id="groupBtn" type="button" title="Put this pal in a group: pals in a group stand and sleep together" hidden>🗂️ Group</button>
+    <button class="chip" id="sleepBtn" type="button" title="Send this pal to nap in its little house (click the house to wake it up). Its session stays." hidden>😴 Sleep</button>
+    <button class="chip" id="homeBtn" type="button" title="Ends this pal's session and removes it from the yard for good." hidden>👋 Say bye</button>
+    <button class="chip danger" id="stopBtn" type="button" hidden>✋ Stop</button>
+  </div>
+  <div class="suggest" id="suggest" role="listbox" aria-label="Skills and commands" hidden></div>
+  <div class="queued" id="queued" hidden></div>
+  <div class="attach" id="attach" hidden></div>
+  <form class="row" id="form" autocomplete="off">
+    <input id="prompt" type="text" placeholder="What should we do today?" maxlength="20000" title="Paste a screenshot or drop a picture here to show it to your pal">
+    <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ Send now</button>
+    <button class="go" id="go" type="submit">Go!</button>
+  </form>
+  <div class="hint" id="hint" hidden>Enter queues it for right after this step · Ctrl+Enter (or ⚡) interrupts and sends it now</div>
+  <div class="looks" id="looksRow"><span class="looks-label">Pick a look</span><div class="looklist" id="looklist"></div></div>
+  <div class="cwd" id="cwdRow"><label for="cwd">📁 Folder</label><input id="cwd" type="text" placeholder="~/some/project (empty = server default)"></div>
+</footer>
+
+<div class="update" id="update" hidden>✨ Claude Pals was updated. <button type="button" id="updateBtn">Refresh</button></div>
+<div class="askdock" id="askdock" aria-live="polite"></div>
+<div class="toast" id="toast"></div>
+<div class="gmenu" id="groupMenu" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

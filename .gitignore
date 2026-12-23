@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+*.log
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Editors
+.vscode/
+.idea/
