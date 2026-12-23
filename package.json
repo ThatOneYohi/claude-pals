@@ -6,7 +6,7 @@
   "description": "A cute local Pet Society-style front end for Claude Code. Zero dependencies.",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/themes.test.mjs test/docs.test.mjs test/vacation.test.mjs test/unread.test.mjs"
+    "test": "node --test test/themes.test.mjs test/docs.test.mjs test/vacation.test.mjs test/unread.test.mjs test/helpers.test.mjs"
   },
   "engines": {
     "node": ">=18"

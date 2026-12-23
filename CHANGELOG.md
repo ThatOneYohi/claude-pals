@@ -16,6 +16,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- Helpers stand around their pal instead of in a column, and the pal gets more room so they don't cover its neighbours.
 - Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
