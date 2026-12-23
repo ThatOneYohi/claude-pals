@@ -47,6 +47,7 @@ class Tour {
     this.before = { mode: page.getMode(), log: $('logpanel').hidden, shop: $('shop').hidden, hat: pal.el.dataset.hat };
     $('logpanel').hidden = $('shop').hidden = true;
     page.setMode('continue');                                                               // (the small dock, so there is room for the panels)
+    this.steps = steps = steps.filter((s) => !s.ifShown || document.querySelector(s.at)?.offsetWidth);
 
     const start = pal.el.getBoundingClientRect();
     this.layer = el('div', 'tour'); this.spot = el('div', 'tour-spot'); this.actor = el('div', 'tour-actor');

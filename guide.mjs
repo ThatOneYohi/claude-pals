@@ -3,6 +3,7 @@
 
 // 1. The tour: the guide hops around the page and shows each part (public/tour.js plays it).
 //    at: what to light up (a selector, or nothing) · demo: what happens there (see DEMOS in public/tour.js)
+//    ifShown: skip this stop when its button is hidden (Terminal is macOS only)
 //    type: example messages that are typed in the box, never sent · acts: the poses for the "acts" demo
 export const TOUR = [
   { text: "Hi! I'm your **guide**! 🐾 Every pal in this yard is a real Claude Code session, working in a folder on your computer. Come, I'll show you around!", demo: 'wave' },
@@ -13,8 +14,10 @@ export const TOUR = [
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and **✋ Stop** ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
   { at: '#logpanel', text: 'Click a pal to open its **📜 Log**: the whole conversation. My full guide is in here too, so you can read it any time.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
+  { at: '#termBtn', ifShown: true, text: "**⌨️ Terminal** opens a normal Claude in your Terminal, in this pal's folder. Handy for things that need a real terminal, like logging in to MCP servers." },
   { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour.' },
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. Click the house to wake one up. Zzz… oh! I'm awake!", demo: 'nap' },
+  { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#themeMenu', text: '**🎨 Theme** changes the whole page. You can add your own theme as well.', demo: 'theme' },
