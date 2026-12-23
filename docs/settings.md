@@ -2,7 +2,7 @@
 
 Settings are environment variables. There are two ways to set them:
 
-- **With `launch.sh`:** put `PET_MODE`, `PET_CWD`, `PET_TIRED` or `PORT` in `~/.claude-pals/config`, one per line, like `PET_MODE=ask`. Use full paths (`~` is not understood there) and end the last line with Enter, or it is skipped. An environment variable wins over the file.
+- **With `launch.sh`:** put `PET_MODE`, `PET_CWD`, `PET_TIRED`, `PET_LOCATION` or `PORT` in `~/.claude-pals/config`, one per line, like `PET_MODE=ask`. Use full paths (`~` is not understood there) and end the last line with Enter, or it is skipped. An environment variable wins over the file.
 - **With `node server.mjs`:** set them in front of the command, like `PET_MODE=ask node server.mjs`. The config file is not read.
 
 Restart the server after a change.
@@ -12,6 +12,7 @@ Restart the server after a change.
 | `PET_MODE` | `auto` | yes | How pals ask for permission, see below |
 | `PET_CWD` | your home folder | yes | The default folder for new pals |
 | `PET_TIRED` | `70` | yes | How full a pal's memory is, in percent, when it looks burnt out and asks for a vacation |
+| `PET_LOCATION` | the main city of your time zone | yes | Where you are, as `latitude,longitude`, like `31.78,35.22`. Only used on your computer, to work out sunrise and sunset. Without it, computers that have no time zone list (like Windows) use the same times all year |
 | `PORT` | `4747` | yes | The port of the page |
 | `PET_TOKEN` | a new one each start | no | The private token in the link. `launch.sh` makes one and keeps it in `~/.claude-pals/token` |
 | `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes and the config file are kept |

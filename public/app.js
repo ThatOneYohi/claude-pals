@@ -3,7 +3,7 @@ import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './fac
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
-import { setupSky } from './sky.js';
+import { setupSky, setPlace } from './sky.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1282,6 +1282,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
+    setPlace(ev.place);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`;
