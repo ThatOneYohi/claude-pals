@@ -14,7 +14,7 @@ const PLANE = '<svg viewBox="0 0 48 32" width="66" height="44" stroke="#4a3550" 
 
 // from, to: { el: what it leaves from or lands on, pet: the drawing that throws or catches (missing when it sleeps in its house) }
 export function throwPlane(from, to) {
-  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.hidden || !from.el.offsetWidth || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const box = (el) => el.getBoundingClientRect(), a = box(from.el), b = box(to.el);
   const right = b.left + b.width / 2 >= a.left + a.width / 2;
   const pose = (pet, name, side, ms) => { if (!pet) return; pet.dataset[name] = side; setTimeout(() => { delete pet.dataset[name]; }, ms); };

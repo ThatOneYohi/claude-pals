@@ -5,6 +5,8 @@ import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
+import { setupBeside } from './beside.js';
+import { setupManager } from './manager.js';
 import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
@@ -85,7 +87,7 @@ let serverMode = 'ask';
 // ---------- permission cards: the pal raises a hand and asks, you press Allow or No ----------
 function renderAsk(p) {
   const old = p.askBox; p.askBox = null;                                       // a redrawn card takes the old one's place, so the order on screen stays put
-  const place = (box) => { if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
+  const place = (box) => { box._beside = p; if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
   p.wrap.classList.toggle('asking', p.asks.length > 0);
   if (!p.asks.length) { old?.remove(); markKeyTarget(); return; }
   const a = p.asks[0];
@@ -211,7 +213,7 @@ function renderAttention() {                                                   /
 function renderLocks(p) {
   for (const el of document.querySelectorAll(`.lockcard[data-pet="${p.id}"]`)) el.remove();
   for (const l of p.locks) {
-    const box = document.createElement('div'); box.className = 'askcard lockcard'; box.dataset.pet = p.id; box.dataset.lock = l.id;
+    const box = document.createElement('div'); box.className = 'askcard lockcard'; box.dataset.pet = p.id; box.dataset.lock = l.id; box._beside = p;
     box.append(Object.assign(document.createElement('div'), { className: 'ask-title', textContent: `🔒 ${p.name} can't start /${l.skill} on its own` }));
     box.append(Object.assign(document.createElement('div'), { className: 'ask-more', textContent: 'Some skills are reserved for you to start. Press run and I will send it as your own message.' }));
     if (l.args) box.append(Object.assign(document.createElement('pre'), { className: 'ask-body', textContent: `/${l.skill} ${l.args}` }));
@@ -787,10 +789,10 @@ async function send(now = false, asNew = false) {                               
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     clearDraft(from);                                                          // (you may be typing to another pal by now)
+    if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
-    else if (r.manager) { select(p); setMode('continue'); $('prompt').focus(); }
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
@@ -928,8 +930,6 @@ $('notifyBtn').onclick = async () => {
   set(true); toast('🔔 Alerts on');
   try { const n = new window.Notification('🔔 Alerts are on', { body: "I'll ping you when a pal needs your OK or is waiting for you.", icon: '/icon.png' }); setTimeout(() => n.close(), 5000); } catch {}
 };
-$('managerBtn').onclick = () => api('/api/task', { prompt: '/manager', petId: mode === 'continue' ? selected?.id : undefined, cwd: mode === 'new' ? $('cwd').value.trim() || undefined : undefined })
-  .then((r) => { select(pets.get(r.petId)); setMode('continue'); $('prompt').focus(); }).catch((e) => toast(e.message));
 $('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
 $('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
@@ -1020,8 +1020,14 @@ $('prompt').addEventListener('keydown', (e) => {
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
 
-// question cards and the Log share the top-right corner: when cards are showing, the Log moves over (see style.css)
-new MutationObserver(() => document.body.classList.toggle('has-asks', $('askdock').children.length > 0)).observe($('askdock'), { childList: true });
+// cards that need an answer, and the information card, stay next to their pal (beside.js)
+const placeCards = setupBeside({
+  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.homed && selected.house ? selected.house : selected.wrap }] : [])],
+  pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
+});
+const manager = setupManager({ api, toast, folder: () => (mode === 'continue' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
+  hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } } });
+new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 28}px`);
@@ -1434,6 +1440,7 @@ const handlers = {
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
 
+    manager.update(ev.manager);
     const ids = new Set(ev.pets.map((p) => p.id));
     for (const p of [...pets.values()]) if (!p.kid && !ids.has(p.id)) removePet(p);
     const now = Date.now();
@@ -1541,6 +1548,8 @@ const handlers = {
     if (a.asks.length) { a.preAsk = { action: ev.action, text: `${ACTION_TEXT[ev.action] || ''} ${clip(ev.detail || '', 28)}`.trim() }; return; } // keep the hand up
     setAction(a, ev.action, ev.detail);
   },
+  manager(ev) { manager.update(ev.search); },
+  hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;
     p.busy = true; setAction(p, 'think', '');

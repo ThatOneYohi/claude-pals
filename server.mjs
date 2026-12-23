@@ -21,9 +21,9 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE, TOUR } from './guide.mjs';
-import { MANAGER_PROMPT, MODELS, EFFORTS, MAX_BRIEF, MAX_STYLE, hiredPrompt, cleanBrain } from './manager.mjs';
+import { scout, cleanCandidate, hiredPrompt, cleanBrain } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
-import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, HIRE_TOOL, wrapMail, answerRpc } from './mail.mjs';
+import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { parsePlace, zonePlace } from './place.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
@@ -126,7 +126,7 @@ function faceOf(p, palette) {
 }
 
 function newRuntime(p) {
-  return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'), mailOff: false, hires: 0,
+  return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'), mailOff: false,
     trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], interrupting: false, stopping: false, waiters: new Map(), grace: null };
 }
 
@@ -156,7 +156,7 @@ function loadState() {
         created: Number(p.created) || Date.now(), lastActive: Number(p.lastActive) || Date.now(), log,
         group: state.groups.some((g) => g.id === p.group) ? p.group : '',
         special: Object.hasOwn(SPECIAL, p.special) ? p.special : '',
-        brain: cleanBrain(p.special === 'manager' ? { ...p.brain, prompt: MANAGER_PROMPT } : p.brain), pay: cleanPay(p.pay), jobs: Number(p.jobs) || 0, model: typeof p.model === 'string' ? p.model : '',
+        brain: cleanBrain(p.brain), pay: cleanPay(p.pay), jobs: Number(p.jobs) || 0, model: typeof p.model === 'string' ? p.model : '',
         ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
       });
       if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!', unread: true });
@@ -351,7 +351,7 @@ async function fallbackPlugins() { // before Claude has run once: find the newes
   return found;
 }
 const BUILTIN_DESC = {
-  manager: 'Give the manager a job: it hires the right pal for it, with the right model',
+  manager: 'Give the manager a job: it proposes up to 3 pals for it, and you hire one',
   btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: "A short TL;DR of everything done today, by closed and working pals", compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
   init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
   allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
@@ -411,7 +411,6 @@ function describeAsk(tool, input = {}) {
     }
     case 'WebFetch': { let host = ''; try { host = new URL(input.url).hostname; } catch {} return { title: `open ${host || 'a web page'}`, body: `${input.url}\n\n${j(input.prompt ?? '', 500)}` }; }
     case 'WebSearch': return { title: 'search the web', body: j(input.query ?? '', 500) };
-    case HIRE_TOOL: return { title: `hire a pal: ${oneLine(input.title, 40)}`, body: [`🧠 ${input.model}, ${input.effort} effort`, input.why && `💡 ${input.why}`, `📁 ${input.folder || 'the same folder as the manager'}`, `\n${input.brief}`, input.instructions && `\nHow it works:\n${input.instructions}`].filter(Boolean).join('\n').slice(0, MAX_BRIEF + MAX_STYLE + 1000) };
     case SEND_TOOL: return { title: `message ${oneLine(input.to, 30)}`, body: j(input.message ?? '', 4000) };
     case 'Task': case 'Agent': return { title: 'call a helper', body: j(input.description ?? input.prompt ?? '', 800) };
     default: return { title: `use ${tool.replace(/^mcp__/, '').replace(/__/g, ' → ')}`, body: j(input, 1500) };
@@ -476,7 +475,7 @@ function onPermissionRequest(pet, msg) {
   }
   if (covered(tool, input, new Set(state.rules))) {                          // you said "always" to this kind of thing before
     reply({ behavior: 'allow', updatedInput: input });
-    if (tool !== SEND_TOOL && tool !== HIRE_TOOL) addLog(pet, 'tool', `✅ Auto-allowed (your rule): ${d.title}`);
+    if (tool !== SEND_TOOL) addLog(pet, 'tool', `✅ Auto-allowed (your rule): ${d.title}`);
     return;
   }
   const mailTo = tool === SEND_TOOL ? findPal(input.to, pet) : null;
@@ -485,7 +484,6 @@ function onPermissionRequest(pet, msg) {
     return;
   }
   const offer = offerFor(tool, input);
-  if (tool === HIRE_TOOL && offer) offer.label = 'Always let the manager hire';
   if (mailTo) offer.label = 'Always let pals message each other';
   const ask = { id, tool, title: d.title, body: d.body, input, reply, canAlways: (FILE_TOOLS.has(tool) && pathOk(pet, input)) || !!offer,
     alwaysLabel: offer?.label, offer, mailTo: mailTo?.id,
@@ -513,7 +511,6 @@ function settleAsk(pet, id, decision, why, answers) {
     if (always && ask.offer) { for (const r of ask.offer.rules) if (!state.rules.includes(r)) state.rules.push(r); persistSoon(); }
     else if (always) for (const t of FILE_TOOLS) pet.always.add(t);
     if (ask.mailTo && pets.has(ask.mailTo)) { pet.friends.add(ask.mailTo); pets.get(ask.mailTo).friends.add(pet.id); }   // so the other one can answer
-    if (ask.tool === HIRE_TOOL) pet.hires++;
     ask.reply({ behavior: 'allow', updatedInput: ask.input });
     addLog(pet, 'tool', `✅ Allowed: ${ask.title}${always ? (ask.offer ? ` (and from now on: ${ask.offer.rules.map((r) => r.replace(/^tool:/, '')).join(', ')})` : ' (and edits inside this folder from now on)') : ''}`);
   } else {
@@ -617,7 +614,7 @@ function sendQueuedNow(pet, qid) {
 const MAIL_LIMIT = 10;
 const mailCount = new Map();                                                    // "idA|idB" -> messages since you last spoke to either
 const pairKey = (a, b) => [a.id, b.id].sort().join('|');
-const others = (pet) => [...pets.values()].filter((p) => p !== pet && (!p.special || p.special === 'manager'));
+const others = (pet) => [...pets.values()].filter((p) => p !== pet && !p.special);
 function findPal(name, pet) {
   const n = String(name ?? '').trim().toLowerCase();
   return others(pet).find((p) => p.name.toLowerCase() === n) || null;
@@ -652,36 +649,11 @@ function sendMail(from, name, text) {
   else { addLog(to, 'mail', text, { from: from.name }); if (!to.role) giveRole(to); emit({ type: 'start', petId: to.id }); run(to, wrapMail(from.name, text)); }
   return `Sent to ${to.name}${to.busy && to.queued.length ? ', who is busy and reads it after the current step' : ''}. If it replies, that arrives as a new message.`;
 }
-// The manager hires: a new pal with the model, effort and instructions it chose, which starts on the brief right away.
-function hirePal(boss, a) {
-  const text = (v) => String(v ?? '').trim(), title = cleanRole(a.title), brief = text(a.brief), style = text(a.instructions);
-  if (!title || !brief) throw fail(400, 'A pal needs a title and a brief.');
-  if (!MODELS.includes(a.model) || !EFFORTS.includes(a.effort)) throw fail(400, `Pick a model (${MODELS.join(', ')}) and an effort (${EFFORTS.join(', ')}).`);
-  if (brief.length > MAX_BRIEF || style.length > MAX_STYLE) throw fail(400, `Too long: the brief can have ${MAX_BRIEF} characters, the instructions ${MAX_STYLE}.`);
-  const cwd = text(a.folder) ? fullPath(text(a.folder)) : boss.cwd;
-  if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw fail(400, `Folder not found: ${cwd}`);
-  if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full. Ask the user to say bye to a pal first, or give the job to a pal that is free.');
-  if (boss.stopping || boss.mailOff) throw fail(409, 'The user stopped you. Wait for their message.');
-  if (!state.rules.includes(`tool:${HIRE_TOOL}`)) {                              // (checked here too, like messages)
-    if (!boss.hires) throw fail(403, 'The user has not approved this.');
-    boss.hires--;
-  }
-  const pal = addPal(freeName(), cwd, { brain: cleanBrain({ model: a.model, effort: a.effort, prompt: hiredPrompt(title, style) }) });
-  if (cwd !== DEFAULT_CWD) setFolders([cwd, ...state.folders]);
-  setRole(pal, title, 'auto');
-  boss.friends.add(pal.id); pal.friends.add(boss.id);                           // so it can ask the manager something
-  addLog(boss, 'mail', `Hired as ${title} (${a.model}, ${a.effort} effort)\n\n${brief}`, { to: pal.name });
-  addLog(pal, 'mail', brief, { from: boss.name });
-  emit({ type: 'mail', petId: boss.id, to: pal.id });
-  emit({ type: 'start', petId: pal.id });
-  run(pal, brief);
-  return `Hired ${pal.name} as ${title}. It started on the job and reports to the user.`;
-}
 async function mailRequest(req, res) {
   if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return; }   // (no server-sent stream: every answer is in the reply)
   const key = String(req.headers['x-pal-key'] || ''), pet = key && [...pets.values()].find((p) => p.mailKey === key);
   if (!pet) throw fail(401, 'unknown pal');
-  const out = answerRpc(await readJson(req), { list: () => listPals(pet), send: (to, text) => sendMail(pet, to, text), hire: pet.special === 'manager' ? (a) => hirePal(pet, a) : undefined });
+  const out = answerRpc(await readJson(req), { list: () => listPals(pet), send: (to, text) => sendMail(pet, to, text) });
   if (!out) { res.writeHead(202).end(); return; }
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(out));
 }
@@ -869,7 +841,7 @@ function handleMessage(pet, msg) {
           addLog(pet, 'tool', `🐣 Called a helper: ${label}`, { actor: b.id, start: true });
         } else {
           const action = TOOL_ACTION[b.name] || (b.name.startsWith(`mcp__${MAIL_SERVER}__`) ? 'think' : '') || (b.name.startsWith('mcp__') ? 'web' : 'think');
-          const mail = b.name === SEND_TOOL || b.name === HIRE_TOOL;                                    // (the message itself gets its own line in the Log)
+          const mail = b.name === SEND_TOOL;                                    // (the message itself gets its own line in the Log)
           const detail = describeTool(b.name, b.input);
           pet.tools++;
           (kid || pet).last = { action, detail };
@@ -926,15 +898,14 @@ const PAL_ENV = { ...process.env, CLAUDE_CODE_ARTIFACT: '1' };
 // The mail tools come from this server. Each pal has its own key, so we know who is writing; it goes in the environment because
 // other users of the computer can read a command line. The "ask" rule makes sure a first message always becomes a card, also in auto mode.
 const MAIL_CONFIG = JSON.stringify({ mcpServers: { [MAIL_SERVER]: { type: 'http', url: `http://${HOST}:${PORT}/mcp`, headers: { 'x-pal-key': '${PALS_MAIL_KEY}' }, alwaysLoad: true } } });
-const MAIL_SETTINGS = JSON.stringify({ permissions: { ask: [SEND_TOOL, HIRE_TOOL] } });
+const MAIL_SETTINGS = JSON.stringify({ permissions: { ask: [SEND_TOOL] } });
 const palEnv = (pet) => ({ ...PAL_ENV, PALS_MAIL_KEY: pet.mailKey });
 function claudeArgs(pet) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages', '--allowedTools', ALLOWED_TOOLS.join(','), '--mcp-config', MAIL_CONFIG, '--settings', MAIL_SETTINGS];
-  const { model, effort, prompt } = pet.brain;                                 // what the manager chose for a pal it hired; empty = your own Claude Code settings
+  const { model, effort, prompt } = pet.brain;                                 // what a pal was hired with; empty = your own Claude Code settings
   if (model) args.push('--model', model);
   if (effort) args.push('--effort', effort);
   if (prompt) args.push('--append-system-prompt', prompt);
-  if (pet.special === 'manager') args.push('--disallowedTools', 'Edit,Write,NotebookEdit,Task,Agent');   // it hires, it doesn't do the work
   if (MODE !== 'readonly') args.push('--permission-prompt-tool', 'stdio'); // Claude asks us instead of silently refusing
   if (MODE === 'edits') args.push('--permission-mode', 'acceptEdits');
   if (MODE === 'auto') args.push('--permission-mode', 'auto');   // the classifier decides; what it blocks still comes to us as a question
@@ -998,11 +969,10 @@ function run(pet, prompt, retried = false, images = []) {
 
 // A new pal in the yard. extra: anything that differs from a plain one
 function addPal(name, cwd, extra = {}) {
-  const palette = randomLook();
+  const palette = extra.palette ?? randomLook();
   const pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [], brain: cleanBrain(), pay: cleanPay(), jobs: 0, ...extra });
   pets.set(pal.id, pal);
   emit({ type: 'created', petId: pal.id, name: pal.name, cwd: pal.cwd, palette: pal.palette, outfit: pal.outfit });
-  if (pal.hat !== 'none') emit({ type: 'hat', petId: pal.id, hat: pal.hat });
   tellInfo(pal);
   return pal;
 }
@@ -1011,6 +981,52 @@ function freeName() {
   if (free.length) return free[randomInt(free.length)];
   let n = pets.size + 1; while (used.has(`Pal${n}`)) n++;
   return `Pal${n}`;
+}
+
+// ---------- the manager: looks into a job, proposes pals, and you hire one (manager.mjs does the looking) ----------
+let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, candidates, sources, usd, error, stop }
+const showSearch = () => { if (!search) return null; const { stop, ...open } = search; return open; };
+const tellSearch = () => emit({ type: 'manager', search: showSearch() });
+async function startScout(body) {
+  const task = String(body.task || '').trim();
+  if (!task) throw fail(400, 'Tell the manager what the job is.');
+  if (task.length > 20000) throw fail(400, 'That is a lot to say at once.');
+  const folder = String(body.folder || '').trim() ? fullPath(String(body.folder).trim()) : DEFAULT_CWD;
+  if (!(await stat(folder).catch(() => null))?.isDirectory()) throw fail(400, `Folder not found: ${folder}`);
+  search?.stop();
+  const mine = search = { id: randomUUID().slice(0, 8), task, folder, phase: 'busy', steps: [] };
+  mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder }, {
+    onStep: (step) => { if (search !== mine) return; mine.steps = [...mine.steps, step].slice(-8); tellSearch(); },
+    onDone: (r) => {
+      if (search !== mine) return;
+      if (r.error) Object.assign(mine, { phase: 'error', error: r.error });
+      else {
+        const looks = [];                                                       // every candidate looks different, and keeps its look when you hire it
+        while (looks.length < r.candidates.length) { const l = randomLook(); if (!looks.includes(l)) looks.push(l); else if (pets.size + looks.length >= LOOK_COUNT) looks.push(l); }
+        Object.assign(mine, r, { phase: 'ready', candidates: r.candidates.map((c, i) => ({ ...c, palette: looks[i] })) });
+        desktopNotify('👉 The manager found someone', r.candidates.map((c) => c.title).join(', '));
+      }
+      tellSearch();
+    },
+  });
+  tellSearch();
+}
+function endSearch() { search?.stop(); search = null; tellSearch(); }
+function hire(body) {
+  const pick = search?.phase === 'ready' && search.id === body.id ? search.candidates[Number(body.index)] : null;
+  if (!pick) throw fail(404, 'That candidate is not there any more.');
+  const c = cleanCandidate({ ...pick, ...(body.edit && typeof body.edit === 'object' ? body.edit : {}) });
+  if (!c) throw fail(400, 'A pal needs a title, a brief, a model and an effort.');
+  if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
+  const pal = addPal(freeName(), search.folder, { palette: pick.palette, brain: cleanBrain({ model: c.model, effort: c.effort, prompt: hiredPrompt(c.title, c.instructions) }) });
+  if (pal.cwd !== DEFAULT_CWD) setFolders([pal.cwd, ...state.folders]);
+  setRole(pal, cleanRole(c.title), 'auto');
+  endSearch();
+  emit({ type: 'hired', petId: pal.id });
+  addLog(pal, 'you', c.brief);
+  emit({ type: 'start', petId: pal.id });
+  run(pal, c.brief);
+  return { petId: pal.id, name: pal.name };
 }
 
 async function startTask(body) {
@@ -1060,14 +1076,11 @@ async function startTask(body) {
   if (/^\/explain\s*$/i.test(prompt)) { noPictures(); return explain(); }                // built in: a guide pal shows up and explains everything
   if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); return summarizeDay(); }     // built in: the day so far, short
   const boss = /^\/manager(?:\s+([\s\S]*))?$/i.exec(prompt);
-  if (boss) {                                                                   // the job goes to the manager, whoever was selected; the folder you were in goes along
-    const here = body.petId ? pets.get(String(body.petId))?.cwd : body.cwd ? fullPath(body.cwd) : '';
-    if (here && !(await stat(here).catch(() => null))?.isDirectory()) throw fail(400, `Folder not found: ${here}`);
-    const manager = specialPal('manager', here || DEFAULT_CWD);
-    prompt = (boss[1] || '').trim();
-    if (!prompt && !images.length) { sayAs(manager, 'What is the job? I will find the right pal for it. 👔'); return { petId: manager.id, name: manager.name, manager: true }; }
-    if (here && here !== manager.cwd) prompt += `\n\nFolder for this job: ${here}`;
-    body = { ...body, petId: manager.id };
+  if (boss) {                                                                   // the page opens the manager's panel with this
+    noPictures();
+    const task = (boss[1] || '').trim(), folder = body.petId ? pets.get(String(body.petId))?.cwd : body.cwd;
+    if (task) await startScout({ task, folder });
+    return { manager: true };
   }
   let pet;
   if (body.petId) {
@@ -1100,16 +1113,15 @@ async function startTask(body) {
   return { petId: pet.id, name: pet.name };
 }
 
-// ---------- /explain and /summarize: built-in pals ----------
-const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' },
-  manager: { name: 'Manager', role: '👔 Manager', hat: 'top', prompt: MANAGER_PROMPT } };                 // (this one is a real session, see manager.mjs)
-function specialPal(kind, cwd = DEFAULT_CWD) {
+// ---------- /explain and /summarize: two built-in pals that answer without a task ----------
+const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' } };
+function specialPal(kind) {
   let pal = [...pets.values()].find((p) => p.special === kind);
   if (pal) return pal;
   if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
   const meta = SPECIAL[kind];
   const name = [...pets.values()].some((p) => p.name === meta.name) ? `${meta.name} ${pets.size + 1}` : meta.name;
-  pal = addPal(name, cwd, { special: kind, hat: meta.hat || 'none', brain: cleanBrain({ prompt: meta.prompt }) });
+  pal = addPal(name, DEFAULT_CWD, { special: kind });
   setRole(pal, meta.role, 'auto');
   return pal;
 }
@@ -1363,7 +1375,7 @@ const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.repl
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), look: themeInfo(), place: PLACE,
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE,
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1400,6 +1412,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req, url.pathname === '/api/task' ? 30_000_000 : 1_000_000);
       let out = { ok: true };
       if (url.pathname === '/api/task') out = await startTask(body);
+      else if (url.pathname === '/api/manager') await startScout(body);
+      else if (url.pathname === '/api/manager/end') endSearch();
+      else if (url.pathname === '/api/manager/hire') out = hire(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
@@ -1541,6 +1556,7 @@ server.listen(PORT, HOST, () => {
 async function shutdown() {
   clearTimeout(saveTimer);
   await writing; await persistNow(); // save first, while busy flags are still set
+  search?.stop();
   for (const p of pets.values()) p.proc?.kill('SIGTERM');
   process.exit(0);
 }

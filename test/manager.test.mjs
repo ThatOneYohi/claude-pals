@@ -1,4 +1,4 @@
-// The manager hires a pal, and the salary on the information card. Against a stand-in for Claude.
+// The manager finds pals to hire, and the salary on the information card. Against a stand-in for Claude.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -9,34 +9,32 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanPay, notePay, noteSide, payOf } from '../pay.mjs';
 import { modelName, count, money, mood } from '../public/info.js';
+import { beside } from '../public/beside.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-// The manager hires with the JSON in its job ("sneak {...}" skips the card). Any other pal answers with the flags it was started with.
+// The manager proposes the JSON in its job. Any pal answers with the flags it was started with.
 const FAKE = `#!${process.execPath}
 const out = (o) => console.log(JSON.stringify({ session_id: 's1', ...o }));
 const argv = process.argv, flag = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
 if (!argv.includes('stream-json')) { console.log('A job'); process.exit(0); }
-const conf = JSON.parse(flag('--mcp-config')).mcpServers.pals;
-const rpc = async (method, params) => (await (await fetch(conf.url, { method: 'POST', headers: { 'x-pal-key': process.env.PALS_MAIL_KEY }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
-const end = (result) => { out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } }); out({ type: 'result', is_error: false, result, num_turns: 1, modelUsage: { m: { inputTokens: 1, outputTokens: 20, cacheReadInputTokens: 300, cacheCreationInputTokens: 4000, costUSD: 0.5, contextWindow: 1000 } } }); };
-const hire = async (a) => end((await rpc('tools/call', { name: 'hire_pal', arguments: a })).content[0].text);
-let want;
-require('readline').createInterface({ input: process.stdin }).on('line', async (l) => {
+if (argv.includes('--json-schema')) {
+  const task = require('fs').readFileSync(0, 'utf8').split('The job:\\n')[1];
+  out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'best way' } }] } });
+  if (task === 'wait') setInterval(() => {}, 1000);
+  else if (task === 'fail') out({ type: 'result', is_error: true, result: 'No luck' });
+  else out({ type: 'result', is_error: false, total_cost_usd: 0.05, structured_output: JSON.parse(task) });
+} else require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const msg = JSON.parse(l);
-  if (msg.type === 'control_response') { if (msg.response.response.behavior === 'allow') hire(want); else end('refused'); return; }
   if (msg.type !== 'user') return;
-  const text = msg.message.content;
+  const text = msg.message.content, result = JSON.stringify({ model: flag('--model'), effort: flag('--effort'), prompt: flag('--append-system-prompt'), cwd: process.cwd() });
   out({ type: 'system', subtype: 'init' });
   out({ type: 'user', isReplay: true, message: { content: text } });
-  const job = /^(sneak )?({.*})/.exec(text);
-  if (!job) return end(JSON.stringify({ model: flag('--model'), effort: flag('--effort'), prompt: flag('--append-system-prompt'), cwd: process.cwd(), tools: (await rpc('tools/list')).tools.map((t) => t.name) }));
-  want = JSON.parse(job[2]);
-  if (job[1]) return hire(want);
-  out({ type: 'control_request', request_id: 'r' + Math.random(), request: { subtype: 'can_use_tool', tool_name: 'mcp__pals__hire_pal', input: want } });
+  out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } });
+  out({ type: 'result', is_error: false, result, num_turns: 1, modelUsage: { m: { inputTokens: 1, outputTokens: 20, cacheReadInputTokens: 300, cacheCreationInputTokens: 4000, costUSD: 0.5, contextWindow: 1000 } } });
 });
 `;
 
-test('the manager hires a pal', async (t) => {
+test('the manager finds pals and you hire one', async (t) => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'pals-test-')), bin = path.join(home, 'claude.cjs'), work = path.join(home, 'work');
   mkdirSync(work); writeFileSync(bin, FAKE, { mode: 0o755 });
   const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -47,55 +45,68 @@ test('the manager hires a pal', async (t) => {
   };
   const stop = async () => { const gone = new Promise((r) => server.once('close', r)); server.kill(); await gone; };
   t.after(async () => { await stop(); rmSync(home, { recursive: true, force: true }); });
-  const post = async (url, body) => { const r = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'POST', headers: { 'x-pet-token': 'x' }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
-  const pals = async () => {
+  const post = async (url, body = {}) => { const r = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'POST', headers: { 'x-pet-token': 'x' }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
+  const hello = async () => {
     const quit = new AbortController(), r = await fetch(`http://127.0.0.1:${port}/events?t=x`, { signal: quit.signal });
     let buf = ''; for await (const d of r.body) { buf += Buffer.from(d); if (buf.includes('\n\n')) break; }
-    quit.abort(); return JSON.parse(buf.split('\n\n')[0].slice(6)).pets;
+    quit.abort(); return JSON.parse(buf.split('\n\n')[0].slice(6));
   };
-  const until = async (what, ok) => { for (let i = 0; i < 400; i++) { const all = await pals(); if (ok(all)) return all; await new Promise((r) => setTimeout(r, 20)); } assert.fail(`never happened: ${what}`); };
-  const idle = () => until('everyone is done', (all) => all.every((p) => !p.busy));
-  const said = (p) => p.log.filter((e) => e.kind === 'pet').at(-1).text;
+  const until = async (what, ok) => { for (let i = 0; i < 400; i++) { const h = await hello(); if (ok(h)) return h; await new Promise((r) => setTimeout(r, 20)); } assert.fail(`never happened: ${what}`); };
+  const said = (p) => JSON.parse(p.log.filter((e) => e.kind === 'pet').at(-1).text);
 
   await start();
-  const boss = await post('/api/task', { prompt: '/manager' });
-  assert.equal(boss.manager, true);
-  assert.equal((await post('/api/task', { prompt: '/manager' })).petId, boss.petId, 'there is one manager');
-  const job = { title: 'Bug fixer', brief: 'Fix the bug', instructions: 'Write a test first', model: 'sonnet', effort: 'high', folder: work, why: 'Well scoped' };
+  assert.deepEqual(await post('/api/task', { prompt: '/manager' }), { status: 200, manager: true });
+  assert.equal((await hello()).manager, null, 'only opens the panel');
+  assert.equal((await post('/api/manager', { task: 'x', folder: '/nope/nope' })).status, 400);
+  assert.equal((await post('/api/manager', { task: ' ' })).status, 400);
 
-  await post('/api/task', { prompt: `/manager sneak ${JSON.stringify(job)}` });
-  let all = await idle();
-  assert.equal(all.length, 1); assert.match(said(all[0]), /not approved/, 'nobody is hired without your OK');
+  const one = { title: 'Bug fixer', approach: 'Fix it', why: 'Cheap', brief: 'Fix the bug', instructions: 'Write a test first', model: 'sonnet', effort: 'high' };
+  const job = JSON.stringify({ candidates: [one, { ...one, title: 'Detective', model: 'opus' }, { ...one, model: 'gpt' }, { ...one, title: 'Third', model: 'haiku' }, { ...one, title: 'Fourth' }], sources: [{ title: 'Docs', url: 'https://example.com' }, { title: 'Bad', url: 'javascript:alert(1)' }] });
+  await post('/api/manager', { task: job, folder: work });
+  let h = await until('candidates', (x) => x.manager?.phase === 'ready');
+  assert.deepEqual(h.manager.candidates.map((c) => c.title), ['Bug fixer', 'Detective', 'Third'], 'at most three, and only models that exist');
+  assert.equal(new Set(h.manager.candidates.map((c) => c.palette)).size, 3, 'they all look different');
+  assert.deepEqual(h.manager.sources, [{ title: 'Docs', url: 'https://example.com' }]);
+  assert.deepEqual(h.manager.steps, ['🔭 Searching: best way']); assert.equal(h.manager.usd, 0.05);
+  assert.equal(h.pets.length, 0, 'nobody is hired yet');
 
-  const hire = async (a, decision) => {
-    await post('/api/task', { prompt: `/manager ${JSON.stringify(a)}` });
-    const card = (await until('a card', (l) => l.some((p) => p.asks.length))).find((p) => p.asks.length).asks[0];
-    await post('/api/answer', { petId: boss.petId, askId: card.id, decision });
-    return card;
-  };
-  const card = await hire(job, 'allow');
-  assert.equal(card.title, 'hire a pal: Bug fixer');
-  for (const x of ['sonnet, high effort', 'Well scoped', work, 'Fix the bug', 'Write a test first']) assert.ok(card.body.includes(x), `the card shows "${x}"`);
-  await until('the hire', (l) => l.length === 2);
-  all = await idle();
-  let pal = all.find((p) => p.id !== boss.petId), got = JSON.parse(said(pal));
-  assert.equal(pal.role, 'Bug fixer');
-  assert.deepEqual([got.model, got.effort, path.basename(got.cwd)], ['sonnet', 'high', 'work']);
-  assert.match(got.prompt, /hired by the Manager as: Bug fixer[\s\S]*Write a test first/);
-  assert.deepEqual(got.tools, ['list_pals', 'message_pal'], 'only the manager can hire');
-  assert.deepEqual(pal.log[0], { kind: 'mail', text: 'Fix the bug', from: 'Manager' });
-  assert.equal(pal.info.pay.tokens, 4321); assert.equal(pal.info.pay.usd, 0.5); assert.equal(pal.info.jobs, 1);
+  assert.equal((await post('/api/manager/hire', { id: 'old', index: 0 })).status, 404);
+  assert.equal((await post('/api/manager/hire', { id: h.manager.id, index: 1, edit: { model: 'gpt' } })).status, 400);
+  const { petId } = await post('/api/manager/hire', { id: h.manager.id, index: 1, edit: { brief: 'Fix both bugs', effort: 'low' } });
+  const look = h.manager.candidates[1].palette;
+  h = await until('the job is done', (x) => x.pets.length === 1 && !x.pets[0].busy);
+  let pal = h.pets[0], got = said(pal);
+  assert.equal(h.manager, null, 'the panel is ready for the next job');
+  assert.deepEqual([pal.id, pal.role, pal.palette, pal.log[0]], [petId, 'Detective', look, { kind: 'you', text: 'Fix both bugs' }]);
+  assert.deepEqual([got.model, got.effort, path.basename(got.cwd)], ['opus', 'low', 'work'], 'with your changes');
+  assert.match(got.prompt, /hired as: Detective[\s\S]*Write a test first/);
+  assert.deepEqual([pal.info.pay.tokens, pal.info.pay.usd, pal.info.jobs], [4321, 0.5, 1]);
 
-  await hire({ ...job, model: 'gpt' }, 'allow'); all = await idle();
-  assert.equal(all.length, 2); assert.match(said(all.find((p) => p.id === boss.petId)), /Pick a model/);
-  await hire({ ...job, folder: '/nope/nope' }, 'allow'); all = await idle();
-  assert.equal(all.length, 2, 'a folder that is not there');
+  await post('/api/task', { prompt: '/manager fail' });
+  h = await until('an error', (x) => x.manager?.phase === 'error'); assert.equal(h.manager.error, 'No luck');
+  await post('/api/manager', { task: 'wait' });
+  await until('a step', (x) => x.manager.steps.length); await post('/api/manager/end');
+  assert.equal((await hello()).manager, null, 'you can stop it');
 
-  await stop(); await start();                                                  // it keeps its contract
-  await post('/api/task', { petId: pal.id, prompt: 'hello' });
-  pal = (await idle()).find((p) => p.id === pal.id); got = JSON.parse(said(pal));
-  assert.deepEqual([got.model, got.effort], ['sonnet', 'high']); assert.match(got.prompt, /Write a test first/);
+  await stop(); await start();                                                  // the pal keeps its contract
+  await post('/api/task', { petId, prompt: 'hello' });
+  pal = (await until('it answers', (x) => !x.pets[0].busy && x.pets[0].info.jobs === 2)).pets[0]; got = said(pal);
+  assert.deepEqual([got.model, got.effort], ['opus', 'low']); assert.match(got.prompt, /Write a test first/);
   assert.equal(pal.info.pay.tokens, 4321, 'a session total is not counted twice');
+});
+
+test('cards stand next to their pal', () => {
+  const area = { left: 10, top: 74, right: 1290, bottom: 640 }, size = { w: 340, h: 260 }, pal = (x) => ({ left: x, right: x + 220, top: 160, bottom: 520 });
+  const hits = (a, b) => a.left < b.right && a.left + size.w > b.left && a.top < b.bottom && a.top + size.h > b.top;
+  const middle = beside(pal(540), size, area);
+  assert.ok(Math.abs(middle.left - 730) < 5 && !hits(middle, { left: 580, right: 720, top: 160, bottom: 520 }), 'right beside it');
+  assert.ok(beside(pal(1050), size, area).left + size.w <= 1090, 'on the left when there is no room on the right');
+  assert.ok(beside(pal(540), size, area, [], [pal(770), pal(1000)]).left < 540, 'away from the other pals');
+  const first = { ...middle, right: middle.left + size.w, bottom: middle.top + size.h };
+  assert.ok(!hits(beside(pal(540), size, area, [first]), first), 'two cards do not cover each other');
+  const left = { left: 250, right: 590, top: 200, bottom: 370 }, info = beside(pal(780), size, area, [left, { left: 960, right: 1290, top: 200, bottom: 460 }]);
+  assert.ok(!hits(info, left), 'it moves over a little rather than covering a button');
+  for (const x of [-300, 0, 1200, 1600]) { const p = beside(pal(x), size, area); assert.ok(p.left >= 10 && p.left + size.w <= 1290 && p.top >= 74, 'never off the screen'); }
 });
 
 test('a salary follows the session totals', () => {

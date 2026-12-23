@@ -396,10 +396,11 @@ button { cursor: pointer; }
 .btwbubble.show { transform: scale(1); }
 .btwbubble.err { background: var(--bad); }
 
-/* The Log and Shop never move. When one is open, the question cards sit to its left (they are the ones that shift, and only when you open or close a panel). */
-body:has(.log:not([hidden])) .askdock { right: 394px; }
-body:has(.shop:not([hidden])) .askdock { right: 466px; }
-body:has(.log.wide:not([hidden])) .askdock { right: min(896px, calc(100vw - 358px)); }
+/* The cards that need an answer stand next to their pal: beside.js sets where. In a small window they are one stack in the middle. */
+@media (min-width: 901px) {
+  #askdock { position: fixed; inset: 0; width: auto; max-height: none; overflow: visible; display: block; padding: 0; }
+  #askdock > .askcard { position: absolute; width: min(340px, calc(100vw - 24px)); box-sizing: border-box; transition: left .25s, top .25s; }
+}
 @media (max-width: 900px) { body:has(.log:not([hidden])) .askdock, body:has(.shop:not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { right: 50%; } }
 .lockcard { border-left-color: #a98bf0; }
 .lockcard .ask-no { background: #e6eef5; color: #47627a; box-shadow: 0 4px 0 #c3d2de; }
@@ -563,7 +564,8 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 .pm-item b { font-size: 14px; } .pm-item small { font-size: 11px; color: var(--text-dim); }
 
 /* ---------- information card ---------- */
-.infocard { gap: 4px; padding: 14px 16px; }
+.infocard { gap: 4px; padding: 14px 16px; max-height: calc(100vh - 90px); transition: left .25s, top .25s; }
+@media (max-width: 900px) { .infocard { left: 50%; top: 80px; transform: translateX(-50%); } }
 .infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
 .ic-role { font-size: 13px; font-weight: 600; }
 .ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }

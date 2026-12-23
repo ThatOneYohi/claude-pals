@@ -36,9 +36,6 @@ export function setupInfo({ button, card, pal }) {
       const dir = el('small', 'ic-dir', `📁 ${p.cwd}`); parts.push(dir);
       card.replaceChildren(...parts);
     }
-    const r = button.getBoundingClientRect();
-    card.style.left = `${Math.max(8, Math.min(r.left, innerWidth - card.offsetWidth - 8))}px`;
-    card.style.bottom = `${innerHeight - r.top + 8}px`;
   }
   button.onclick = (e) => { e.stopPropagation(); show(card.hidden); };
   document.addEventListener('click', (e) => { if (!card.hidden && !e.composedPath().includes(card) && !e.target.closest?.('.pet-wrap')) show(false); });   // (click another pal to see its card)

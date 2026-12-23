@@ -65,15 +65,16 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **✋ Stop** stops the task. Its conversation stays.
 - **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
 
-## 👔 The manager
-- Not sure who should do a job? Give it to the **👔 Manager** (or type \`/manager\` and the job). It hires the right pal instead of doing the work itself.
-- It looks at the job and your folder, checks online how experts do this kind of work, and picks the **model** (Haiku, Sonnet, Opus or Fable) and how hard it should think (the effort).
-- A card shows who it wants to hire, why, and the full brief. Nobody is hired before you press **Allow**. **Always let the manager hire** skips the card (\`/allowed\` takes it back).
-- The new pal starts right away and reports to you, not to the manager. If a free pal already fits the job, the manager gives it to that one.
-- The job is done in the folder of the pal you had selected, or the one in the folder box.
+## 👉 The manager
+- Not sure who should do a job? Click the **pointing hand** in the bottom left corner (in a small window: the **👉 Manager** button), or type \`/manager\` and the job.
+- It looks at the job and the folder, checks online how experts do this kind of work, and proposes **one to three pals**. Each one says what it would do, why, and which **model** and effort it uses. More 💸 means a more expensive model.
+- Open **See or change the prompt** to read exactly what the pal will be told. You can edit it, and change the model and effort.
+- Press **🤝 Hire** on the one you like. It hops into the yard and starts right away. Nobody is hired without you.
+- You can close the panel while it looks: a number on the hand tells you when it is done.
+- The search itself uses a small amount of your Claude plan. The panel shows how much, at API prices.
 
 ## 🪪 Information card
-- **🪪 Card** shows a pal's **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
+- Select a pal and click **🪪 Card**: a card next to it shows its **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
 - It also shows the model, how many jobs it did and since when it is here. Leave the card open and click another pal to compare.
 - Side questions (\`/btw\`) and helpers count too. Job titles and \`/summarize\` do not.
 
@@ -90,6 +91,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the bubble to jump to it in the Log.
 - \`/mcp\` lists the MCP servers a pal can use.
 - \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
+- \`/manager job\` asks the manager to find someone for a job.
 - \`/explain\` calls me. \`/summarize\` collects what was done today.
 
 ## 🏖️ Burn-out and vacations
