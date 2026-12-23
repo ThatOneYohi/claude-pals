@@ -9,7 +9,7 @@ body {
   color: var(--text); overflow: hidden; user-select: none;
   background: var(--backdrop) center / cover no-repeat, linear-gradient(var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-low) 70%);
 }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 input { background: var(--panel); }
 button { cursor: pointer; }
 
@@ -181,10 +181,16 @@ button { cursor: pointer; }
 .chip:hover { background: var(--chip-hover); }
 .chip.danger { background: var(--bad); }
 .chip[hidden] { display: none; }
-.row { display: flex; gap: 10px; }
-.row input[type=text], .row input#prompt { flex: 1; min-width: 0; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; outline: none; background: var(--panel); }
-.row input#prompt:focus { border-color: var(--accent-2); }
-.go { border: 0; border-radius: 22px; padding: 0 24px; font-weight: 700; font-size: 17px; color: var(--on-accent); background: linear-gradient(var(--accent-light), var(--accent)); box-shadow: 0 5px 0 var(--accent-dark); }
+.row { display: flex; align-items: flex-end; gap: 10px; }
+/* the strip along the top edge of the dock: drag it to make the message box bigger (public/app.js) */
+.grip { position: absolute; top: -6px; left: 28px; right: 28px; height: 16px; border: 0; padding: 0; background: none; cursor: ns-resize; touch-action: none; }
+.grip::before { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: var(--line); }
+.grip:hover::before, .grip:focus-visible::before { background: var(--accent-2); }
+/* grows with the text up to 40vh; .sized: the height you dragged it to */
+#prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40vh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: var(--panel); }
+#prompt.sized { max-height: max(49px, calc(100vh - 420px)); }
+#prompt:focus { border-color: var(--accent-2); }
+.go { min-height: 46px; border: 0; border-radius: 22px; padding: 0 24px; font-weight: 700; font-size: 17px; color: var(--on-accent); background: linear-gradient(var(--accent-light), var(--accent)); box-shadow: 0 5px 0 var(--accent-dark); }
 .go:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
 .go:disabled { filter: grayscale(.6); opacity: .7; }
 .cwd { margin-top: 8px; display: none; align-items: center; gap: 8px; font-size: 13px; }
@@ -528,6 +534,9 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 .newline::before, .newline::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: currentColor; }
 .lognew { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); border: 0; border-radius: 16px; padding: 5px 14px; font-size: 13px; font-weight: 700; color: #fff; background: #1f78e8; box-shadow: 0 4px 12px var(--shadow); white-space: nowrap; }
 
+.cwdmenu { width: auto; }
+.cwdmenu .gm-row:focus-within { background: var(--chip); }
+.cwdmenu .gm-pick { outline: none; white-space: normal; overflow-wrap: anywhere; }
 .palmenu { width: 210px; }
 .pm-item { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; border-radius: 12px; background: none; padding: 6px 8px; text-align: left; }
 .pm-item:hover, .pm-item:focus-visible { background: var(--chip); }

@@ -5,6 +5,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Folders you used before are in a list: click **▾** next to the folder box to pick one again.
+- The message box shows your whole text: it grows while you type, and you can drag the top edge of the bottom menu upwards for more room. Option+Enter (Alt+Enter) starts a new line.
 - Unread messages: a blue number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).

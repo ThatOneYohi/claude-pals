@@ -63,7 +63,13 @@ const clients = new Set();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- saved state ----------
-let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], folders: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+// folders: where new pals were sent, newest first, to pick again in the page
+const MAX_FOLDERS = 12;
+const cleanFolders = (list) => [...new Set((Array.isArray(list) ? list : []).filter((f) => typeof f === 'string' && path.isAbsolute(f) && f !== DEFAULT_CWD))].slice(0, MAX_FOLDERS);
+const showFolders = () => state.folders.map((f) => (f === os.homedir() || f.startsWith(os.homedir() + path.sep) ? `~${f.slice(os.homedir().length)}` : f));
+const fullPath = (f) => path.resolve(String(f).replace(/^~(?=$|\/)/, os.homedir()));
+function setFolders(list) { state.folders = cleanFolders(list); persistSoon(); emit({ type: 'folders', folders: showFolders() }); }
 // journal: one line for every finished turn (what was asked, what came back), kept for a week, so /summarize can also tell about pals that are gone
 const JOURNAL_DAYS = 7, MAX_JOURNAL = 400;
 const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e && Number.isFinite(e.at) && typeof e.pal === 'string').slice(-MAX_JOURNAL)
@@ -148,6 +154,8 @@ function loadState() {
       if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!', unread: true });
       pets.set(pet.id, pet);
     }
+    // saved before folders were remembered: start with the ones your pals work in
+    state.folders = cleanFolders(Array.isArray(d.folders) ? d.folders : [...pets.values()].sort((a, b) => b.created - a.created).map((p) => p.cwd));
     console.log(`   Remembered ${pets.size} pal${pets.size === 1 ? '' : 's'} from ${STATE_FILE}`);
   } catch (e) {
     const bad = `${STATE_FILE}.corrupt-${Date.now()}`;
@@ -157,7 +165,7 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, journal: state.journal,
+  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal,
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
@@ -937,9 +945,10 @@ async function startTask(body) {
     if (isTrip(prompt)) throw fail(400, '/compact sends a pal on vacation. Pick a pal first.');
     if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
     let cwd = DEFAULT_CWD;
-    if (body.cwd) cwd = path.resolve(String(body.cwd).replace(/^~(?=$|\/)/, os.homedir()));
+    if (body.cwd) cwd = fullPath(body.cwd);
     const st = await stat(cwd).catch(() => null);
     if (!st?.isDirectory()) throw fail(400, `Folder not found: ${cwd}`);
+    if (cwd !== DEFAULT_CWD) setFolders([cwd, ...state.folders]);
     const used = new Set([...pets.values()].map((p) => p.name));
     const free = NAMES.filter((n) => !used.has(n));
     const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Pal${pets.size + 1}`;
@@ -1218,7 +1227,7 @@ const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.repl
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, look: themeInfo(),
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), look: themeInfo(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1324,9 +1333,10 @@ const server = http.createServer(async (req, res) => {
         pet[body.kind] = body.id; persistSoon(); emit({ type: 'face', petId: pet.id, eyes: pet.eyes, nose: pet.nose, mouth: pet.mouth, skin: pet.skin, hair: pet.hair, laptop: pet.laptop, book: pet.book, glass: pet.glass, hammer: pet.hammer, flash: pet.flash });
       }
       else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); }
+      else if (url.pathname === '/api/folders/forget') { const f = fullPath(body.folder); setFolders(state.folders.filter((x) => x !== f)); }
       else if (url.pathname === '/api/commands') {
         const pet = body.petId ? pets.get(body.petId) : null;
-        let cwd = pet ? pet.cwd : body.cwd ? path.resolve(String(body.cwd).replace(/^~(?=$|\/)/, os.homedir())) : DEFAULT_CWD;
+        let cwd = pet ? pet.cwd : body.cwd ? fullPath(body.cwd) : DEFAULT_CWD;
         if (!(await stat(cwd).catch(() => null))?.isDirectory()) cwd = DEFAULT_CWD;
         out = { cwd, commands: await listCommands(cwd) };
       }
