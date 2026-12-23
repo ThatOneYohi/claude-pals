@@ -8,7 +8,7 @@
 export const TOUR = [
   { text: "Hi! I'm your **guide**! 🐾 Every pal in this yard is a real Claude Code session, working in a folder on your computer. Come, I'll show you around!", demo: 'wave' },
   { at: '#form', text: 'It all starts here. Type a task, press **Go!** and a pal gets to work. You can paste or drop a **screenshot** here too.', demo: 'type', type: ['Fix the login bug', 'Tidy up my downloads folder'] },
-  { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder, and its look is a surprise. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
+  { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder (**▾** lists the ones you used before), and its look is a surprise. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
   { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
   { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and **✋ Stop** ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
@@ -33,10 +33,11 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 
 ## 🐶 Pals and tasks
 - Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
-- In **New pal** mode you can pick the **folder** the pal works in, and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
+- In **New pal** mode you can pick the **folder** the pal works in (**▾** lists the folders you used before, **×** takes one off the list), and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
 - Click a pal to select it and open its **📜 Log**: the whole conversation, with answers shown as Markdown.
 - When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
+- The message box grows while you type. Want more room? **Drag the top edge** of the menu upwards, or click it to switch between big and small. **Option+Enter** (Alt+Enter) starts a new line.
 - Paste or drop a screenshot into the box to send a picture along with your message.
 
 ## 👀 What a pal is doing
