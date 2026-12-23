@@ -1,0 +1,31 @@
+# How it works
+
+A small Node server runs Claude Code in the background and shows each session as a pal on a web page.
+
+```
+page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  claude -p  (one per working pal)
+                <-- /events ---------             <-- JSON lines on stdout --
+```
+
+## The parts
+- `server.mjs`: serves the page, runs Claude Code, keeps the pals and saves them.
+- `rules.mjs`: decides which commands can get an "Always allow" rule, and which ones a rule covers.
+- `themes.mjs`: finds theme files and notices changes.
+- `guide.mjs`: the text of `/explain`.
+- `public/`: the page. `app.js` runs it, `pet.js` draws the pals, `md.js` shows Markdown. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `launch.sh`: starts and stops the server on a Mac.
+
+## What happens when you send a task
+1. The page posts it to `/api/task`. The server starts `claude -p` in the pal's folder, continuing its earlier session if it has one.
+2. Claude reports each step as a line of JSON. The server turns it into an event, and every open page gets it through `/events`.
+3. If Claude needs permission, the question becomes a card. Your answer goes back on the same stdin, so stdin stays open until the task ends.
+4. Pals and chats are saved to `state.json` in the data folder.
+
+## Why it is like this
+- **The prompt is sent as JSON on stdin**, so it can never be read as a command-line flag.
+- **`/btw` asks a throw-away copy of the session**, so the real task isn't disturbed. It starts Claude with the same settings, because the saved conversation (the prompt cache) is only reused when they are identical.
+- **"Always allow" is strict on purpose.** A command that can't be read with certainty is never offered a rule, so it keeps asking.
+- **Desktop alerts come from the server, not the browser**, so they work with the browser hidden or closed.
+- **`md.js` never uses `innerHTML`**, so nothing a pal writes or quotes can add code to the page.
+- **The server only listens on `127.0.0.1`**, needs the token for data and actions, and checks where requests come from, so other websites can't control your pals.
+- **`/explain` is written by hand**, so it costs nothing and is always the same.

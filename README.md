@@ -1,6 +1,6 @@
 # 🐾 Claude Pals
 
-A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, nothing leaves your machine except what Claude Code itself sends.
+A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (the page also loads its font from Google Fonts).
 
 ## Let your AI set it up
 Paste this into Claude Code, or any AI assistant that can run commands on your computer:
@@ -38,36 +38,23 @@ Don't change the app's code or my other Claude Code settings.
 cd claude-pals
 node server.mjs
 ```
-It prints a link with a private token, like `http://localhost:4747/?t=…`. Open it. (Bookmark it: the token is new each start, unless you set `PET_TOKEN`.)
+It prints a link with a private token, like `http://localhost:4747/?t=…`. Open it. The token is new each start, unless you set `PET_TOKEN`.
 
-On a Mac, `./launch.sh` starts it in the background and opens the page; `./launch.sh stop` stops it.
+On a Mac, `./launch.sh` starts it in the background and opens the page; `./launch.sh stop` stops it. It keeps the same link every time, so you can bookmark it.
 
-## Settings (environment variables, or lines in `~/.claude-pals/config` when you use `launch.sh`)
-- `PET_MODE`: `auto` (default: Claude's auto mode decides what is safe, you only see what it blocks), `ask` (strict: everything except reading asks you with Allow / No buttons), `edits`, `readonly`. If your Claude account has no auto mode and pals fail to start, use `PET_MODE=ask`.
-- `PET_CWD`: the default folder for new pals (default: your home folder)
-- `PORT`: default 4747
-
-Pals, chats and "always allow" rules are saved in `~/.claude-pals`.
-
-## Themes
-Click **🎨 Theme** to switch between Meadow, Night, Beach and Autumn. A theme is one `.css` file, so making your own takes no code:
-
-1. Copy [`themes/meadow.css`](themes/meadow.css) (it lists every setting) to `~/.claude-pals/themes/my-theme.css`.
-2. Change the name in its first line, `/* Theme: My theme */`, and any colours you like. You can delete the lines you don't change.
-3. Pick it in the 🎨 menu.
-
-Save or replace the file and the open page changes by itself, with no restart. Your themes stay when you update the app. A file with the same name as a built-in theme (like `night.css`) is used instead of it.
-
-For a picture in the sky, put it in the same folder and set `--backdrop: url('/themes/my-picture.jpg');`.
-
-Only use theme files from people you trust: a theme can change or hide anything on the page, including the Allow / No buttons.
+## Learn more
+- **Everything the app can do:** type `/explain` in the box and a guide pal tells you.
+- [Settings](docs/settings.md): how pals ask for permission, the default folder, the port.
+- [Themes](docs/themes.md): switch the look, or make your own.
+- [How it works](docs/how-it-works.md): for people who want to change the code.
+- [What changed](CHANGELOG.md)
 
 ## Good to know
 - Desktop alerts and the Terminal button work on macOS only. Everything else works on any system with Node.
-- Type `/explain` in the box and a guide pal tells you everything it can do.
+- Pals, chats and "always allow" rules are saved in `~/.claude-pals`.
 
 ## Contributing
-Ideas, bug reports and fixes are welcome. Open an issue, or fork the repo and send a pull request. Contributions are shared under the same license as the project.
+Ideas, bug reports and fixes are welcome. Open an issue, or fork the repo and send a pull request. The working rules, for people and AI assistants, are in [AGENTS.md](AGENTS.md). Contributions are shared under the same license as the project.
 
 ## License
 Copyright (c) 2026 ThatOneYohi. Free to use, change and share for noncommercial purposes under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use needs separate permission from the copyright holder.
