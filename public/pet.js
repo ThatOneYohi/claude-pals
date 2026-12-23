@@ -428,6 +428,7 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
 
       ${wear('skin', 's')}
       <g class="look"><g class="blink">${wear('eyes', 'e')}</g></g>
+      <g class="p-lids"><path d="M51.5 97 A18.5 21.5 0 0 1 88.5 97 Z" class="${look.panda ? 'hair' : 'fur'} ol"/><path d="M58 120 Q70 127 82 120" fill="none" stroke="#6b5a8e" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round"/><path d="M111.5 97 A18.5 21.5 0 0 1 148.5 97 Z" class="${look.panda ? 'hair' : 'fur'} ol"/><path d="M118 120 Q130 127 142 120" fill="none" stroke="#6b5a8e" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round"/></g>
 
       <ellipse cx="47" cy="115" rx="11" ry="6.5" fill="#ff8fb0" opacity=".55"/><ellipse cx="153" cy="115" rx="11" ry="6.5" fill="#ff8fb0" opacity=".55"/>
       ${whiskers}${freckles}
@@ -455,6 +456,7 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
       <g class="hat hat-halo"><ellipse cx="100" cy="20" rx="34" ry="9" fill="none" stroke="#ffd04d" stroke-width="7"/><ellipse cx="100" cy="20" rx="34" ry="9" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" transform="translate(0 -1.5)"/></g>
       <g class="hat hat-sprout"><path d="M100 34 Q100 18 98 8" stroke="#3f9a45" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M98 12 C76 14 66 -2 72 -12 C88 -12 98 -2 98 12 Z" fill="#6fd36f" class="ol"/><path d="M99 14 C120 14 132 0 126 -10 C110 -10 99 0 99 14 Z" fill="#8be08b" class="ol"/></g>
       <g class="hat hat-glasses"><circle cx="70" cy="96" r="22" fill="#cdeeff" fill-opacity=".22" stroke="#2a2233" stroke-width="4"/><circle cx="130" cy="96" r="22" fill="#cdeeff" fill-opacity=".22" stroke="#2a2233" stroke-width="4"/><path d="M92 94 Q100 87 108 94" stroke="#2a2233" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M48 92 L36 88 M152 92 L164 88" stroke="#2a2233" stroke-width="4" stroke-linecap="round"/><path d="M58 86 q6 -6 14 -6" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/></g>
+      <g class="p-shades"><path d="M46 84 H154" stroke="#2a2233" stroke-width="5" stroke-linecap="round"/><path d="M48 84 H93 Q93 114 71 114 Q49 114 48 84Z M107 84 H152 Q151 114 129 114 Q107 114 107 84Z" fill="#2f2a45" class="ol"/><path d="M58 91 l9 0 M117 91 l9 0" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></g>
     </g>
     <!-- arms are drawn over the head so a raised or waving arm is never hidden behind the face -->
     <g class="arms arms-f">${arm('L')}${arm('R')}</g>
@@ -465,6 +467,17 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
       <ellipse cx="180" cy="-12" rx="22" ry="15" fill="#fff" class="ol"/>
       <g class="dots" fill="#2a2233"><circle cx="170" cy="-12" r="3"/><circle cx="180" cy="-12" r="3"/><circle cx="190" cy="-12" r="3"/></g>
     </g>
+    <g class="prop p-burnout">
+      <g fill="#b9b4c6" stroke="#2a2233" stroke-width="2.4"><path class="puff" d="M70 14 q-10 -2 -7 -11 q3 -8 11 -5 q7 -7 13 1 q8 3 3 11 q-6 7 -20 4Z"/><path class="puff b" d="M102 6 q-9 -2 -6 -10 q3 -7 10 -4 q7 -6 12 1 q7 3 2 10 q-6 6 -18 3Z"/><path class="puff c" d="M126 18 q-8 -2 -5 -9 q3 -6 9 -4 q6 -5 11 1 q6 3 2 9 q-6 6 -17 3Z"/></g>
+      <path class="sweat" d="M162 58 q-9 13 0 18 q9 -5 0 -18Z" fill="#7fd0ff" stroke="#2a2233" stroke-width="2.4" stroke-linejoin="round"/>
+    </g>
+    <g class="prop p-vacation">
+      <g class="sun"><path d="M176 -20 V28 M152 4 H200 M159 -13 L193 21 M193 -13 L159 21" stroke="#ffb21e" stroke-width="4" stroke-linecap="round"/></g><circle cx="176" cy="4" r="13" fill="#ffd94d" class="ol"/>
+      <path d="M166 192 v-7 q0 -4 4 -4 h12 q4 0 4 4 v7" fill="none" stroke="#2a2233" stroke-width="4"/><rect x="152" y="191" width="48" height="37" rx="6" fill="#ff7a6b" class="ol"/><path d="M163 192 v35 M189 192 v35" stroke="#2a2233" stroke-opacity=".35" stroke-width="4"/><circle cx="176" cy="209" r="6" fill="#ffd94d" stroke="#2a2233" stroke-width="2"/>
+      <rect x="27" y="148" width="146" height="50" rx="8" fill="#e9b872" class="ol"/>
+      <text class="sign" x="100" y="169">Off to vacation,</text><text class="sign" x="100" y="188">be back soon!</text>
+    </g>
+    <g class="prop p-fresh"><g stroke="#2a2233" stroke-width="2"><circle cx="66" cy="150" r="7" fill="#ff8fc0"/><circle cx="76" cy="160" r="7" fill="#ffd04d"/><circle cx="88" cy="167" r="7" fill="#fff"/><circle cx="100" cy="169" r="7" fill="#ff8fc0"/><circle cx="112" cy="167" r="7" fill="#7fd8ff"/><circle cx="124" cy="160" r="7" fill="#ffd04d"/><circle cx="134" cy="150" r="7" fill="#ff8fc0"/></g><path class="twinkle " d="M24 27 Q24 40 37 40 Q24 40 24 53 Q24 40 11 40 Q24 40 24 27Z" fill="#ffe45c" stroke="#2a2233" stroke-width="2" stroke-linejoin="round"/><path class="twinkle b" d="M178 9 Q178 24 193 24 Q178 24 178 39 Q178 24 163 24 Q178 24 178 9Z" fill="#ffe45c" stroke="#2a2233" stroke-width="2" stroke-linejoin="round"/><path class="twinkle c" d="M186 110 Q186 120 196 120 Q186 120 186 130 Q186 120 176 120 Q186 120 186 110Z" fill="#ffe45c" stroke="#2a2233" stroke-width="2" stroke-linejoin="round"/><path class="twinkle b" d="M14 118 Q14 128 24 128 Q14 128 14 138 Q14 128 4 128 Q14 128 14 118Z" fill="#ffe45c" stroke="#2a2233" stroke-width="2" stroke-linejoin="round"/></g>
     <g class="prop p-wait">
       <circle cx="166" cy="6" r="17" fill="#fff" class="ol"/>
       <g stroke="#2a2233" stroke-width="2.2" stroke-linecap="round"><path d="M166 -6 v3 M166 15 v-3 M154 6 h3 M178 6 h-3"/></g>

@@ -72,7 +72,7 @@ let selected = null;
 let groups = [];   // [{id, name, color}]: pals in the same group stand (and sleep) together; a pal's group id is p.group
 const ACTION_TEXT = {
   idle: '', read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online',
-  think: '💭 Thinking', cheer: '🎉 All done!', oops: '😵 Oops!', sleep: '💤 Napping', ask: '🙋 Needs your OK', wait: '⏳ Waiting on',
+  think: '💭 Thinking', cheer: '🎉 All done!', oops: '😵 Oops!', sleep: '💤 Napping', ask: '🙋 Needs your OK', wait: '⏳ Waiting on', vacation: '🏖️ On vacation', fresh: '✨ All refreshed!',
 };
 let serverMode = 'ask';
 
@@ -237,17 +237,18 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   wrap.innerHTML = `
     ${kid ? '' : '<div class="bubble"></div>'}
     <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}">${petSVG(look, `p${svgN++}`)}</div>
-    <div class="label"><span class="name"></span><br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button>'}</div>
+    <div class="label"><span class="name"></span><br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button>'}</div>
     ${kid ? '' : '<div class="kids"></div>'}`;
   const el = wrap.querySelector('.pet');
   for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
   wrap.querySelector('.name').textContent = name;
 
   const p = { id, name, role: '', roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
-    kidsBox: wrap.querySelector('.kids'), group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
+    kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
   pets.set(id, p);
   (kid ? parent.kidsBox : $('yard')).appendChild(wrap);
   p.roleEl?.addEventListener('click', (e) => { e.stopPropagation(); editRole(p); });
+  p.vacEl?.addEventListener('click', (e) => { e.stopPropagation(); giveVacation(p); });
   p.bubble?.addEventListener('click', (e) => { e.stopPropagation(); select(p); openLog(); });
   if (!kid) {
     wrap.addEventListener('click', () => { select(p); poke(p); if ($('shop').hidden) openLog(); else logFocus = null; });
@@ -285,9 +286,39 @@ function editRole(p) {
   p.roleEl.replaceWith(input); input.focus(); input.select();
 }
 
+// ---------- burn-out and vacations ----------
+// When a pal's memory (Claude's context) is nearly full it looks burnt out and shows this button. The vacation is /compact.
+const SIGNS = [['Off to vacation,', 'be back soon!'], ['Out of office,', 'recharging…'], ['At the beach,', 'be right back!'], ['Gone fishing,', 'back in a bit!']];
+function showMemory(p, m) {
+  p.tired = !!m.tired;
+  p.el.toggleAttribute('data-tired', p.tired);
+  p.vacEl.hidden = !p.tired; p.vacEl.disabled = !!m.booked;
+  p.vacEl.querySelector('b').textContent = m.booked ? '🧳 Vacation booked' : '🏖️ Give vacation';
+  p.vacEl.querySelector('small').textContent = m.booked ? 'leaves after this task' : `compact · memory ${m.full}% full`;
+  p.vacEl.title = m.booked ? '' : `${p.name}'s memory is ${m.full}% full. A vacation sums up the conversation (/compact) to make room.`;
+  if (p.house) p.house.querySelector('.house-z').textContent = p.tired ? '🥵' : '💤';
+  if (p.action === 'idle') setAction(p, 'idle');                               // the status line says so too
+}
+async function giveVacation(p) {
+  p.vacEl.disabled = true;
+  try { await api('/api/task', { petId: p.id, prompt: '/compact' }); }          // the server's events do the rest
+  catch (e) { toast(e.message); p.vacEl.disabled = false; }
+}
+function leaveForVacation(p) {
+  const sign = SIGNS[Math.floor(Math.random() * SIGNS.length)];
+  p.el.querySelectorAll('.p-vacation .sign').forEach((t, i) => { t.textContent = sign[i]; });
+  p.busy = true; p.vacEl.hidden = true; p.bubble.classList.remove('show');
+  setAction(p, 'vacation');
+}
+function glow(p) {                                                             // the holiday glow (sparkles and a flower garland) lasts a little while
+  clearTimeout(p.glowTimer);
+  p.el.toggleAttribute('data-fresh', true); floatUp(p, '✨', 4);
+  p.glowTimer = setTimeout(() => p.el.removeAttribute('data-fresh'), 60_000);
+}
+
 function removePet(p) {
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
-  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer);
+  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
   p.house?.remove(); p.house = null; layoutHomes();
   for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
   p.wrap.classList.add('leaving');
@@ -306,7 +337,7 @@ function setAction(p, action, detail = '') {
   if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
   p.action = action; p.detail = detail;
   p.el.dataset.action = action;
-  const text = ACTION_TEXT[action] || '';
+  const text = ACTION_TEXT[action] || (action === 'idle' && p.tired ? '🥵 Burnt out' : '');
   p.status.textContent = text ? (detail ? `${text} ${clip(detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
   if (!p.kid) scheduleSleep(p);
@@ -330,7 +361,7 @@ function goHome(p) {
   if (p === selected) renderDock();
   const h = document.createElement('button');
   h.type = 'button'; h.className = 'house'; h.dataset.species = p.look.species;
-  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">💤</span><span class="house-name"></span><span class="house-role" hidden></span>`;
+  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">${p.tired ? '🥵' : '💤'}</span><span class="house-name"></span><span class="house-role" hidden></span>`;
   h.querySelector('.house-name').textContent = p.name;
   houseRole(p, h);
   const head = h.querySelector('.house-pet');
@@ -592,7 +623,6 @@ function renderDock() {
   $('stopBtn').hidden = !(hasSel && selected.busy);
   $('homeBtn').hidden = !hasSel;
   $('groupBtn').hidden = !hasSel;
-  if (hasSel) { const g = groupOf(selected); $('groupBtn').textContent = g ? `🗂️ ${g.name}` : '🗂️ Group'; $('groupBtn').style.setProperty('--g', g?.color || ''); $('groupBtn').classList.toggle('ingroup', !!g); }
   $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
   $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
   if (!hasSel || selected !== homeFor) resetHome();
@@ -704,6 +734,8 @@ async function send(now = false) {
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
     else if (r.mcp) { select(p); $('logpanel').hidden = false; $('shop').hidden = true; renderLog(); }   // /mcp is just a list: the answer lands in the Log
+    else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
+    else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
     else if (r.queued) say(p, r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
     else {
       p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…';
@@ -1164,7 +1196,7 @@ const handlers = {
       const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit });
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
-      applyFace(p, sp); showRole(p, sp.role); p.group = sp.group || '';
+      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
       p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       if (sp.busy) {
         setAction(p, sp.last?.action || 'think', sp.last?.detail || '');
@@ -1174,7 +1206,7 @@ const handlers = {
       } else if (isNew) {
         if (now - sp.lastActive > 10 * 60_000) p.sleepSince = sp.lastActive + 10 * 60_000;   // (it fell asleep back then)
         setAction(p, now - sp.lastActive > 10 * 60_000 ? 'sleep' : 'idle');
-      } else if (['think', 'read', 'search', 'edit', 'run', 'web'].includes(p.action)) setAction(p, 'idle');
+      } else if (['think', 'read', 'search', 'edit', 'run', 'web', 'vacation'].includes(p.action)) setAction(p, 'idle');
       p.queued = sp.queued || [];
       if (sp.busy) {
         for (const t of p.pending?.keys() || []) untrackTool(p, t);
@@ -1183,6 +1215,7 @@ const handlers = {
         for (const t of own) if (t !== slow) trackTool(p, t.id, t.detail);
         if (slow) setAction(p, 'wait', slow.detail || '');
         else settleWait(p);
+        if (sp.away) leaveForVacation(p);
       }
       p.asks = sp.asks || []; renderAsk(p);
       p.locks = sp.locks || []; renderLocks(p);                                   // questions still waiting for you
@@ -1227,6 +1260,9 @@ const handlers = {
     arrangeGroups(); renderGroupMenu(); renderDock();
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
+  memory(ev) { const p = owner(ev); if (p) showMemory(p, ev); },
+  vacation(ev) { const p = owner(ev); if (p) leaveForVacation(p); },
+  back(ev) { const p = owner(ev); if (!p) return; p.vacEl.hidden = !p.tired; if (ev.ok) glow(p); if (p.action === 'vacation') setAction(p, 'think'); },
   retired(ev) { const p = owner(ev); if (p) removePet(p); },
   log(ev) { const p = owner(ev); if (!p) return; p.log.push(ev.entry); if (p.log.length > 200) p.log.shift(); if (p === selected) renderLog(); },
   init() {},
@@ -1274,14 +1310,19 @@ const handlers = {
     p.busy = false; p.lastActive = Date.now(); p.asks = []; renderAsk(p); p.queued = [];
     if (p.locks.length) renderLocks(p);                                       // the Run buttons wake up now
     for (const t of [...(p.pending?.keys() || [])]) untrackTool(p, t);
-    if (ev.ok || !ev.stopped) {                                                // waiting on you now (a result, a question, or a problem)
+    if (!ev.trip && (ev.ok || !ev.stopped)) {                                                // waiting on you now (a result, a question, or a problem)
       const t = (ev.text || '').replace(/\s+/g, ' ').trim();
       const asking = ev.ok && /\?["')\]]*$/.test(t);
       notify(ev.ok ? (asking ? `❓ ${p.name} has a question` : `✅ ${p.name} is done`) : `⚠️ ${p.name} ran into a problem`,
         clip(asking ? t.slice(-160) : t, 140) || 'Take a look!', { tag: `done-${p.id}`, pal: p });
     }
     for (const k of [...pets.values()].filter((q) => q.parent === p)) { k.wrap.remove(); pets.delete(k.id); }
-    if (ev.ok) {
+    if (ev.trip) {                                                             // back from a vacation: that is not a task, so no coins
+      notify(ev.ok ? `🌴 ${p.name} is back from vacation` : `⚠️ ${p.name} could not go on vacation`, ev.text || 'All refreshed and ready for more!', { tag: `done-${p.id}`, pal: p });
+      if (ev.ok) { addJoy(10); persist(); }
+      setAction(p, ev.ok ? 'fresh' : 'oops');
+      say(p, ev.ok ? "I'm back, and I feel brand new! 🌴" : `Oh no, my vacation did not work out: ${ev.text}`, 12_000);
+    } else if (ev.ok) {
       addXp(ev.reward.xp, ev.reward.coins); addJoy(10); save.tasks++; persist();
       setAction(p, 'cheer'); floatUp(p, '⭐', 3); floatUp(p, '🪙', 2);
       let text = ev.text || 'All done!';
@@ -1294,7 +1335,7 @@ const handlers = {
       say(p, `Oh no… ${ev.text || 'Something went wrong.'}`, 20_000);
     }
     renderStats(); renderDock();
-    setTimeout(() => { if (!p.busy && (p.action === 'cheer' || p.action === 'oops')) setAction(p, 'idle'); }, 3600);
+    setTimeout(() => { if (!p.busy && ['cheer', 'oops', 'fresh'].includes(p.action)) setAction(p, 'idle'); }, ev.trip ? 7000 : 3600);
   },
 };
 

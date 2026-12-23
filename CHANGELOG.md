@@ -5,6 +5,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
+- A setting for when that happens: [`PET_TIRED`](docs/settings.md).
 - `/explain` is now a live tour: the guide pal hops around the page, lights up each part and shows how it works. The full text is still in its Log.
 - Separate pages for [settings](docs/settings.md), [themes](docs/themes.md) and [how it works](docs/how-it-works.md), so the README stays short.
 - Themes: Meadow, Night, Beach and Autumn, or your own `.css` file. Open pages update when a theme file changes.
@@ -13,6 +15,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed

@@ -28,13 +28,13 @@ import { petSVG, LOOKS, lookVars } from './pet.js';
 const q = new URLSearchParams(location.search);
 if (q.has('still')) document.body.classList.add('still');
 const big = q.has('big');
-const ACTIONS = ['idle', 'read', 'run', 'edit', 'search', 'web', 'think', 'ask', 'cheer', 'oops', 'sleep', 'wait'];
+const ACTIONS = ['idle', 'read', 'run', 'edit', 'search', 'web', 'think', 'ask', 'cheer', 'oops', 'sleep', 'wait', 'burnout', 'vacation', 'fresh'];
 const HATS = ['none', 'bow', 'party', 'top', 'crown', 'wizard', 'flowers', 'glasses', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout'];
 const OUTFITS = ['dress', 'overalls', 'sailor', 'apron', 'hoodie', 'raincoat', 'tutu', 'cape'];
 let n = 0;
 const pet = (look, action, hat = 'none') => {
   const d = document.createElement('div'); d.className = 'cell';
-  d.innerHTML = `<div class="pet" data-action="${action}" data-species="${look.species}">${petSVG(look, 'g' + n++)}</div>`;
+  d.innerHTML = `<div class="pet" data-action="${action === 'burnout' ? 'idle' : action}"${action === 'burnout' ? ' data-tired' : action === 'fresh' ? ' data-fresh' : ''} data-species="${look.species}">${petSVG(look, 'g' + n++)}</div>`;
   const el = d.firstChild; for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
   if (look.boy) el.dataset.outfit = 'tee';
   const lab = document.createElement('div'); lab.textContent = action; d.append(lab);
