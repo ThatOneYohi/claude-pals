@@ -4,6 +4,7 @@ import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { setupInfo } from './info.js';
 import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
@@ -561,6 +562,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
@@ -639,7 +641,7 @@ function renderDock() {
   $('modeContinue').title = hasSel ? `Folder: ${selected.cwd}` : '';   // (it used to be squeezed in next to the chips)
   $('stopBtn').hidden = !(hasSel && selected.busy);
   $('homeBtn').hidden = !hasSel;
-  $('groupBtn').hidden = !hasSel;
+  $('groupBtn').hidden = !hasSel; $('infoBtn').hidden = !hasSel; drawInfo();
   showCount($('logCount'), hasSel ? unreadOf(selected).length : 0);
   $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
   $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
@@ -788,6 +790,7 @@ async function send(now = false, asNew = false) {                               
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
+    else if (r.manager) { select(p); setMode('continue'); $('prompt').focus(); }
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
@@ -925,6 +928,8 @@ $('notifyBtn').onclick = async () => {
   set(true); toast('🔔 Alerts on');
   try { const n = new window.Notification('🔔 Alerts are on', { body: "I'll ping you when a pal needs your OK or is waiting for you.", icon: '/icon.png' }); setTimeout(() => n.close(), 5000); } catch {}
 };
+$('managerBtn').onclick = () => api('/api/task', { prompt: '/manager', petId: mode === 'continue' ? selected?.id : undefined, cwd: mode === 'new' ? $('cwd').value.trim() || undefined : undefined })
+  .then((r) => { select(pets.get(r.petId)); setMode('continue'); $('prompt').focus(); }).catch((e) => toast(e.message));
 $('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
 $('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
@@ -1438,7 +1443,7 @@ const handlers = {
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
       applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
-      p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
+      p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       if (sp.busy) {
         setAction(p, sp.last?.action || 'think', sp.last?.detail || '');
         const live = new Set(sp.kids.map((k) => k.id));
@@ -1504,6 +1509,7 @@ const handlers = {
     arrangeGroups(); renderGroupMenu(); renderDock();
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
+  info(ev) { const p = owner(ev); if (p) p.info = ev.info; },                   // (the dock is redrawn after every event, and the card with it)
   memory(ev) { const p = owner(ev); if (p) showMemory(p, ev); },
   vacation(ev) { const p = owner(ev); if (p) leaveForVacation(p); },
   back(ev) { const p = owner(ev); if (!p) return; p.vacEl.hidden = !p.tired; if (ev.ok) glow(p); if (p.action === 'vacation') setAction(p, 'think'); },

@@ -5,6 +5,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- A manager: give it a job with **👔 Manager** or `/manager`, and it hires a pal for it. It checks online how to approach the work, picks the model and effort, and writes the brief. You approve every hire.
+- An information card per pal (**🪪 Card**): how full its memory is, and its salary, the tokens it used and what they would cost at API prices.
 - Pals can message each other. Ask one to check something with another ("ask Biscuit what the API returns"), and they throw paper planes across the yard. You approve the first message between two pals, both Logs show everything, and they pause after 10 messages until you say something.
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.

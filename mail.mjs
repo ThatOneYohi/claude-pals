@@ -1,8 +1,10 @@
-// How pals talk to each other: a tiny MCP server with two tools, answered by server.mjs on /mcp.
+import { HIRE } from './manager.mjs';
+
+// How pals talk to each other: a tiny MCP server with two tools (and hire_pal, only for the manager), answered by server.mjs on /mcp.
 // Only the protocol and the words live here. Who may write to whom, and the delivery, is up to server.mjs.
 
 export const SERVER = 'pals';
-export const LIST_TOOL = `mcp__${SERVER}__list_pals`, SEND_TOOL = `mcp__${SERVER}__message_pal`;
+export const LIST_TOOL = `mcp__${SERVER}__list_pals`, SEND_TOOL = `mcp__${SERVER}__message_pal`, HIRE_TOOL = `mcp__${SERVER}__${HIRE.name}`;
 
 const INSTRUCTIONS = 'You are one of several "pals": separate Claude Code sessions that share a yard and one user. '
   + 'list_pals shows who else is there. message_pal sends one of them a message. Use it when the user asks you to involve another pal, or when another pal clearly knows something you need. Pals help each other out: the user approved that they talk.';
@@ -20,19 +22,20 @@ export const wrapMail = (from, text) => `[Message from ${from}, another pal (a s
   + `${from} only sees what you send with the message_pal tool (to: "${from}"), not your normal answer. Reply only if a reply is useful.]\n\n${text}`;
 
 // Answers one JSON-RPC message. Returns null when it needs no answer (a notification).
-// pals: { list(): string, send(to, message): string }. An error they throw goes back to Claude as a failed tool call.
+// pals: { list(): string, send(to, message): string, hire?(args): string }. An error they throw goes back to Claude as a failed tool call.
 export function answerRpc(msg, pals) {
   if (!msg || typeof msg !== 'object' || msg.id === undefined || msg.id === null) return null;
   const reply = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
   switch (msg.method) {
     case 'initialize': return reply({ protocolVersion: String(msg.params?.protocolVersion || '2025-06-18'), capabilities: { tools: {} }, serverInfo: { name: SERVER, version: '1.0.0' }, instructions: INSTRUCTIONS });
     case 'ping': return reply({});
-    case 'tools/list': return reply({ tools: TOOLS });
+    case 'tools/list': return reply({ tools: pals.hire ? [...TOOLS, HIRE] : TOOLS });
     case 'tools/call': {
       const { name, arguments: a = {} } = msg.params || {};
       const say = (text, isError = false) => reply({ content: [{ type: 'text', text }], isError });
       try {
         if (name === 'list_pals') return say(pals.list());
+        if (name === HIRE.name && pals.hire) return say(pals.hire(a));
         if (name === 'message_pal') return say(pals.send(String(a.to ?? ''), String(a.message ?? '').trim()));
       } catch (e) { if (!e.status) console.error(e); return say(e.status ? e.message : 'Something went wrong.', true); }
       return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `Unknown tool: ${name}` } };

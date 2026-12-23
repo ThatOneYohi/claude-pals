@@ -65,6 +65,18 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **✋ Stop** stops the task. Its conversation stays.
 - **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
 
+## 👔 The manager
+- Not sure who should do a job? Give it to the **👔 Manager** (or type \`/manager\` and the job). It hires the right pal instead of doing the work itself.
+- It looks at the job and your folder, checks online how experts do this kind of work, and picks the **model** (Haiku, Sonnet, Opus or Fable) and how hard it should think (the effort).
+- A card shows who it wants to hire, why, and the full brief. Nobody is hired before you press **Allow**. **Always let the manager hire** skips the card (\`/allowed\` takes it back).
+- The new pal starts right away and reports to you, not to the manager. If a free pal already fits the job, the manager gives it to that one.
+- The job is done in the folder of the pal you had selected, or the one in the folder box.
+
+## 🪪 Information card
+- **🪪 Card** shows a pal's **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
+- It also shows the model, how many jobs it did and since when it is here. Leave the card open and click another pal to compare.
+- Side questions (\`/btw\`) and helpers count too. Job titles and \`/summarize\` do not.
+
 ## ✈️ Pals helping each other
 - Pals can message each other. Just ask: "ask Biscuit what the API returns, then build the page for it". They can work in different folders.
 - You see a **paper plane** fly across the yard, and both Logs show the message with **✈️ From** or **✈️ To**.

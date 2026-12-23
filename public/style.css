@@ -561,3 +561,12 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 .pm-item > span:not(.newdot) { flex: 1; min-width: 0; }
 .pm-item b, .pm-item small { display: block; }
 .pm-item b { font-size: 14px; } .pm-item small { font-size: 11px; color: var(--text-dim); }
+
+/* ---------- information card ---------- */
+.infocard { gap: 4px; padding: 14px 16px; }
+.infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
+.ic-role { font-size: 13px; font-weight: 600; }
+.ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.infocard small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; }
+.ic-bar { flex: none; height: 14px; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; background: var(--chip); }
+.ic-bar i { display: block; height: 100%; background: #3fc88a; } .ic-bar i.warm { background: #ffb347; } .ic-bar i.hot { background: #ff6b6b; }
