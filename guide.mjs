@@ -37,6 +37,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 - Click a pal to select it and open its **📜 Log**: the whole conversation, with answers shown as Markdown.
 - When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
+- Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
 - Paste or drop a screenshot into the box to send a picture along with your message.
 
 ## 👀 What a pal is doing

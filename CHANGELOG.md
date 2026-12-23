@@ -16,6 +16,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.
 - Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
