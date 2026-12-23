@@ -53,7 +53,7 @@ export function setPlace(p) { place = p || null; update(); }                   /
 // A theme with its own picture, or with --sky-cycle: off, keeps its sky the same all day.
 export function setupSky() {
   const root = document.documentElement, sky = document.getElementById('sky');
-  const place = (el, at) => { el.style.opacity = at ? 1 : 0; if (at) { el.style.left = `${at.x}%`; el.style.top = `${at.y}%`; } };
+  const put = (el, at) => { el.style.opacity = at ? 1 : 0; if (at) { el.style.left = `${at.x}%`; el.style.top = `${at.y}%`; } };
   update = () => {
     const theme = getComputedStyle(root), setting = (name) => theme.getPropertyValue(name).trim();
     const on = setting('--sky-cycle') !== 'off' && ['', 'none'].includes(setting('--backdrop'));
@@ -64,7 +64,7 @@ export function setupSky() {
     root.style.setProperty('--time-mix', `${on ? (now.amount * 100).toFixed(1) : 0}%`);
     root.style.setProperty('--time-dim', on ? now.dim.toFixed(3) : 0);
     sky.querySelector('.stars').style.opacity = now.stars;
-    place(sky.querySelector('.sun'), now.sun); place(sky.querySelector('.moon'), now.moon);
+    put(sky.querySelector('.sun'), now.sun); put(sky.querySelector('.moon'), now.moon);
   };
   // the stars are sprinkled the same way every time
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -74,6 +74,6 @@ export function setupSky() {
   }));
   update();
   setInterval(() => update(), 20_000);
-  document.addEventListener('visibilitychange', () => update());                       // (back from sleep: catch up right away)
+  document.addEventListener('visibilitychange', () => update());                 // (back from sleep: catch up right away)
   document.addEventListener('themechange', () => update());
 }

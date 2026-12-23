@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { skyAt, sunTimes } from '../public/sky.js';
+import { setPlace, setupSky, skyAt, sunTimes } from '../public/sky.js';
 import { parsePlace, zonePlace } from '../place.mjs';
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.05, `${what}: ${a.toFixed(2)}, expected ${b.toFixed(2)}`);   // 3 minutes
@@ -46,4 +46,23 @@ test('the place comes from the setting or the time zone', (t) => {
   near(il.lat, 31.78, 'lat'); near(il.lon, 35.22, 'lon'); near(ny.lon, -74.01, 'west is minus'); near(old.lon, 88.37, 'an old zone name');
   assert.equal(zonePlace('Mars/Base', file), null);
   assert.equal(zonePlace('Asia/Jerusalem', path.join(dir, 'nope')), null, 'no list on this computer');
+});
+
+test('the page draws the sky, before and after it knows the place', (t) => {
+  const vars = {}, parts = {}, el = () => ({ style: {}, append() {} });          // just enough of a page
+  const sky = { querySelector: (q) => (parts[q] ||= el()) }, theme = { '--sky-cycle': 'on', '--backdrop': 'none' };
+  Object.assign(globalThis, {
+    document: { documentElement: { style: { setProperty: (k, v) => { vars[k] = v; } } }, getElementById: () => sky, createElement: el, addEventListener() {} },
+    getComputedStyle: () => ({ getPropertyValue: (k) => theme[k] || '' }),
+  });
+  t.after(() => { delete globalThis.document; delete globalThis.getComputedStyle; });
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: new Date(2026, 11, 21, 17, 30) });
+  setupSky();
+  assert.equal(parts['.sun'].style.opacity, 1, 'the usual times: the sun is still up at 17:30');
+  const ahead = -new Date().getTimezoneOffset() / 60;
+  setPlace({ lat: 31.78, lon: ahead * 15 });                                    // (a place in the middle of the time zone this test runs in)
+  assert.equal(parts['.sun'].style.opacity, 0, 'in December it is down by then'); assert.equal(parts['.moon'].style.opacity, 1);
+  assert.notEqual(vars['--time-mix'], '0%');
+  theme['--sky-cycle'] = 'off'; setPlace(null);
+  assert.equal(vars['--time-mix'], '0%'); assert.equal(sky.hidden, true, 'a theme can turn it off');
 });
