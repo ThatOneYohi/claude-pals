@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="sky.css">
 <link rel="stylesheet" href="shopfront.css">
+<link rel="stylesheet" href="manager.css">
 <link rel="stylesheet" href="tour.css">
 <link rel="stylesheet" href="theme-base.css">
 <link rel="stylesheet" href="__THEME__" id="theme">
@@ -46,6 +47,9 @@
 <main class="yard" id="yard"></main>
 <button class="shopfront" id="shopfront" type="button" aria-label="Shop" aria-controls="shop"></button>
 
+<button class="manager" id="manager" type="button" aria-label="Manager: find the right pal for a job" aria-controls="managerPanel" aria-expanded="false"></button>
+<section class="panel managerpanel" id="managerPanel" aria-label="Manager" hidden></section>
+
 <section class="panel shop" id="shop" hidden>
   <h3>🛍️ Shop</h3>
   <div class="shopsecs" id="shopsecs"></div>
@@ -74,12 +78,14 @@
       <button id="modeContinue" class="on" type="button">Ask <span id="selName">…</span></button>
       <button id="modeNew" type="button">✨ New pal</button>
     </div>
+    <button class="chip" id="managerBtn" type="button" title="Give the manager a job: it finds the right pals for it">👉 Manager</button>
     <span class="grow" id="where"></span>
     <button class="chip" id="notifyBtn" type="button">🔕 Alerts off</button>
     <button class="chip" id="treat" type="button" title="Costs 5 coins">🍰 Treat</button>
     <button class="chip" id="shopBtn" type="button">🎩 Shop</button>
     <button class="chip" id="themeBtn" type="button" title="Change how the page looks">🎨 Theme</button>
     <button class="chip" id="logBtn" type="button">📜 Log<span class="newdot" id="logCount" hidden></span></button>
+    <button class="chip" id="infoBtn" type="button" title="This pal's card: how full its memory is, and what it cost so far" hidden>🪪 Card</button>
     <button class="chip" id="termBtn" type="button" title="Open a normal interactive Claude in Terminal, in this pal's folder (for logging in to MCP servers and other things that need a real terminal)" hidden>⌨️ Terminal</button>
     <button class="chip" id="groupBtn" type="button" title="Put this pal in a group: pals in a group stand and sleep together" hidden>🗂️ Group</button>
     <button class="chip" id="sleepBtn" type="button" title="Send this pal to nap in its little house (click the house to see its log or wake it up). Its session stays." hidden>😴 Sleep</button>
@@ -102,6 +108,7 @@
 <div class="askdock" id="askdock" aria-live="polite"></div>
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
+<div class="gmenu infocard" id="infoCard" role="dialog" aria-label="Information card" hidden></div>
 <div class="gmenu" id="themeMenu" hidden></div>
 <div class="gmenu cwdmenu" id="cwdMenu" role="menu" aria-label="Folders you used before" hidden></div>
 <div class="gmenu palmenu" id="palMenu" role="menu" hidden></div>

@@ -249,6 +249,19 @@ button { cursor: pointer; }
 .entry.you { background: var(--msg-you); align-self: flex-end; max-width: 90%; }
 .entry.tool { background: transparent; padding: 0 6px; font-size: 12px; opacity: .65; }
 .entry.err { background: var(--bad); }
+.entry.mail { max-width: 90%; border: 2px dashed var(--line); }
+.entry.mail.in { align-self: flex-end; }
+.entry.mail b { display: block; font-size: 12px; }
+.plane { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 15; filter: drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
+.plane svg { display: block; }
+.pet[data-throw="right"] .armR { animation: throwR .65s ease-in-out !important; }
+.pet[data-throw="left"] .armL { animation: throwL .65s ease-in-out !important; }
+.pet[data-catch="right"] .armR { animation: catchR .5s ease-out !important; }
+.pet[data-catch="left"] .armL { animation: catchL .5s ease-out !important; }
+@keyframes throwR { 45% { transform: rotate(-205deg); } 70% { transform: rotate(-75deg); } }
+@keyframes throwL { 45% { transform: rotate(205deg); } 70% { transform: rotate(75deg); } }
+@keyframes catchR { 40% { transform: rotate(-115deg); } }
+@keyframes catchL { 40% { transform: rotate(115deg); } }
 
 .toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -20px); background: var(--ink); color: #fff; border-radius: 20px; padding: 8px 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: .3s; z-index: 20; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -383,10 +396,11 @@ button { cursor: pointer; }
 .btwbubble.show { transform: scale(1); }
 .btwbubble.err { background: var(--bad); }
 
-/* The Log and Shop never move. When one is open, the question cards sit to its left (they are the ones that shift, and only when you open or close a panel). */
-body:has(.log:not([hidden])) .askdock { right: 394px; }
-body:has(.shop:not([hidden])) .askdock { right: 466px; }
-body:has(.log.wide:not([hidden])) .askdock { right: min(896px, calc(100vw - 358px)); }
+/* The cards that need an answer stand next to their pal: beside.js sets where. In a small window they are one stack in the middle. */
+@media (min-width: 901px) {
+  #askdock { position: fixed; inset: 0; width: auto; max-height: none; overflow: visible; display: block; padding: 0; }
+  #askdock > .askcard { position: absolute; width: min(340px, calc(100vw - 24px)); box-sizing: border-box; transition: left .25s, top .25s; }
+}
 @media (max-width: 900px) { body:has(.log:not([hidden])) .askdock, body:has(.shop:not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { right: 50%; } }
 .lockcard { border-left-color: #a98bf0; }
 .lockcard .ask-no { background: #e6eef5; color: #47627a; box-shadow: 0 4px 0 #c3d2de; }
@@ -548,3 +562,13 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 .pm-item > span:not(.newdot) { flex: 1; min-width: 0; }
 .pm-item b, .pm-item small { display: block; }
 .pm-item b { font-size: 14px; } .pm-item small { font-size: 11px; color: var(--text-dim); }
+
+/* ---------- information card ---------- */
+.infocard { gap: 4px; padding: 14px 16px; max-height: calc(100vh - 90px); transition: left .25s, top .25s; }
+@media (max-width: 900px) { .infocard { left: 50%; top: 80px; transform: translateX(-50%); } }
+.infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
+.ic-role { font-size: 13px; font-weight: 600; }
+.ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.infocard small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; }
+.ic-bar { flex: none; height: 14px; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; background: var(--chip); }
+.ic-bar i { display: block; height: 100%; background: #3fc88a; } .ic-bar i.warm { background: #ffb347; } .ic-bar i.hot { background: #ff6b6b; }

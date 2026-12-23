@@ -5,6 +5,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
+- An information card per pal (**🪪 Card**): how full its memory is, and its salary, the tokens it used and what they would cost at API prices.
+- Pals can message each other. Ask one to check something with another ("ask Biscuit what the API returns"), and they throw paper planes across the yard. You approve the first message between two pals, both Logs show everything, and they pause after 10 messages until you say something.
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
 - The message box shows your whole text: it grows while you type, and you can drag the top edge of the bottom menu upwards for more room. Option+Enter (Alt+Enter) starts a new line.
@@ -19,6 +22,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The cards that ask for your OK stand next to their pal instead of in the top right corner.
 - The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The button in the bottom menu only shows when the window is too small for the building.
 - Helpers stand around their pal instead of in a column, and the pal gets more room so they don't cover its neighbours.
 - The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.

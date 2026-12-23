@@ -4,6 +4,10 @@ import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { setupInfo } from './info.js';
+import { setupBeside } from './beside.js';
+import { setupManager } from './manager.js';
+import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 import { setupShopfront } from './shopfront.js';
@@ -83,7 +87,7 @@ let serverMode = 'ask';
 // ---------- permission cards: the pal raises a hand and asks, you press Allow or No ----------
 function renderAsk(p) {
   const old = p.askBox; p.askBox = null;                                       // a redrawn card takes the old one's place, so the order on screen stays put
-  const place = (box) => { if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
+  const place = (box) => { box._beside = p; if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
   p.wrap.classList.toggle('asking', p.asks.length > 0);
   if (!p.asks.length) { old?.remove(); markKeyTarget(); return; }
   const a = p.asks[0];
@@ -209,7 +213,7 @@ function renderAttention() {                                                   /
 function renderLocks(p) {
   for (const el of document.querySelectorAll(`.lockcard[data-pet="${p.id}"]`)) el.remove();
   for (const l of p.locks) {
-    const box = document.createElement('div'); box.className = 'askcard lockcard'; box.dataset.pet = p.id; box.dataset.lock = l.id;
+    const box = document.createElement('div'); box.className = 'askcard lockcard'; box.dataset.pet = p.id; box.dataset.lock = l.id; box._beside = p;
     box.append(Object.assign(document.createElement('div'), { className: 'ask-title', textContent: `🔒 ${p.name} can't start /${l.skill} on its own` }));
     box.append(Object.assign(document.createElement('div'), { className: 'ask-more', textContent: 'Some skills are reserved for you to start. Press run and I will send it as your own message.' }));
     if (l.args) box.append(Object.assign(document.createElement('pre'), { className: 'ask-body', textContent: `/${l.skill} ${l.args}` }));
@@ -560,6 +564,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
@@ -638,7 +643,7 @@ function renderDock() {
   $('modeContinue').title = hasSel ? `Folder: ${selected.cwd}` : '';   // (it used to be squeezed in next to the chips)
   $('stopBtn').hidden = !(hasSel && selected.busy);
   $('homeBtn').hidden = !hasSel;
-  $('groupBtn').hidden = !hasSel;
+  $('groupBtn').hidden = !hasSel; $('infoBtn').hidden = !hasSel; drawInfo();
   showCount($('logCount'), hasSel ? unreadOf(selected).length : 0);
   $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
   $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
@@ -784,6 +789,7 @@ async function send(now = false, asNew = false) {                               
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     clearDraft(from);                                                          // (you may be typing to another pal by now)
+    if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
@@ -1014,8 +1020,14 @@ $('prompt').addEventListener('keydown', (e) => {
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
 
-// question cards and the Log share the top-right corner: when cards are showing, the Log moves over (see style.css)
-new MutationObserver(() => document.body.classList.toggle('has-asks', $('askdock').children.length > 0)).observe($('askdock'), { childList: true });
+// cards that need an answer, and the information card, stay next to their pal (beside.js)
+const placeCards = setupBeside({
+  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.homed && selected.house ? selected.house : selected.wrap }] : [])],
+  pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
+});
+const manager = setupManager({ api, toast, folder: () => (mode === 'continue' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
+  hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } } });
+new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 28}px`);
@@ -1224,6 +1236,11 @@ const LONG_MESSAGE = 700;
 function entryNode(p, en) {
   const d = document.createElement('div');
   d.className = `entry ${en.kind}`;
+  if (en.kind === 'mail') {                                                      // between two pals: say who, so it never looks like it came from you
+    d.classList.add(en.from ? 'in' : 'out');
+    d.append(Object.assign(document.createElement('b'), { textContent: en.from ? `✈️ From ${en.from}` : `✈️ To ${en.to}` }), en.text);
+    return d;
+  }
   if (en.kind !== 'pet') { d.textContent = en.text; return d; }
   d.classList.add('md');                                                         // a pal's message: show the Markdown formatting
   let frag = mdCache.get(en); if (!frag) { frag = renderMarkdown(en.text); mdCache.set(en, frag); }
@@ -1423,6 +1440,7 @@ const handlers = {
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
 
+    manager.update(ev.manager);
     const ids = new Set(ev.pets.map((p) => p.id));
     for (const p of [...pets.values()]) if (!p.kid && !ids.has(p.id)) removePet(p);
     const now = Date.now();
@@ -1432,7 +1450,7 @@ const handlers = {
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
       applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
-      p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
+      p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       if (sp.busy) {
         setAction(p, sp.last?.action || 'think', sp.last?.detail || '');
         const live = new Set(sp.kids.map((k) => k.id));
@@ -1498,6 +1516,7 @@ const handlers = {
     arrangeGroups(); renderGroupMenu(); renderDock();
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
+  info(ev) { const p = owner(ev); if (p) p.info = ev.info; },                   // (the dock is redrawn after every event, and the card with it)
   memory(ev) { const p = owner(ev); if (p) showMemory(p, ev); },
   vacation(ev) { const p = owner(ev); if (p) leaveForVacation(p); },
   back(ev) { const p = owner(ev); if (!p) return; p.vacEl.hidden = !p.tired; if (ev.ok) glow(p); if (p.action === 'vacation') setAction(p, 'think'); },
@@ -1529,6 +1548,13 @@ const handlers = {
     if (a.asks.length) { a.preAsk = { action: ev.action, text: `${ACTION_TEXT[ev.action] || ''} ${clip(ev.detail || '', 28)}`.trim() }; return; } // keep the hand up
     setAction(a, ev.action, ev.detail);
   },
+  manager(ev) { manager.update(ev.search); },
+  hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350); },
+  start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
+    const p = owner(ev); if (!p) return;
+    p.busy = true; setAction(p, 'think', '');
+  },
+  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) throwPlane(end(a), end(b)); },
   say(ev) {
     const a = actorOf(ev); if (!a) return;
     if (!a.kid) say(a, ev.text);
