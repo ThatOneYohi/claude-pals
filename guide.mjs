@@ -65,6 +65,14 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **✋ Stop** stops the task. Its conversation stays.
 - **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
 
+## ✈️ Pals helping each other
+- Pals can message each other. Just ask: "ask Biscuit what the API returns, then build the page for it". They can work in different folders.
+- You see a **paper plane** fly across the yard, and both Logs show the message with **✈️ From** or **✈️ To**.
+- The first message between two pals asks for your OK. After that those two can talk until the server restarts. **Always let pals message each other** stops the question for all pals (\`/allowed\` takes it back).
+- A message can start work for the pal that gets it, and that uses your Claude plan like any other task.
+- Two pals can send **10 messages**, then they pause until you say something to one of them. **✋ Stop** also keeps other pals from waking that pal up, until you talk to it again.
+- A pal can't approve anything for another pal: the cards still come to you. In \`readonly\` mode pals can't send messages.
+
 ## 💬 Slash commands
 Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the bubble to jump to it in the Log.

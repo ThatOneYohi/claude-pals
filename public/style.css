@@ -249,6 +249,19 @@ button { cursor: pointer; }
 .entry.you { background: var(--msg-you); align-self: flex-end; max-width: 90%; }
 .entry.tool { background: transparent; padding: 0 6px; font-size: 12px; opacity: .65; }
 .entry.err { background: var(--bad); }
+.entry.mail { max-width: 90%; border: 2px dashed var(--line); }
+.entry.mail.in { align-self: flex-end; }
+.entry.mail b { display: block; font-size: 12px; }
+.plane { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 15; filter: drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
+.plane svg { display: block; }
+.pet[data-throw="right"] .armR { animation: throwR .65s ease-in-out !important; }
+.pet[data-throw="left"] .armL { animation: throwL .65s ease-in-out !important; }
+.pet[data-catch="right"] .armR { animation: catchR .5s ease-out !important; }
+.pet[data-catch="left"] .armL { animation: catchL .5s ease-out !important; }
+@keyframes throwR { 45% { transform: rotate(-205deg); } 70% { transform: rotate(-75deg); } }
+@keyframes throwL { 45% { transform: rotate(205deg); } 70% { transform: rotate(75deg); } }
+@keyframes catchR { 40% { transform: rotate(-115deg); } }
+@keyframes catchL { 40% { transform: rotate(115deg); } }
 
 .toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -20px); background: var(--ink); color: #fff; border-radius: 20px; padding: 8px 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: .3s; z-index: 20; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }

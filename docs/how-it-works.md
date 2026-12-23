@@ -10,10 +10,11 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 ## The parts
 - `server.mjs`: serves the page, runs Claude Code, keeps the pals and saves them.
 - `rules.mjs`: decides which commands can get an "Always allow" rule, and which ones a rule covers.
+- `mail.mjs`: the two tools pals use to message each other, as a small MCP server on `/mcp`.
 - `themes.mjs`: finds theme files and notices changes.
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `helpers.js` puts helpers around their pal. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes. `face.js` (eyes, hair, tools…) is used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task
@@ -22,6 +23,9 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 3. If Claude needs permission, the question becomes a card. Your answer goes back on the same stdin, so stdin stays open until the task ends.
 4. What the pal says is marked unread in the server's log. When a page really shows it to you, it posts to `/api/read`, and every open page drops the mark.
 5. Pals and chats are saved to `state.json` in the data folder.
+
+## How pals message each other
+Every pal's Claude starts with this server as an extra MCP server, with the tools `list_pals` and `message_pal`. A key per pal, passed in the environment, tells the server who is writing. `message_pal` returns right away. The message starts a new task for a pal that is free, or is queued for one that is busy, marked as coming from a pal and not from you. An answer travels back the same way, so no pal ever waits for another and they can't block each other. An `ask` permission rule makes Claude bring the first message to you as a card, and the server checks the approval again before it delivers.
 
 ## How a pal burns out
 Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.

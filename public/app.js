@@ -4,6 +4,7 @@ import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 
@@ -1223,6 +1224,11 @@ const LONG_MESSAGE = 700;
 function entryNode(p, en) {
   const d = document.createElement('div');
   d.className = `entry ${en.kind}`;
+  if (en.kind === 'mail') {                                                      // between two pals: say who, so it never looks like it came from you
+    d.classList.add(en.from ? 'in' : 'out');
+    d.append(Object.assign(document.createElement('b'), { textContent: en.from ? `✈️ From ${en.from}` : `✈️ To ${en.to}` }), en.text);
+    return d;
+  }
   if (en.kind !== 'pet') { d.textContent = en.text; return d; }
   d.classList.add('md');                                                         // a pal's message: show the Markdown formatting
   let frag = mdCache.get(en); if (!frag) { frag = renderMarkdown(en.text); mdCache.set(en, frag); }
@@ -1528,6 +1534,11 @@ const handlers = {
     if (a.asks.length) { a.preAsk = { action: ev.action, text: `${ACTION_TEXT[ev.action] || ''} ${clip(ev.detail || '', 28)}`.trim() }; return; } // keep the hand up
     setAction(a, ev.action, ev.detail);
   },
+  start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
+    const p = owner(ev); if (!p) return;
+    p.busy = true; setAction(p, 'think', '');
+  },
+  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) throwPlane(end(a), end(b)); },
   say(ev) {
     const a = actorOf(ev); if (!a) return;
     if (!a.kid) say(a, ev.text);
