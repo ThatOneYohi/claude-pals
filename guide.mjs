@@ -24,7 +24,7 @@ export const TOUR = [
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
-  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else.' },
+  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it to see what is new and how to get it.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
 
@@ -130,9 +130,14 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
 - To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
 
+## 🎁 Updates
+- When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed and how to update. Nothing updates by itself.
+- Updated, but still running the old version? Then the sign says **Restart to update**.
+- Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.
+
 ## 💡 Good to know
-- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts).
-- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset) and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
+- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts). The server checks GitHub for a new version.
+- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\` and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
 
 Have fun! 🎈 When you say \`/explain\` again I'll be right here.`;

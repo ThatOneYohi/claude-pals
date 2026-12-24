@@ -10,6 +10,7 @@
 //      PET_TIRED (70: a pal is burnt out when its memory is this % full)
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
+//      PALS_NO_UPDATE_CHECK (1: never look for a new version on GitHub)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -26,6 +27,7 @@ import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { parsePlace, zonePlace } from './place.mjs';
+import { createUpdates } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
 const HOST = '127.0.0.1';
@@ -1419,8 +1421,14 @@ const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.repl
 // Added, replaced or edited a theme file? Open pages change right away.
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
+// Is there a new version on GitHub? Looked up at the start and then a few times a day (update.mjs).
+const CHECK_EVERY = 6 * 3600_000;
+const updates = createUpdates({ dir: here, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'news', news: showNews() }) });
+// launch.sh always sets PET_TOKEN, so without one the server was started by hand
+const showNews = () => updates.news && { ...updates.news, folder: here, launcher: IS_MAC && !!process.env.PET_TOKEN };
+
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE,
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1467,6 +1475,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
+      else if (url.pathname === '/api/news') await updates.look();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
         if (body.theme !== undefined) {
@@ -1597,6 +1606,7 @@ setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
   console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
+  updates.check(); setInterval(updates.check, CHECK_EVERY);
 });
 
 async function shutdown() {

@@ -1,6 +1,6 @@
 # 🐾 Claude Pals
 
-A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (the page also loads its font from Google Fonts).
+A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (the page also loads its font from Google Fonts, and the server [checks GitHub for updates](docs/settings.md)).
 
 ## Let your AI set it up
 Paste this into Claude Code, or any AI assistant that can run commands on your computer:
@@ -41,6 +41,8 @@ node server.mjs
 It prints a link with a private token, like `http://localhost:4747/?t=…`. Open it. The token is new each start, unless you set `PET_TOKEN`.
 
 On a Mac, `./launch.sh` starts it in the background and opens the page; `./launch.sh stop` stops it. It keeps the same link every time, so you can bookmark it.
+
+When there is a new version, a **🎁 Update available** sign on the page tells you how to get it.
 
 ## Learn more
 - **Everything the app can do:** type `/explain` in the box and a guide pal tells you.

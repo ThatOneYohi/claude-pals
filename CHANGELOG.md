@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- A **🎁 Update available** sign next to the logo when there is a new version. Click it to see what changed and how to update. It checks GitHub at the start and every 6 hours; [`PALS_NO_UPDATE_CHECK`](docs/settings.md) turns that off.
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
 - Working from home: when a pal in its house gets a message from another pal, the lights go on in its windows, with a **WFH** sign, and you see its shadow while it works from there. Click the house and choose **📣 Call to the yard** to bring it out.
 - The `/explain` tour now also shows the manager, the information card, and pals helping each other.

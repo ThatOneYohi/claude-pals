@@ -1,0 +1,45 @@
+// Is there a newer Claude Pals? Asks git, in the app's own folder, and never changes your files or your branch.
+// Only new lines in CHANGELOG.md count, so refactors and typo fixes on main stay quiet. If anything goes wrong
+// (offline, no git, a ZIP copy instead of a clone) there is simply no news.
+
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+const MAIN = 'refs/remotes/origin/main', MAX_LINES = 20;
+const plainLinks = (s) => s.replace(/\[([^\]]+)\]\((?!https?:)[^)]*\)/g, '$1');   // (links to other docs lead nowhere on the page)
+
+// The changelog lines a diff adds, without their "- "
+export const addedLines = (diff) => diff.split(/\r?\n/).filter((l) => l.startsWith('+- ')).map((l) => plainLinks(l.slice(3).trim())).filter(Boolean);
+
+export function createUpdates({ dir, enabled = true, onChange = () => {} }) {
+  const on = enabled && existsSync(path.join(dir, '.git'));
+  // Never ask for a password: a check in the background has nobody to answer it.
+  const env = { GIT_SSH_COMMAND: 'ssh -oBatchMode=yes', ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+  const git = (...args) => new Promise((ok, no) => {
+    execFile('git', args, { cwd: dir, env, timeout: 60_000, maxBuffer: 8e6, windowsHide: true }, (e, out) => (e ? no(e) : ok(out.trim())));
+  });
+  const started = on ? git('rev-parse', 'HEAD').catch(() => '') : Promise.resolve('');   // the version this server runs, also after a pull
+  const newSince = async (commit) => addedLines(await git('diff', '--no-color', '--no-ext-diff', '-U0', `${commit}...${MAIN}`, '--', 'CHANGELOG.md'));
+  let news = null;   // null, or { step: 'pull' | 'restart', lines, more }
+
+  // Compares with what was fetched last. No network.
+  async function look() {
+    const from = await started;
+    if (!from) return news;
+    let next = null;
+    try {
+      const lines = await newSince(from);
+      if (lines.length) next = { step: (await newSince('HEAD')).length ? 'pull' : 'restart', lines: lines.slice(0, MAX_LINES), more: Math.max(0, lines.length - MAX_LINES) };
+    } catch { return news; }
+    if (JSON.stringify(next) !== JSON.stringify(news)) { news = next; onChange(news); }
+    return news;
+  }
+  // (--no-write-fetch-head: a "git pull" you run at the same moment must not read our FETCH_HEAD)
+  async function check() {
+    if (!(await started)) return news;
+    await git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `+refs/heads/main:${MAIN}`).catch(() => {});
+    return look();
+  }
+  return { check, look, get news() { return news; } };
+}

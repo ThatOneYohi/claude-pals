@@ -1,0 +1,13 @@
+/* The "Update available" sign next to the logo, and its card (news.js) */
+.newsign { margin: 4px auto 0 6px; border: 3px solid var(--ink); border-radius: 20px; padding: 5px 14px; background: #ffe066; color: var(--ink); font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 0 rgba(0,0,0,.15); animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.newsign[hidden] { display: none; }
+.newsign:hover { background: #ffd633; }
+.newsign:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 2px; }
+@media (max-width: 900px) { .newsign { padding: 5px 9px; } .newsign span { display: none; } }
+.newscard { left: 18px; top: 72px; width: min(400px, calc(100vw - 36px)); max-height: calc(100vh - 90px); padding: 14px 16px; gap: 6px; font-size: 14px; user-select: text; }
+.newscard > * { flex: none; }
+.newscard h4, .newscard h5 { margin: 0; } .newscard h4 { font-size: 18px; } .newscard h5 { margin-top: 6px; font-size: 14px; }
+.newscard ul { margin: 0; padding-left: 20px; max-height: 32vh; overflow-y: auto; overflow-wrap: anywhere; } .newscard li { margin-bottom: 6px; } .newscard li p { margin: 0; }
+.newscard small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; }
+.nw-cmd { display: flex; align-items: center; gap: 8px; } .nw-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--chip); border-radius: 10px; padding: 5px 10px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .newsign { animation: none; } }

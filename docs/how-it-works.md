@@ -16,7 +16,8 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `themes.mjs`: finds theme files and notices changes.
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `update.mjs`: asks git if there is a newer version on GitHub.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign. `face.js` (eyes, hair, tools…) is used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task
@@ -47,4 +48,5 @@ Every answer from Claude says how many tokens it read, and every result says how
 - **Desktop alerts come from the server, not the browser**, so they work with the browser hidden or closed.
 - **`md.js` never uses `innerHTML`**, so nothing a pal writes or quotes can add code to the page.
 - **The server only listens on `127.0.0.1`**, needs the token for data and actions, and checks where requests come from, so other websites can't control your pals.
+- **An update is new lines in `CHANGELOG.md` on `main`**, not every commit. So there are no version numbers to keep, and changes nobody notices stay quiet.
 - **`/explain` is written by hand**, so it costs nothing and is always the same.

@@ -1,0 +1,56 @@
+// The "Update available" sign, against real git repositories in a temporary folder.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { addedLines, createUpdates } from '../update.mjs';
+
+const git = (dir, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function setup(t) {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'pals-update-')), main = path.join(home, 'main'), copy = path.join(home, 'copy');
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(main); git(main, 'init', '-q'); git(main, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  const push = (file, text) => { appendFileSync(path.join(main, file), text); git(main, 'add', '.'); git(main, 'commit', '-qm', 'x'); };
+  push('CHANGELOG.md', '# Changelog\n\n- The first version.\n');
+  git(home, 'clone', '-q', main, copy);
+  return { home, main, copy, push };
+}
+
+test('only new changelog lines count, without links to other docs', () => {
+  assert.deepEqual(addedLines('+++ b/CHANGELOG.md\n+### Added\n+- See [settings](docs/settings.md) and [us](https://example.com).\n-- Old\n'), ['See settings and [us](https://example.com).']);
+});
+
+test('from no news, to pull, to restart, to up to date', async (t) => {
+  const { copy, push } = setup(t), seen = [];
+  const updates = createUpdates({ dir: copy, onChange: (n) => seen.push(n?.step) });
+  assert.equal(await updates.check(), null);
+  push('server.mjs', '// a refactor\n');
+  assert.equal(await updates.check(), null, 'a change nobody notices is not news');
+  push('CHANGELOG.md', '- **Hats** for everyone.\n');
+  assert.deepEqual(await updates.check(), { step: 'pull', lines: ['**Hats** for everyone.'], more: 0 });
+  await updates.check();
+  git(copy, 'pull', '-q', 'origin', 'main');
+  assert.equal((await updates.look()).step, 'restart', 'the server still runs the old version');
+  assert.deepEqual(seen, ['pull', 'restart'], 'tells the page only when something changed');
+  assert.equal(await createUpdates({ dir: copy }).check(), null, 'after the restart');
+});
+
+test('your own commits are not an update', async (t) => {
+  const { copy } = setup(t);
+  appendFileSync(path.join(copy, 'CHANGELOG.md'), '- My own feature.\n'); git(copy, 'commit', '-qam', 'mine');
+  assert.equal(await createUpdates({ dir: copy }).check(), null);
+});
+
+test('quiet when it is turned off, offline or not a clone', async (t) => {
+  const { home, main, copy, push } = setup(t);
+  const online = createUpdates({ dir: copy }), off = createUpdates({ dir: copy, enabled: false });
+  push('CHANGELOG.md', '- New.\n');
+  assert.equal(await off.check(), null);
+  assert.equal((await online.check()).step, 'pull');
+  rmSync(main, { recursive: true, force: true });
+  assert.equal((await online.check()).step, 'pull', 'news stays when a later check fails');
+  const zip = path.join(home, 'zip'); mkdirSync(zip); writeFileSync(path.join(zip, 'CHANGELOG.md'), '- x\n');
+  assert.equal(await createUpdates({ dir: zip }).check(), null);
+});
