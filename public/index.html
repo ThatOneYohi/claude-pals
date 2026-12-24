@@ -97,7 +97,7 @@
   <div class="queued" id="queued" hidden></div>
   <div class="attach" id="attach" hidden></div>
   <form class="row" id="form" autocomplete="off">
-    <div class="field"><textarea id="prompt" rows="1" placeholder="What should we do today?" maxlength="20000" title="Option+Enter (Alt+Enter) starts a new line. Paste a screenshot or drop a picture here to show it to your pal"></textarea>
+    <div class="field"><div class="marks" id="marks" aria-hidden="true"></div><textarea id="prompt" rows="1" placeholder="What should we do today?" maxlength="20000" title="Option+Enter (Alt+Enter) starts a new line. Paste a screenshot or drop a picture here to show it to your pal"></textarea>
       <button class="widen" id="wideBtn" type="button" aria-label="Bigger writing view" aria-pressed="false" title="Bigger writing view (Tab)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button></div>
     <span class="widehint">⏎ sends · ⌥⏎ (Alt+Enter) starts a new line · Tab or Esc makes it small again</span>
     <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ Send now</button>
