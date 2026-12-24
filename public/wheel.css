@@ -48,9 +48,12 @@
 
 /* The wide writing view */
 .row { flex-wrap: wrap; justify-content: flex-end; }                          /* (no room for the buttons next to it: they go below) */
-.field { position: relative; flex: 1 1 200px; min-width: 0; display: flex; }
+.field { position: relative; flex: 1 1 200px; min-width: 0; display: flex; background: var(--panel); border-radius: 22px; }
 @media (max-width: 560px) { .hint { display: none; } .row:has(.now:not([hidden])) .field { flex-basis: 100%; } }   /* (the hint is about keys) */
 @media (max-width: 900px) { .homes { --low: max(182px, calc(var(--dock-top, 150px) - 4px)); bottom: var(--low); max-height: calc(100vh - var(--low) - 110px); } }   /* the houses stand above the message box, however tall it is */
+/* the colour behind the @tags you type: the same text with the same shape, but invisible, right under the message box (app.js) */
+.marks { position: absolute; inset: 0 auto 0 0; width: 100%; box-sizing: border-box; border: 3px solid transparent; border-radius: 22px; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; user-select: none; }
+.marks mark { --m: color-mix(in srgb, var(--g, var(--accent)) 32%, transparent); color: transparent; background: var(--m); box-shadow: 0 0 0 2px var(--m); border-radius: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 #prompt { padding-right: 50px; transition: min-height .2s ease-out; }
 .widen { position: absolute; right: 9px; top: 8px; width: 33px; height: 33px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--chip); color: var(--link); }
 .widen:hover { background: var(--chip-hover); }
