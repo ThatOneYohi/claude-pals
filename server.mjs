@@ -127,7 +127,7 @@ function faceOf(p, palette) {
 
 function newRuntime(p) {
   return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'), mailOff: false,
-    trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], interrupting: false, stopping: false, waiters: new Map(), grace: null };
+    trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], between: false, direct: 0, interrupting: false, stopping: false, waiters: new Map(), grace: null };
 }
 
 function loadState() {
@@ -575,6 +575,13 @@ function pushMessage(pet, text, now, images, from) {
     addLog(pet, 'tool', '📨 Queued: I will start on this as soon as I finish up');
     return { queued: true };
   }
+  if (pet.between && !pet.queued.length) {   // its turn is over and only background work is left: Claude starts on this at once
+    // Nothing to wait for and nothing to interrupt: an interrupt would cancel this very message.
+    log({});
+    pet.between = false; pet.direct++;
+    if (wire(pet, userMsg(sent, images))) pet.sent++;
+    return { queued: true, direct: true };
+  }
   const item = { id: randomUUID().slice(0, 6), text: clip(from ? `✈️ ${from.name}: ${text}` : text, 300), now: !!now, from: from?.name };
   log(now ? {} : { qid: item.id }); // qid lets the log offer "send now" while it is still waiting
   pet.queued.push(item);
@@ -602,6 +609,7 @@ function sendQueuedNow(pet, qid) {
   if (!item || !pet.proc || !pet.stdinOpen) return false;
   item.now = true;
   emit({ type: 'queuedNow', petId: pet.id, id: qid });
+  if (pet.between && item === pet.queued[0]) return true;   // the step before it just ended, so Claude is starting on it: an interrupt would cancel it
   addLog(pet, 'tool', '⚡ Stopped what I was doing to read your queued message right away');
   cancelAsks(pet);
   pet.interrupting = true;
@@ -789,9 +797,10 @@ function handleMessage(pet, msg) {
   }
   if (msg.type === 'user' && msg.isReplay) { // Claude reading one of our messages: the echo tells us a queued one was picked up
     pet.echoed++;
-    pet.interrupting = false; // the new message's turn has begun
+    pet.interrupting = false; pet.between = false; // the new message's turn has begun
     if (!/^<local-command/.test(String(msg.message?.content))) { pet.trip = false; comeBack(pet); } // a normal message: this is a task (again)
-    if (pet.echoed > 1 && pet.queued.length) {
+    if (pet.direct) pet.direct--;   // it never waited in the queue
+    else if (pet.echoed > 1 && pet.queued.length) {
       const q = pet.queued.shift();
       addLog(pet, 'tool', q.from ? `📥 Read ${q.from}'s message` : '📥 Got your message');
       emit({ type: 'delivered', petId: pet.id, id: q.id });
@@ -823,7 +832,7 @@ function handleMessage(pet, msg) {
   if (msg.type === 'assistant' && Array.isArray(msg.message?.content)) {
     const actor = msg.parent_tool_use_id || pet.id; // sub-agent messages carry the parent tool_use id
     const kid = actor !== pet.id ? pet.kids.get(actor) : null;
-    if (actor === pet.id) noteUsage(pet, msg.message);
+    if (actor === pet.id) { pet.between = false; noteUsage(pet, msg.message); }
     for (const b of msg.message.content) {
       if (b.type === 'text' && b.text?.trim()) {
         emit({ type: 'say', petId: pet.id, actor, text: b.text });
@@ -872,10 +881,16 @@ function handleMessage(pet, msg) {
     // A saved session that Claude no longer has: swallow it, the close handler restarts the pal fresh.
     if (msg.is_error && /no conversation found/i.test([...(msg.errors || []), msg.result || ''].join(' '))) { pet.lostSession = true; closeStdin(pet); return; }
     if (pet.stopping) return finishStopped(pet);
+    pet.between = true;
     if (pet.interrupting && msg.is_error) return; // the turn we just cut short; the new message's turn follows
     if (pet.bgTasks > 0 && pet.stdinOpen) {
       // The turn ended but helpers are still working in the background. Closing stdin now would cut the line their permission
       // questions travel on ("Stream closed"), so stay open: Claude starts a new turn when they report back, and that one ends for real.
+      if (pet.held && msg.is_error) {   // a later message failed or was cut off: say so now, or the pal looks frozen until the background work ends
+        const why = typeof msg.result === 'string' ? msg.result.trim() : '';
+        if (why || !pet.queued.length) addLog(pet, 'err', why || 'I was cut off before I could answer. Send it again if you still need it.');
+        return;
+      }
       if (!pet.held) { addLog(pet, 'tool', `⏳ Waiting for ${pet.bgTasks === 1 ? 'a helper' : `${pet.bgTasks} helpers`} to finish…`); emit({ type: 'say', petId: pet.id, actor: pet.id, text: '⏳ Waiting for my helpers…' }); }
       pet.held = msg;
       return;
@@ -918,7 +933,7 @@ function run(pet, prompt, retried = false, images = []) {
   if (resumed) args.push('--resume', pet.sessionId);
 
   Object.assign(pet, { busy: true, gotResult: false, lostSession: false, tools: 0, last: null, children: new Set(), kids: new Map(), pending: new Map(), asks: new Map(), lastActive: Date.now(),
-    trip: isTrip(prompt), away: false, rested: false, bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], interrupting: false, stopping: false, waiters: new Map(), grace: null });
+    trip: isTrip(prompt), away: false, rested: false, bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], between: false, direct: 0, interrupting: false, stopping: false, waiters: new Map(), grace: null });
   persistSoon();
   if (pet.trip) { addLog(pet, 'tool', `🏖️ Off on vacation (${prompt})`); tellMemory(pet); goAway(pet); }
   let stderr = '', buf = '';
