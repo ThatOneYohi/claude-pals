@@ -910,6 +910,17 @@ body[data-world="robot"] .pet-wrap[data-s="ask"] .pet::before { animation: call8
 .wire .line { fill: none; stroke: #39ff6a; stroke-width: 5; stroke-dasharray: 14 10; animation: march .5s linear infinite; filter: drop-shadow(0 0 5px #39ff6a); }
 @keyframes march { to { stroke-dashoffset: -24; } }
 
+/* clothes: each critter has its own width, and a coloured coat no longer paints the whole pal */
+.pet[data-style] { --fit: 1; } .pet[data-style] .outfit { transform-origin: 100px 180px; transform: scaleX(var(--fit)); }
+.pet:is([data-kind="teapuff"], [data-kind="glimjar"], [data-kind="conklin"]) { --fit: 1.32; } .pet[data-kind="sockodile"] { --fit: 1.12; } .pet[data-kind="nimbert"] { --fit: 1.06; }
+.pet[data-style][data-outfit] { --dress: var(--own) !important; } .pet[data-style] .of-hoodie .dress { fill: #a98bf0; } .pet[data-style] .of-raincoat .dress { fill: #ffcf3d; }
+.pet[data-style="robot"]:is([data-outfit="tee"], [data-outfit="overalls"], [data-outfit="sailor"], [data-outfit="apron"], [data-outfit="hoodie"], [data-outfit="raincoat"]) .chestbox { display: none; }
+/* the try-on tray */
+.tray { position: fixed; right: 18px; bottom: 206px; width: 318px; z-index: 8; background: var(--panel); color: var(--text); border: 3px solid var(--line); border-radius: 22px; padding: 12px 14px; box-shadow: 0 10px 30px var(--shadow); }
+.tray[hidden] { display: none; } .tray h3 { margin: 0 0 6px; font-size: 16px; } .tray h4 { margin: 8px 0 4px; font-size: 13px; color: var(--text-dim); }
+.tray .g { display: flex; flex-wrap: wrap; gap: 5px; } .tray .g button { width: 36px; height: 36px; padding: 0; font-size: 19px; border: 2px solid transparent; border-radius: 10px; background: var(--chip); } .tray .g button.on { border-color: var(--accent); background: var(--selected); }
+body[data-world="robot"] :is(.tray, .tray .g button) { border-radius: 0; }
+
 /* the town in robot style */
 .r1 { fill: #ff8fc0; } .r2 { fill: #ffc53d; } .r3 { fill: #ff5d73; }
 .house .dress, .house-svg .dress { fill: var(--dress); }
@@ -917,7 +928,7 @@ body[data-world="robot"] .pet-wrap[data-s="ask"] .pet::before { animation: call8
 body[data-world="robot"] .house-window { border: 3px solid #0b1030; border-radius: 0; background: #0a1330; } body[data-world="robot"] .house-window::before { background: linear-gradient(#0b1030, #0b1030) 50% 0 / 2px 100% no-repeat; }
 body[data-world="robot"] .house-name { border-radius: 0; font-size: 11px; border-color: var(--ink); background: var(--panel); } body[data-world="robot"] .house.wfh .house-z { border-radius: 0; border-color: #0b1030; }
 body[data-world="robot"] .house-svg { filter: none; }
-body[data-world="robot"] .shopfront:is(:hover, :focus-visible) .sf-door { transform: translateY(-76px); } body[data-world="robot"] .sf-bulb { stroke: #0b1030; }
+body[data-world="robot"] .shopfront:is(:hover, :focus-visible, [aria-expanded="true"]) .sf-door { transform: translateY(-76px); } body[data-world="robot"] .sf-bulb { stroke: #0b1030; }
 body[data-world="robot"] :is(.shopfront, .manager):focus-visible { border-radius: 0; }
 
 /* ================= world 3: Critter Trail ================= */
@@ -981,11 +992,12 @@ body[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9
   <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-haspopup="dialog" aria-label="Claude Pals: open the portal to change worlds"><span class="vortex"></span><span class="peek" id="peek"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="tip">🌀 Travel to another world</span></button></h1>
   <div class="stats"><span class="stat">⭐ Lv <b>4</b></span><div class="bar xp"><i style="width:62%"></i></div><span class="stat">❤️</span><div class="bar joy"><i style="width:80%"></i></div><span class="stat">🪙 <b>128</b></span></div>
 </header>
-<div class="hidden-note">Hover the logo, then click it. Click a pal to change its state, or a house to turn its lights on.</div>
+<div class="hidden-note">Hover the logo, then click it. Click a pal to change its state, a house to turn its lights on, or the shop to try things on.</div>
 
 <aside class="homes" id="homes" aria-label="Sleeping pals"></aside>
 <main class="yard" id="yard"></main>
 <button class="shopfront" id="shopfront" type="button" aria-label="Shop"></button>
+<section class="tray" id="tray" aria-label="Try things on" hidden></section>
 <button class="manager" id="manager" type="button" aria-label="Manager"></button>
 
 <dialog class="gate" id="gate" aria-labelledby="gateh"><h2 id="gateh">Where to?</h2><div class="gate-row" id="worlds"></div><button class="close" type="button" id="gclose">Stay here</button></dialog>
@@ -1741,7 +1753,7 @@ const robot = (look) => ({
   back: '',
   feet: [77, 123].map((cx) => `<rect x="${cx - 8}" y="200" width="16" height="14" class="metal-d ol"/><path d="${px(cx - 20, 210, 40, 18, 5)}" class="dress ol"/><rect x="${cx - 13}" y="214" width="16" height="4" fill="#fff" opacity=".55"/>`).join(''),
   body: `<rect x="88" y="132" width="24" height="16" class="metal-d ol"/><path d="${px(56, 143, 88, 62, 8)}" class="dress ol"/><path d="M66 147H132V151H66Z" fill="#fff" opacity=".45"/><path d="M62 192H138V199H134V202H66V199H62Z" fill="#0b1030" opacity=".25"/>
-    <path d="${px(76, 158, 48, 32, 5)}" class="screen ol" style="stroke-width:3"/>${bits(['.X.X.', 'XXXXX', '.XXX.', '..X..'], 100, 164, 5, 'chest')}`,
+    <g class="chestbox"><path d="${px(76, 158, 48, 32, 5)}" class="screen ol" style="stroke-width:3"/>${bits(['.X.X.', 'XXXXX', '.XXX.', '..X..'], 100, 164, 5, 'chest')}</g>`,
   head: `${ROBOT_EARS[look.species]}
     <path d="${px(32, 38, 136, 102, 10)}" class="metal ol"/><path d="M44 43H156V49H44Z" fill="#fff" opacity=".6"/><path d="M42 126H158V134H42Z" fill="#0b1030" opacity=".18"/>
     <rect x="24" y="76" width="10" height="28" class="metal-d ol"/><rect x="166" y="76" width="10" height="28" class="metal-d ol"/>
@@ -1823,15 +1835,15 @@ function drawPet(pet, look, n, world, action) {
   const u = `m${serial++}`;
   pet.className = 'pet'; pet.innerHTML = petSVG(look, u); pet.dataset.action = action; pet.dataset.mood = 'ok'; pet.dataset.hat = 'none'; pet.dataset.outfit = look.boy ? 'tee' : 'dress'; pet.dataset.species = look.species;
   for (const [k, v] of Object.entries(lookVars(look))) pet.style.setProperty(k, v);
-  delete pet.dataset.style; delete pet.dataset.kind;
+  pet.style.setProperty('--own', look.dress); delete pet.dataset.style; delete pet.dataset.kind;
   if (world === 'yard') return;
   const kind = KINDS_C[n % KINDS_C.length], skin = world === 'robot' ? robot(look) : CRITTERS[kind](u);
   pet.dataset.style = world === 'robot' ? 'robot' : 'critter'; if (world === 'trail') pet.dataset.kind = kind;
   const all = pet.querySelector('.all'), head = pet.querySelector('.head'), q = (s) => all.querySelectorAll(s);
-  q(':scope > .tail, :scope > .shoe, :scope > .base-dress, :scope > .outfit').forEach((e) => e.remove());
+  q(':scope > .tail, :scope > .shoe, :scope > .base-dress').forEach((e) => e.remove());
   [...head.children].forEach((e) => { if (!e.matches('.hat, .p-shades')) e.remove(); });
   const group = (html) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'cr'); g.append(...parse(html)); return g; };
-  all.prepend(group(skin.back + skin.feet + skin.body)); head.prepend(group(skin.head));
+  all.prepend(group(skin.back + skin.feet + skin.body)); all.prepend(all.querySelector('.of-cape')); head.prepend(group(skin.head)); pet.dataset.outfit = 'none';
   q('.arm').forEach((a) => { [...a.children].forEach((e) => { if (!e.matches('.prop')) e.remove(); }); a.prepend(group(skin.arm(a.classList.contains('armL') ? 60 : 140))); });
   if (world === 'robot') all.setAttribute('shape-rendering', 'crispEdges');
 }
@@ -1869,7 +1881,7 @@ let world = 'yard', selected = PALS[0];
 for (const p of PALS) {
   p.el = Object.assign(document.createElement('div'), { className: 'pet-wrap', tabIndex: 0, innerHTML: `<div class="bubble"></div><div class="pet"></div><div class="label"><span class="name"></span><br><span class="status"></span></div>` });
   p.el.setAttribute('role', 'button'); p.el.querySelector('.name').textContent = p.name; p.pet = p.el.querySelector('.pet');
-  const next = () => { selected = p; setState(p, ORDER[(ORDER.indexOf(p.state) + 1) % ORDER.length]); mark(); };
+  const next = () => { selected = p; if (!$('tray').hidden) { mark(); tray(); return; } setState(p, ORDER[(ORDER.indexOf(p.state) + 1) % ORDER.length]); mark(); };
   p.el.onclick = next; p.el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } };
   $('yard').append(p.el);
 }
@@ -1967,6 +1979,27 @@ function drawTown() {
   $('shopfront').innerHTML = { yard: SHOP, robot: R_SHOP, trail: C_SHOP }[world]; $('manager').innerHTML = { yard: HAND, robot: R_HAND, trail: C_HAND }[world];
 }
 
+// the shop, just enough to try things on the selected pal
+const WARDROBE = {
+  hat: [['none', '🚫', 'No hat'], ['bow', '🎀', 'Bow'], ['party', '🎉', 'Party hat'], ['top', '🎩', 'Top hat'], ['crown', '👑', 'Crown'], ['wizard', '🧙', 'Wizard hat'], ['flowers', '🌼', 'Flowers'], ['glasses', '👓', 'Glasses'], ['tiara', '💎', 'Tiara'], ['beret', '🎨', 'Beret'], ['sunhat', '👒', 'Sun hat'], ['witch', '🧹', 'Witch hat'], ['santa', '🎅', 'Santa hat'], ['headphones', '🎧', 'Headphones'], ['shades', '😎', 'Heart shades'], ['beanie', '🧶', 'Beanie'], ['halo', '😇', 'Halo'], ['sprout', '🌱', 'Sprout']],
+  outfit: [['own', '🚫', 'Own look'], ['tee', '👕', 'Tee and shorts'], ['overalls', '👖', 'Overalls'], ['sailor', '⚓', 'Sailor suit'], ['apron', '🍓', 'Apron'], ['hoodie', '🧥', 'Hoodie'], ['raincoat', '☔', 'Raincoat'], ['tutu', '🩰', 'Tutu'], ['cape', '🦸', 'Cape']],
+  laptop: [['default', '💻', 'Silver laptop'], ['pink', '🩷', 'Pink laptop'], ['wood', '🪵', 'Wooden laptop'], ['rainbow', '🌈', 'Rainbow laptop'], ['galaxy', '🌌', 'Galaxy laptop'], ['gold', '🥇', 'Gold laptop']],
+};
+const own = (p) => world === 'yard' ? (p.look.boy ? 'tee' : 'dress') : 'none';
+function dress(p) { const w = p.wear ||= { hat: 'none', outfit: 'own', laptop: 'default' }; p.pet.dataset.hat = w.hat; p.pet.dataset.outfit = w.outfit === 'own' ? own(p) : w.outfit; p.pet.dataset.laptop = w.laptop; }
+function tray() {
+  const t = $('tray'); if (t.hidden) return;
+  t.innerHTML = `<h3>Try things on ${selected.name}</h3>`;
+  for (const [kind, title] of [['hat', 'Hats'], ['outfit', 'Clothes'], ['laptop', 'Laptops']]) {
+    const g = Object.assign(document.createElement('div'), { className: 'g' });
+    for (const [id, e, name] of WARDROBE[kind]) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: e, title: name, className: selected.wear[kind] === id ? 'on' : '' }); b.setAttribute('aria-label', name); b.dataset.item = `${kind}:${id}`; b.onclick = () => { selected.wear[kind] = id; dress(selected); if (kind === 'laptop') setState(selected, 'run'); tray(); $('tray').querySelector(`[data-item="${kind}:${id}"]`).focus(); }; g.append(b); }
+    t.append(Object.assign(document.createElement('h4'), { textContent: title }), g);
+  }
+}
+const openTray = (on) => { $('tray').hidden = !on; $('shopfront').setAttribute('aria-expanded', on); tray(); };
+$('shopfront').onclick = () => openTray($('tray').hidden);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('tray').hidden && !$('gate').open) { openTray(false); $('shopfront').focus(); } });
+
 /* ================= messages ================= */
 function wire(from, to) {
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), x1 = Math.round(a.left + a.width / 2), x2 = Math.round(b.left + b.width / 2), y1 = Math.round(a.top - 6), y2 = Math.round(b.top - 6), top = Math.max(96, Math.min(y1, y2) - 58), dir = Math.sign(x2 - x1) || 1, s = 22;
@@ -2024,7 +2057,7 @@ function spiral() {
 }
 function enter(id) {
   world = id; document.body.dataset.world = id; spiral();
-  PALS.forEach((p) => { drawPet(p.pet, p.look, p.n, id, p.state); setState(p, p.state); });
+  PALS.forEach((p) => { drawPet(p.pet, p.look, p.n, id, p.state); setState(p, p.state); dress(p); }); tray();
   drawTown();
   WORLDS.forEach((w) => { w.btn.querySelector('.here').style.visibility = w.id === id ? '' : 'hidden'; w.btn.setAttribute('aria-current', w.id === id); });
   const next = WORLDS[(WORLDS.findIndex((w) => w.id === id) + 1) % 3].id, peek = document.createElement('span');   // who looks out of the logo: somebody from the next world
@@ -2044,7 +2077,15 @@ $('gate').onclick = (e) => { if (e.target === $('gate') || e.target.classList.co
 $('gate').onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], i = WORLDS.findIndex((w) => w.btn === document.activeElement); if (d && i >= 0) { e.preventDefault(); WORLDS[(i + d + 3) % 3].btn.focus(); } };
 
 const q = new URLSearchParams(location.hash.slice(1));
+if (q.has('sheet')) {   // every item on every body, to check how things fit
+  const hats = ['bow', 'party', 'top', 'crown', 'wizard', 'flowers', 'glasses', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout'], fits = ['tee', 'overalls', 'sailor', 'apron', 'hoodie', 'raincoat', 'tutu', 'cape'];
+  const rows = q.get('sheet') === 'hats' ? hats.map((h) => ['hat', h]) : fits.map((h) => ['outfit', h]);
+  document.body.innerHTML = `<div style="position:fixed;inset:0;background:#cfe3ea;display:grid;grid-template-columns:repeat(${rows.length},1fr);gap:2px" id="g"></div>`;
+  for (const [w, n] of [['robot', 2], ['trail', 0], ['trail', 1], ['trail', 2], ['trail', 3], ['trail', 4], ['trail', 5]]) for (const [k, v] of rows) { const e = document.createElement('div'); $('g').append(e); drawPet(e, LOOKS[[1, 0, 2, 11, 12, 14][n]], n, w, 'idle'); e.dataset[k] = v; }
+  throw 'sheet';
+}
 enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); show(q.get('state') in SHOW ? q.get('state') : 'mixed'); mark();
+if (q.has('dressed')) { [['crown', 'cape'], ['santa', 'apron'], ['shades', 'raincoat'], ['wizard', 'hoodie'], ['headphones', 'overalls'], ['party', 'tutu']].forEach(([hat, outfit], i) => { PALS[i].wear = { hat, outfit, laptop: 'rainbow' }; dress(PALS[i]); }); openTray(true); }
 if (q.has('portal')) open(); if (q.has('hover')) $('logo').focus({ focusVisible: true }); if (q.has('message')) message(PALS[0], PALS[5]);
 </script>
 </body>
