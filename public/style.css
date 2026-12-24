@@ -447,10 +447,20 @@ button { cursor: pointer; }
 .homes > .house { flex: none; }
 .pet-wrap.homed { display: none; }
 .house { position: relative; width: 130px; height: 140px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; font: inherit; }
-.house:hover .house-svg { transform: translateY(-3px); }
-.house-svg { width: 100px; margin: 0 auto; height: 78px; display: block; transition: transform .15s; filter: drop-shadow(0 3px 0 rgba(0,0,0,.12)); overflow: visible; }
-.house-pet { position: absolute; left: 50%; top: 36px; width: 38px; transform: translateX(-50%); clip-path: inset(0 0 30% 0); pointer-events: none; }
+.house:hover :is(.house-svg, .house-window) { transform: translateY(-3px); }
+.house-svg { position: absolute; left: 15px; top: 0; width: 100px; height: 78px; display: block; transition: transform .15s; filter: drop-shadow(0 3px 0 rgba(0,0,0,.12)); overflow: visible; }
+.house-window { position: absolute; left: 69px; top: 40px; width: 27px; height: 21px; box-sizing: border-box; overflow: hidden; border: 2.5px solid #23202e; border-radius: 4px; background: #3b3350; transition: transform .15s, background .4s, box-shadow .4s; pointer-events: none; }
+.house-window::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(#23202e, #23202e) 50% 0 / 1.5px 100% no-repeat, linear-gradient(#23202e, #23202e) 0 50% / 100% 1.5px no-repeat; }
+.house-pet { display: none; position: absolute; left: 2px; right: 2px; bottom: -4px; }   /* asleep: the window is dark and you don't see the pal */
+.house-pet .pet-svg { overflow: hidden; filter: none; }
 .house-z { position: absolute; right: 16px; top: 2px; font-size: 16px; animation: z 3s infinite; pointer-events: none; }
+/* working from home: light in the windows, and the pal's shadow moving behind the big one */
+.house.wfh .house-window { background: radial-gradient(circle at 50% 30%, #fffbe0, #ffd34d 80%); box-shadow: 0 0 9px 4px rgba(255,214,77,.85); }
+.house.wfh .house-window::before { opacity: .35; }
+.house.wfh .lamp { fill: #ffe06a; filter: drop-shadow(0 0 4px #ffd34d); }
+.house.wfh .house-pet { display: block; filter: brightness(0); opacity: .72; animation: shadowwork 1.6s ease-in-out infinite; }
+@keyframes shadowwork { 0%, 100% { transform: rotate(-3deg); } 25% { transform: translateY(1px); } 50% { transform: rotate(3deg); } 75% { transform: translateY(1px); } }
+.house.wfh .house-z { right: 2px; top: 4px; animation: none; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 0 7px; border-radius: 10px; color: #4a2f00; background: #ffd84d; border: 2px solid #23202e; }
 .house-name { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; background: var(--panel); border: 2px solid var(--ink); border-radius: 10px; padding: 0 7px; }
 .house.selected .house-name { background: var(--accent); color: var(--on-accent); border-color: var(--accent-dark); }
 

@@ -30,7 +30,7 @@ function outdated() {
 }
 
 // ---------- game save (the server keeps the master copy; localStorage is a fallback) ----------
-const SAVE_KEY = 'claudePals.v1', SEL_KEY = 'claudePals.sel';
+const SAVE_KEY = 'claudePals.v1', SEL_KEY = 'claudePals.sel', HOME_KEY = 'claudePals.home';
 const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [] };
 let save = { ...defaults };
 try { save = { ...defaults, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch {}
@@ -88,7 +88,7 @@ let serverMode = 'ask';
 function renderAsk(p) {
   const old = p.askBox; p.askBox = null;                                       // a redrawn card takes the old one's place, so the order on screen stays put
   const place = (box) => { box._beside = p; if (old?.isConnected) old.replaceWith(box); else $('askdock').append(box); p.askBox = box; };
-  p.wrap.classList.toggle('asking', p.asks.length > 0);
+  p.wrap.classList.toggle('asking', p.asks.length > 0); renderHouse(p);
   if (!p.asks.length) { old?.remove(); markKeyTarget(); return; }
   const a = p.asks[0];
   const box = document.createElement('div'); box.className = 'askcard';
@@ -308,7 +308,7 @@ function showMemory(p, m) {
   p.vacEl.querySelector('b').textContent = m.booked ? '🧳 Vacation booked' : '🏖️ Give vacation';
   p.vacEl.querySelector('small').textContent = m.booked ? 'leaves after this task' : `compact · memory ${m.full}% full`;
   p.vacEl.title = m.booked ? '' : `${p.name}'s memory is ${m.full}% full. A vacation sums up the conversation (/compact) to make room.`;
-  if (p.house) p.house.querySelector('.house-z').textContent = p.tired ? '🥵' : '💤';
+  renderHouse(p);
   if (p.action === 'idle') setAction(p, 'idle');                               // the status line says so too
 }
 async function giveVacation(p) {
@@ -332,7 +332,7 @@ function removePet(p) {
   if (menuFor === p) closePalMenu();
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
   clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
-  p.house?.remove(); p.house = null; layoutHomes();
+  p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes();
   for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
   p.wrap.classList.add('leaving');
   setTimeout(() => p.wrap.remove(), 500);
@@ -349,6 +349,7 @@ function removePet(p) {
 }
 
 function setAction(p, action, detail = '') {
+  if (action === 'idle' && p.wfh && !p.busy) action = 'sleep';                  // done working from home: back to its nap
   clearTimeout(p.oopsTimer);
   if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
   p.action = action; p.detail = detail;
@@ -357,35 +358,44 @@ function setAction(p, action, detail = '') {
   p.status.textContent = text ? (detail ? `${text} ${clip(detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
   if (!p.kid) scheduleSleep(p);
-  if (!p.kid) { watchHome(p); renderUnread(p); }
-  if (menuFor === p && action !== 'sleep') closePalMenu();                     // it woke up by itself
+  if (!p.kid) { watchHome(p); renderHouse(p); renderUnread(p); }
+  if (menuFor === p && action !== 'sleep' && !p.wfh) closePalMenu();                     // it woke up by itself
   renderNow();
 }
 // A pal that has been asleep for 2 minutes moves into its little house on the left, so the yard is free for pals that are working.
-// "Wake up" in the house's menu (or sending the pal anything) wakes it and puts it back in front.
+// "Wake up" in the house's menu (or sending the pal anything) wakes it and puts it back in front. When another pal writes to it, it
+// works from home instead (p.wfh): the lights go on and it stays in, until "Call to the yard" in the same menu.
 const HOME_AFTER = 120_000;
 function watchHome(p) {
   clearTimeout(p.homeTimer);
   if (p.action === 'sleep') {
-    p.sleepSince ??= Date.now();
+    p.wfh = false; p.sleepSince ??= Date.now();
     if (!p.homed) p.homeTimer = setTimeout(() => goHome(p), Math.max(0, p.sleepSince + HOME_AFTER - Date.now()));
-  } else { p.sleepSince = null; if (p.homed) leaveHome(p); }
+  } else { p.sleepSince = null; if (p.homed && !p.wfh) leaveHome(p); }
+}
+// who is at home, so a reload doesn't put them back in the yard
+const atHome = new Set((() => { try { return JSON.parse(localStorage.getItem(HOME_KEY)) || []; } catch { return []; } })());
+function keepHome(p, on) {
+  if (on) atHome.add(p.id); else atHome.delete(p.id);
+  try { localStorage.setItem(HOME_KEY, JSON.stringify([...atHome])); } catch {}
 }
 function goHome(p) {
   if (p.homed || p.action !== 'sleep' || p.busy || p.asks.length || !pets.has(p.id)) return;
-  p.homed = true;
+  moveIn(p);
+}
+function moveIn(p) {
+  p.homed = true; keepHome(p, true);
   p.wrap.classList.add('homed');
   if (p === selected) renderDock();
   const h = document.createElement('button');
   h.type = 'button'; h.className = 'house'; h.dataset.species = p.look.species;
-  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div><span class="house-z">${p.tired ? '🥵' : '💤'}</span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span>`;
+  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span>`;
   h.querySelector('.house-name').textContent = p.name;
-  houseRole(p, h);
   const head = h.querySelector('.house-pet');
   for (const [k, v] of Object.entries(lookVars(p.look))) head.style.setProperty(k, v);
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
   h.addEventListener('click', (e) => togglePalMenu(p, e, h));
-  p.house = h; renderUnread(p);
+  p.house = h; renderHouse(p); renderUnread(p);
   $('homes').appendChild(h);
   layoutHomes();
 }
@@ -394,7 +404,20 @@ function houseRole(p, h = p.house) {
   if (!h) return;
   const r = h.querySelector('.house-role');
   r.hidden = !p.role; r.textContent = p.role ? `🏷️ ${p.role}` : '';
-  h.title = `${p.name} is napping${p.role ? ` — ${p.role}` : ''}. Click to see its log, wake it up or say bye.`;
+  h.title = `${p.name} is ${p.wfh ? 'working from home' : 'napping'}${p.role ? ` — ${p.role}` : ''}. Click to see its log, ${p.wfh ? 'call it to the yard' : 'wake it up'} or say bye.`;
+}
+// lights on and a WFH sign while the pal works from home, dark and 💤 while it naps
+function renderHouse(p) {
+  const h = p.house; if (!h) return;
+  if (menuFor === p && h.classList.contains('wfh') !== !!p.wfh) closePalMenu();   // (its menu is about the other state)
+  h.classList.toggle('wfh', !!p.wfh);
+  h.querySelector('.house-pet').dataset.action = p.wfh ? 'idle' : 'sleep';
+  h.querySelector('.house-z').textContent = p.wfh ? (p.asks.length ? '🙋 WFH' : 'WFH') : p.tired ? '🥵' : '💤';
+  houseRole(p);
+}
+function callToYard(p) {
+  if (p.homed) leaveHome(p);
+  select(p); hop(p);
 }
 // The Sleep button: nap right now, in the house, without waiting for the 2 minutes
 function sendToSleep(p) {
@@ -404,7 +427,7 @@ function sendToSleep(p) {
   toast(`${p.name} went to bed 😴`);
 }
 function leaveHome(p) {
-  p.homed = false;
+  p.homed = p.wfh = false; keepHome(p, false);
   p.house?.remove(); p.house = null;
   p.wrap.classList.remove('homed');
   if (p === selected) renderDock();
@@ -569,11 +592,11 @@ setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
 const HOUSES = {
-  // each kind of pal sleeps in its own kind of home
-  cat: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="4" fill="#ffe3c2" stroke="#23202e" stroke-width="3"/><path d="M4 42 L50 8 L96 42 Z" fill="#ff9ec4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="60" r="16" fill="#3b3350" stroke="#23202e" stroke-width="3"/><circle cx="50" cy="26" r="4" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="82" cy="74" r="6" fill="#7ec8ff" stroke="#23202e" stroke-width="2"/><path d="M77 72 q5 4 10 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
-  dog: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="3" fill="#d9a066" stroke="#23202e" stroke-width="3"/><path d="M22 52h56M22 66h56" stroke="#b9803f" stroke-width="2"/><path d="M4 42 L50 10 L96 42 Z" fill="#e8584f" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M34 80 V62 a16 16 0 0 1 32 0 V80 Z" fill="#3b3350" stroke="#23202e" stroke-width="3"/><g transform="translate(50 27) rotate(-18)"><rect x="-9" y="-2.5" width="18" height="5" rx="2.5" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/></g></svg>`,
-  bunny: `<svg viewBox="0 0 100 86" class="house-svg"><path d="M2 82 Q6 22 50 20 Q94 22 98 82 Z" fill="#7fd45a" stroke="#23202e" stroke-width="3"/><path d="M14 70 Q20 44 40 36" fill="none" stroke="#a5e783" stroke-width="4" stroke-linecap="round"/><path d="M32 82 V62 a18 18 0 0 1 36 0 V82 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3"/><path d="M78 46 q4-12 8-14 q-1 8 3 14" fill="#ff9f43" stroke="#23202e" stroke-width="2" stroke-linejoin="round"/><path d="M80 44 l-3-8 M84 44 l1-9" stroke="#3fae3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="60" r="4" fill="#fff" stroke="#23202e" stroke-width="1.5"/><circle cx="22" cy="60" r="1.5" fill="#ffd04d"/></svg>`,
-  bear: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="70" y="10" width="12" height="22" fill="#9a9aa8" stroke="#23202e" stroke-width="3"/><rect x="10" y="34" width="80" height="46" rx="3" fill="#b9793f" stroke="#23202e" stroke-width="3"/><path d="M10 46h80M10 58h80M10 70h80" stroke="#8a5628" stroke-width="2.5"/><path d="M2 38 L50 8 L98 38 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 80 V60 a14 14 0 0 1 28 0 V80 Z" fill="#3b3350" stroke="#23202e" stroke-width="3"/><path d="M78 80 v-10 q0-3 3-3 h6 q3 0 3 3 v10 Z" fill="#ffc107" stroke="#23202e" stroke-width="2"/><path d="M78 69 q9 4 15 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
+  // each kind of pal sleeps in its own kind of home. The big window is .house-window (style.css); a .lamp is a small one that lights up with it.
+  cat: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="4" fill="#ffe3c2" stroke="#23202e" stroke-width="3"/><path d="M4 42 L50 8 L96 42 Z" fill="#ff9ec4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#a27be0" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="27" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><circle cx="82" cy="74" r="6" fill="#7ec8ff" stroke="#23202e" stroke-width="2"/><path d="M77 72 q5 4 10 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
+  dog: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="3" fill="#d9a066" stroke="#23202e" stroke-width="3"/><path d="M22 52h56M22 66h56" stroke="#b9803f" stroke-width="2"/><path d="M4 42 L50 10 L96 42 Z" fill="#e8584f" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#4d8fd6" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><g transform="translate(50 27) rotate(-18)"><rect x="-9" y="-2.5" width="18" height="5" rx="2.5" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/></g></svg>`,
+  bunny: `<svg viewBox="0 0 100 86" class="house-svg"><path d="M2 82 Q6 22 50 20 Q94 22 98 82 Z" fill="#7fd45a" stroke="#23202e" stroke-width="3"/><path d="M14 70 Q20 44 40 36" fill="none" stroke="#a5e783" stroke-width="4" stroke-linecap="round"/><path d="M30 82 V58 a9 9 0 0 1 18 0 V82 Z" fill="#b9793f" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="34" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><path d="M78 46 q4-12 8-14 q-1 8 3 14" fill="#ff9f43" stroke="#23202e" stroke-width="2" stroke-linejoin="round"/><path d="M80 44 l-3-8 M84 44 l1-9" stroke="#3fae3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="60" r="4" fill="#fff" stroke="#23202e" stroke-width="1.5"/><circle cx="22" cy="60" r="1.5" fill="#ffd04d"/></svg>`,
+  bear: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="70" y="10" width="12" height="22" fill="#9a9aa8" stroke="#23202e" stroke-width="3"/><rect x="10" y="34" width="80" height="46" rx="3" fill="#b9793f" stroke="#23202e" stroke-width="3"/><path d="M10 46h80M10 58h80M10 70h80" stroke="#8a5628" stroke-width="2.5"/><path d="M2 38 L50 8 L98 38 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#5fa463" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="25" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><path d="M78 80 v-10 q0-3 3-3 h6 q3 0 3 3 v10 Z" fill="#ffc107" stroke="#23202e" stroke-width="2"/><path d="M78 69 q9 4 15 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
 };
 const MAILBOX = `<svg viewBox="0 0 50 62" class="mailbox-svg"><path d="M25 40 V60" stroke="#23202e" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#23202e" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#23202e" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="#5cb8ff" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="#2f6fc4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#23202e" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="#ff5a6e" stroke="#23202e" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 const houseSVG = (species) => HOUSES[species] || HOUSES.cat;
@@ -595,7 +618,7 @@ function floatUp(p, emoji, n = 1) {
     s.className = 'float'; s.textContent = emoji;
     s.style.setProperty('--dx', `${(Math.random() - 0.5) * 90}px`);
     s.style.animationDelay = `${i * 0.12}s`;
-    p.wrap.appendChild(s);
+    (p.house || p.wrap).appendChild(s);
     s.addEventListener('animationend', () => s.remove());
   }
 }
@@ -1022,7 +1045,7 @@ $('modeNew').addEventListener('click', updateSuggest);
 
 // cards that need an answer, and the information card, stay next to their pal (beside.js)
 const placeCards = setupBeside({
-  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.homed && selected.house ? selected.house : selected.wrap }] : [])],
+  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.house || c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.house || selected.wrap }] : [])],
   pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
 });
 const manager = setupManager({ api, toast, folder: () => (mode === 'continue' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
@@ -1087,16 +1110,16 @@ function openMenu(owner, e, anchor, { title, label, items, back, done }) {
   return true;
 }
 function togglePalMenu(p, e, anchor) {
-  const logs = menuItem('📜', 'View logs', 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
+  const logs = menuItem('📜', 'View logs', p.wfh ? 'Keeps working' : 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
   logs.append(Object.assign(document.createElement('span'), { className: 'newdot' }));
-  const wake = menuItem('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
+  const wake = p.wfh ? menuItem('📣', 'Call to the yard', 'Goes on working there', () => { closePalMenu(); callToYard(p); }) : menuItem('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
   let sure = false;
   const bye = menuItem('👋', 'Say bye', 'Ends the session for good', () => {   // two clicks, like the button at the bottom
     if (sure) { closePalMenu(); sayBye(p); return; }
     const say = (on) => { sure = on; bye.classList.toggle('danger', on); bye.querySelector('b').textContent = on ? 'Sure? Click again' : 'Say bye'; };
     say(true); byeTimer = setTimeout(() => say(false), 3500);
   });
-  if (openMenu(p, e, anchor, { title: `💤 ${p.name}`, label: `${p.name} is napping`, items: [logs, wake, bye], back: () => p.house || $('prompt') })) renderUnread(p);
+  if (openMenu(p, e, anchor, { title: `${p.wfh ? '🏡' : '💤'} ${p.name}`, label: `${p.name} is ${p.wfh ? 'working from home' : 'napping'}`, items: [logs, wake, bye], back: () => p.house || $('prompt') })) renderUnread(p);
 }
 document.addEventListener('click', (e) => { if (menuFor && e !== menuEvent && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
 document.addEventListener('keydown', (e) => {
@@ -1328,7 +1351,7 @@ function renderNow() {
     const task = $('nowTask'); task.hidden = !f || !f.task; task.textContent = f?.task ? `Task: ${f.task.replace(/^\s*task:\s*/i, '')}` : '';
     $('nowKids').replaceChildren(...kids.map((k) => Object.assign(document.createElement('button'), { type: 'button', className: 'chip kidchip', textContent: `🐣 ${k.name}`, title: 'See only what this helper does', onclick: () => openHelper(k) })));
   }
-  $('nowLine').textContent = (f ? '' : 'Now: ') + nowText(subject);
+  $('nowLine').textContent = (f ? '' : p.wfh ? '🏡 WFH: ' : 'Now: ') + nowText(subject);
 }
 setInterval(renderNow, 1000);
 $('nowBack').onclick = () => { logFocus = null; renderLog(); renderNow(); };
@@ -1463,11 +1486,14 @@ const handlers = {
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
       applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
       p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
+      const home = isNew ? atHome.has(sp.id) : p.homed;
       if (sp.busy) {
+        if (home) { p.wfh = true; if (!p.homed) moveIn(p); }                      // (it got to work while we weren't connected, or before a reload)
         setAction(p, sp.last?.action || 'think', sp.last?.detail || '');
         const live = new Set(sp.kids.map((k) => k.id));
         for (const k of [...pets.values()].filter((q) => q.parent === p && !live.has(q.id))) { k.wrap.remove(); pets.delete(k.id); }
         for (const k of sp.kids) restoreKid(p, k);
+      } else if (isNew && home) { p.sleepSince = now - HOME_AFTER; setAction(p, 'sleep');
       } else if (isNew) {
         if (now - sp.lastActive > 10 * 60_000) p.sleepSince = sp.lastActive + 10 * 60_000;   // (it fell asleep back then)
         setAction(p, now - sp.lastActive > 10 * 60_000 ? 'sleep' : 'idle');
@@ -1564,7 +1590,7 @@ const handlers = {
   hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;
-    p.busy = true; setAction(p, 'think', '');
+    p.busy = true; p.wfh = !!p.homed; setAction(p, 'think', '');
   },
   mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) throwPlane(end(a), end(b)); },
   say(ev) {

@@ -22,15 +22,15 @@ const call = async (args) => {
   const r = await fetch(conf.url, { method: 'POST', headers: { 'x-pal-key': process.env.PALS_MAIL_KEY }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'message_pal', arguments: args } }) });
   end((await r.json()).result.content[0].text);
 };
-let want;
+let want, slow;
 require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const msg = JSON.parse(l);
-  if (msg.type === 'control_request') { out({ type: 'result', is_error: true, result: '' }); return; }
+  if (msg.type === 'control_request') { setTimeout(() => out({ type: 'result', is_error: true, result: '' }), slow ? 1500 : 0); return; }
   if (msg.type === 'control_response') { if (msg.response.response.behavior === 'allow') call(want); else end('refused'); return; }
   const text = msg.message.content;
   out({ type: 'system', subtype: 'init' });
   out({ type: 'user', isReplay: true, message: { content: text } });
-  if (text === 'wait') return;
+  if (text.startsWith('wait')) { slow = text === 'wait slow'; return; }
   const from = /^\\[Message from (\\w+)/.exec(text), send = /^(send|sneak) (\\w+) (.*)/.exec(text);
   if (from ? text.endsWith('ping') : send) want = from ? { to: from[1], message: 'ping' } : { to: send[2], message: send[3] };
   else return end('ok');
@@ -91,8 +91,19 @@ test('pals can message each other', async (t) => {
   await post('/api/task', { petId: b.petId, prompt: 'wait' });
   await until('busy', (l) => l.find((p) => p.id === b.petId).busy);
   await post('/api/stop', { petId: b.petId }); await idle();
-  await post('/api/task', { petId: a.petId, prompt: `send ${b.name} hello` });
-  assert.match(said(await idle(), a.petId), /The user stopped/, 'a stopped pal is left alone');
+  await post('/api/task', { petId: a.petId, prompt: `send ${b.name} after the stop` });
+  await until('a stopped pal still gets messages', (l) => mail(l, b.petId).at(-1).text === 'after the stop' && !l.find((p) => p.id === b.petId).busy);
+  assert.equal(said(await idle(), b.petId), 'ok');
+
+  await post('/api/task', { petId: b.petId, prompt: 'wait slow' });              // also when it arrives while the pal is still stopping
+  await until('busy', (l) => l.find((p) => p.id === b.petId).busy);
+  await post('/api/stop', { petId: b.petId });
+  await post('/api/task', { petId: a.petId, prompt: `send ${b.name} during the stop` });
+  await until('it stops first, then reads the message', (l) => {
+    const log = l.find((p) => p.id === b.petId).log, at = log.findLastIndex((e) => e.text === 'during the stop'), stop = log.findLastIndex((e) => e.text === 'Stopped.');
+    return at >= 0 && stop > at && log.slice(stop).some((e) => e.kind === 'pet' && e.text === 'ok');
+  });
+  await idle();
 
   const r = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'x-pal-key': 'wrong' }, body: '{}' });
   assert.equal(r.status, 401);

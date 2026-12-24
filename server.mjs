@@ -127,7 +127,7 @@ function faceOf(p, palette) {
 }
 
 function newRuntime(p) {
-  return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'), mailOff: false,
+  return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'),
     trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], between: false, direct: 0, interrupting: false, stopping: false, waiters: new Map(), grace: null };
 }
 
@@ -570,7 +570,7 @@ function clearQueued(pet) {
 function pushMessage(pet, text, now, images, from) {
   const log = (extra) => (from ? addLog(pet, 'mail', text, { ...extra, from: from.name }) : addLog(pet, 'you', text + imageNote(images), extra));
   const sent = from ? wrapMail(from.name, text) : text;
-  if (!pet.proc || !pet.stdinOpen) { // Claude is just wrapping up: this becomes the next task
+  if (!pet.proc || !pet.stdinOpen || pet.stopping) { // Claude is just wrapping up, or you stopped it: this becomes the next task
     log({});
     pet.followups.push({ text: sent, images });
     addLog(pet, 'tool', '📨 Queued: I will start on this as soon as I finish up');
@@ -629,7 +629,6 @@ function findPal(name, pet) {
   return others(pet).find((p) => p.name.toLowerCase() === n) || null;
 }
 function youSpoke(pet) {                                                        // you are part of the conversation again
-  pet.mailOff = false;
   for (const k of mailCount.keys()) if (k.split('|').includes(pet.id)) mailCount.delete(k);
 }
 const listPals = (pet) => `You are ${pet.name}.\n` + (others(pet).map((p) => `- ${p.name}: ${p.role || 'no job yet'}; folder ${p.cwd}; ${p.asks.size ? 'waiting for the user' : p.busy ? 'busy' : 'free'}`).join('\n') || 'There are no other pals in the yard right now.');
@@ -640,8 +639,7 @@ function sendMail(from, name, text) {
   if (text.length > 20000) throw fail(400, 'That message is too long (20000 characters at most). Put it in a file and send the path.');
   // Checked here too, not only on the card, so no other way of calling the tool gets around it.
   if (!from.friends.has(to.id) && !state.rules.includes(`tool:${SEND_TOOL}`)) throw fail(403, `The user has not allowed messages to ${to.name}.`);
-  if (from.stopping || from.mailOff) throw fail(409, 'The user stopped you. Wait for their message.');
-  if (to.mailOff) throw fail(409, `The user stopped ${to.name}, so it gets no messages until the user talks to it again. Tell the user if you need it.`);
+  if (from.stopping) throw fail(409, 'The user stopped you. Wait for their message.');
   const key = pairKey(from, to), n = mailCount.get(key) || 0;
   if (n >= MAIL_LIMIT) {
     if (n === MAIL_LIMIT) {
@@ -670,7 +668,6 @@ async function mailRequest(req, res) {
 // Stop = a clean interrupt (the same as Esc in the terminal) instead of killing the process.
 function stopPet(pet) {
   if (!pet?.proc) return;
-  pet.mailOff = true;                                                           // other pals can't wake it up again before you do
   cancelAsks(pet);
   pet.followups = []; clearQueued(pet); tellMemory(pet);
   if (!pet.stdinOpen || pet.stopping) { pet.proc.kill('SIGTERM'); return; }

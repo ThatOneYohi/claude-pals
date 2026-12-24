@@ -29,8 +29,8 @@ body.touring > .askdock { z-index: 41; }   /* a real pal that needs you stays on
 .tour-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
 .tour-row .chip:disabled { opacity: .4; cursor: default; }
 .tour-row .tour-next { background: var(--accent); color: var(--on-accent); white-space: nowrap; }
-.tour-dots { flex: 1; display: flex; justify-content: center; gap: 4px; }
-.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background .3s; }
+.tour-dots { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 3px; }
+.tour-dots i { flex: 0 1 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background .3s; }
 .tour-dots i.on { background: var(--accent); }
 
 .tour-dock { pointer-events: none; }
