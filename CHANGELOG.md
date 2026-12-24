@@ -6,7 +6,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Added
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
-- Working from home: when a pal in its house gets a message from another pal, the house lights up with a **WFH** sign and you see the pal's shadow while it works from there. Click the house and choose **📣 Call to the yard** to bring it out.
+- Working from home: when a pal in its house gets a message from another pal, the lights go on in its windows, with a **WFH** sign, and you see its shadow while it works from there. Click the house and choose **📣 Call to the yard** to bring it out.
 - The `/explain` tour now also shows the manager, the information card, and pals helping each other.
 - Standards for the manager: click the hand and choose **📏 Standards** to write how you expect your pals to behave, for everyone or by subject (like `dev` or `qa`). Every new search follows the ones that match each pal's work, and its card lists what it took from them. The same menu has **🤝 Hire**.
 - An information card per pal (**🪪 Card**): how full its memory is, and its salary, the tokens it used and what they would cost at API prices.
@@ -36,7 +36,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed
-- The heads of sleeping pals no longer stick out of their houses: a sleeping pal is out of sight, and its name no longer covers the door.
+- The heads of sleeping pals no longer stick out of their houses: the houses have a real door and windows, a sleeping pal is out of sight, and its name no longer covers the house.
 - **⚡ Send now** no longer cancels your message when the pal was only waiting for background work, like a server it started. The pal starts on your message right away, and if a message does get cut off, the Log says so.
 - The hill always reaches the pals' feet, also near the edges and in small windows.
 - Pals stay in place when the menu at the bottom grows or shrinks.

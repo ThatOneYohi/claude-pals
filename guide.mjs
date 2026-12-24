@@ -109,7 +109,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
 - **😴 Sleep** sends a pal to its house right now.
 - **Click a napping pal or its house** for a small menu: **View logs** (it keeps napping; a blue number means unread messages), **Wake up** to continue the work, or **Say bye** (click twice). Sending it a message wakes it up too.
-- **Working from home:** when another pal writes to a pal that is in its house, the house **lights up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call to the yard** to bring it out, also in the middle of its work.
+- **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call to the yard** to bring it out, also in the middle of its work.
 - A **mailbox** at the house means there are messages you haven't read.
 - **👋 Say bye** (click twice) ends the session and removes the pal for good.
 - Pals and their chats are saved, so they are still here after a restart.
