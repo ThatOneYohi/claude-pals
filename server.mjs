@@ -199,6 +199,7 @@ async function persistNow() {
 const emit = (ev) => {
   const line = `data: ${JSON.stringify(ev)}\n\n`;
   for (const res of clients) res.write(line);
+  if (ev.type !== 'blocked') setImmediate(tellWhy);                            // (everything that starts or ends work is an event, so this is the moment to look)
 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -1444,11 +1445,20 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
 const NOT_NOW = new Set(['/api/task', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
-function nobodyWorks() {
-  const names = [...pets.values()].filter((p) => p.busy || p.asks.size || p.btw.size).map((p) => p.name);
-  if (search?.phase === 'busy') names.push('the manager');
-  if (names.length) throw fail(409, `Can't restart while ${new Intl.ListFormat('en').format(names)} ${names.length === 1 ? 'is' : 'are'} working. Try again when the work is done.`);
+// Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
+function whyNot() {
+  const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
+  const work = all.filter((p) => p.busy || p.asks.size || p.scribeBusy).map((p) => p.name), side = all.filter((p) => p.btw.size).map((p) => p.name);
+  const who = [
+    work.length && `${work.length > 3 ? `${work.length} pals` : list(work)} ${are(work)} working`,
+    side.length && `${side.length > 3 ? `${side.length} pals` : list(side)} ${are(side)} answering a side question`,
+    search?.phase === 'busy' && 'the manager is looking for pals',
+  ].filter(Boolean);
+  return who.length ? `Can't restart while ${list(who)}: it would cut the work short. Try again when the work is done.` : '';
 }
+let toldWhy = '';
+function tellWhy() { const why = whyNot(); if (why !== toldWhy) { toldWhy = why; emit({ type: 'blocked', why }); } }
+function nobodyWorks() { const why = whyNot(); if (why) throw fail(409, why); }
 async function updateNow() {
   if (updating) throw fail(409, 'Already updating…');
   nobodyWorks();
@@ -1482,7 +1492,7 @@ async function handOver() {
 }
 
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(),
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,

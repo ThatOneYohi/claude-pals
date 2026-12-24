@@ -110,8 +110,15 @@ setInterval(() => { if (require('fs').existsSync(${JSON.stringify(done)})) { out
   const no = await post('/api/news/update');
   assert.equal(no.status, 409); assert.match(no.error, /Can't restart while .+ is working/);
   assert.doesNotMatch(readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8'), /Newer/);
+  assert.equal((await hello()).blocked, no.error, 'the page knows the reason before you click');
+  const { petId: two } = await post('/api/task', { prompt: 'hi' }), name = (id, h) => h.pets.find((p) => p.id === id).name;
+  await post('/api/task', { petId: two, prompt: '/btw how is it going?' });
+  await post('/api/manager', { task: 'a job' });
+  const h = await hello();
+  assert.ok(h.blocked.includes(`${name(two, h)} is answering a side question, and the manager is looking for pals`), h.blocked);
+  assert.equal((await post('/api/news/update')).error, h.blocked);
   writeFileSync(done, '');
-  await until('the pal is done', async () => !(await hello()).pets.find((p) => p.id === petId).busy);
+  await until('everyone is done', async () => !(await hello()).blocked);
   assert.equal((await post('/api/news/update')).status, 200);
   assert.equal((await post('/api/task', { prompt: 'too late' })).status, 409, 'no new work while it restarts');
   await until('restarted', () => starts() === 2);

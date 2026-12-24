@@ -132,7 +132,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 🎁 Updates
 - When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.
-- While a pal is working (or the manager is looking), you can't update: a restart would cut the work short. Point at the grey button to see who is busy.
+- While a pal is working or answering a \`/btw\` question, or the manager is looking for pals, you can't update: a restart would cut the work short. Point at the grey button to see what it is waiting for.
 - Did you change the app's own files, or are you on another branch than \`main\`? Then it may leave your copy alone and say so. **Do it yourself** in the same card shows the commands.
 - Updated, but still running the old version? Then the sign says **Restart to update**.
 - Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.

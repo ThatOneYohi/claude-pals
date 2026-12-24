@@ -4,16 +4,16 @@ import { renderMarkdown } from './md.js';
 const el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 
 export function setupNews({ button, card, look, tell, update, toast }) {
-  let news = null, updating = false, error = '', busy = [], slow;
-  // The button that does it all. While pals work it is greyed out, and pointing at it says why.
+  let news = null, updating = false, error = '', blocked = '', slow;
+  // The button that does it all. While anyone works it is greyed out, and pointing at it says why.
   // (aria-disabled, not disabled: a disabled button can't be reached with the keyboard, so the reason would stay hidden)
   const go = el('button', 'go nw-go'), tip = el('div', 'nw-tip'), wrap = el('div', 'nw-gowrap'), oops = el('div', 'nw-error');
   go.type = 'button'; tip.id = 'newsTip'; tip.setAttribute('role', 'tooltip'); oops.setAttribute('role', 'alert'); wrap.append(tip, go);
   function drawGo() {
-    const names = busy.length > 3 ? `${busy.length} pals` : new Intl.ListFormat('en').format(busy), off = updating || busy.length > 0;
+    const off = updating || !!blocked;
     go.textContent = updating ? '⏳ Updating…' : news?.step === 'restart' ? '🔄 Restart now' : '⬆️ Update now';
     go.setAttribute('aria-disabled', String(off));
-    tip.textContent = busy.length && !updating ? `Can't restart while ${names} ${busy.length === 1 ? 'is' : 'are'} working: it would cut the work short. Try again when the work is done.` : '';
+    tip.textContent = updating ? '' : blocked;
     tip.hidden = !tip.textContent;
     if (tip.hidden) go.removeAttribute('aria-describedby'); else go.setAttribute('aria-describedby', 'newsTip');
     oops.textContent = error; oops.hidden = !error;
@@ -64,6 +64,6 @@ export function setupNews({ button, card, look, tell, update, toast }) {
       if (hello || why) stopped(why);
       if (done) toast('🎉 Claude Pals is up to date!');
     },
-    working(names) { if (names.join() !== busy.join()) { busy = names; drawGo(); } },
+    blocked(why) { blocked = why || ''; drawGo(); },                           // why a restart has to wait, from the server
   };
 }
