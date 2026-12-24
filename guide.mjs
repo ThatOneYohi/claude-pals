@@ -12,7 +12,7 @@ export const TOUR = [
   { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
   { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and the red **✋ Stop** under a working pal ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
-  { at: '#wideBtn', text: 'A lot to say? This little button opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
+  { at: '#wideBtn', text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
   { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
   { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **blue flag** until you read it: click the **blue number** to go there right away. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
@@ -42,7 +42,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 - When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
-- The message box grows while you type. Want more room? The round **⤢** button in it (or Alt+↑) opens a **big writing view**. Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
+- The message box grows while you type. Want more room? The round **⤢** button in it (or **Tab**) opens a **big writing view**. Tab again, Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
 - Paste or drop a screenshot into the box to send a picture along with your message.
 
 ## 🎡 The wheel
@@ -61,6 +61,7 @@ You never need the mouse. Press **?** on a pal, or the **⌨️** button at the 
 - **Arrows** go to what is there on the screen: up from the message box are the pals, above them the cards and the buttons at the top, and below the message box the Manager and the Shop. **Enter** opens what you are on, **Esc** closes it.
 - **On a pal:** Enter opens its wheel, Space gives a quick look at its Log, and **1** to **9** jump to another pal. ↓ goes to its Stop or vacation button.
 - **In the wheel:** the arrows aim, or press the number of an action to do it right away. **0** pets the pal.
+- **In the Shop** (go to the building and press Enter): the arrows move between the items, Enter buys or puts one on, and Esc leaves.
 - **Letters always go to the message box**, to the pal you are on.
 - **In an empty message box:** ← and → switch between Ask, 📣 and New pal.
 
