@@ -42,7 +42,7 @@ It prints a link with a private token, like `http://localhost:4747/?t=…`. Open
 
 On a Mac, `./launch.sh` starts it in the background and opens the page; `./launch.sh stop` stops it. It keeps the same link every time, so you can bookmark it.
 
-When there is a new version, a **🎁 Update available** sign on the page tells you how to get it.
+When there is a new version, a **🎁 Update available** sign on the page shows what changed and updates with one click.
 
 ## Learn more
 - **Everything the app can do:** type `/explain` in the box and a guide pal tells you.

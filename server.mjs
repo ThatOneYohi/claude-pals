@@ -180,7 +180,9 @@ const serialize = () => JSON.stringify({
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
+let handedOver = false;   // a newer server runs now (see restart), and the saved state is its
 function persistSoon() {
+  if (handedOver) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { writing = writing.then(persistNow); }, 300);
 }
@@ -1433,9 +1435,51 @@ function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo()
 
 // Is there a new version on GitHub? Looked up at the start and then a few times a day (update.mjs).
 const CHECK_EVERY = 6 * 3600_000;
+let checking;
 const updates = createUpdates({ dir: here, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'news', news: showNews() }) });
-// launch.sh always sets PET_TOKEN, so without one the server was started by hand
-const showNews = () => updates.news && { step: updates.news.step, lines: updates.news.lines.map(tldr), more: updates.news.more, folder: here, launcher: IS_MAC && !!process.env.PET_TOKEN };
+// launch.sh keeps its token in a file, so with another token the server was started by hand
+const byLauncher = IS_MAC && (() => { try { return readFileSync(path.join(PALS_HOME, 'token'), 'utf8').trim() === TOKEN; } catch { return false; } })();
+const showNews = () => updates.news && { step: updates.news.step, lines: updates.news.lines.map(tldr), more: updates.news.more, folder: here, launcher: byLauncher };
+
+// "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
+let updating = false;
+const NOT_NOW = new Set(['/api/task', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
+function nobodyWorks() {
+  const names = [...pets.values()].filter((p) => p.busy || p.asks.size || p.btw.size).map((p) => p.name);
+  if (search?.phase === 'busy') names.push('the manager');
+  if (names.length) throw fail(409, `Can't restart while ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} working. Try again when the work is done.`);
+}
+async function updateNow() {
+  if (updating) throw fail(409, 'Already updating…');
+  nobodyWorks();
+  updating = true;
+  try { await updates.pull(); nobodyWorks(); } catch (e) { updating = false; throw e.status ? e : fail(409, e.message); }
+  setTimeout(restart, 300);                                                    // (first let the page have its answer)
+}
+function restart() {
+  const failed = (error) => { updating = false; emit({ type: 'news', news: showNews(), error }); };
+  try { nobodyWorks(); } catch (e) { return failed(e.message); }               // (something that was just starting)
+  if (!byLauncher) return handOver().catch((e) => console.error(e));
+  // launch.sh stops this server and starts the new one. If it ends while we are still here, it did not restart.
+  const script = spawn('/bin/bash', [path.join(here, 'launch.sh'), 'restart'], { cwd: here, detached: true, stdio: 'ignore', env: { ...process.env, PALS_NO_OPEN: '1' } });
+  const stayed = () => failed('The restart did not work. Run ./launch.sh restart yourself.');
+  script.on('error', stayed); script.on('exit', stayed); script.unref();
+}
+// Started by hand, there is no script: start the new server in the same terminal window, with the same link and settings.
+// This process only stays to keep that window (and Ctrl+C) connected to it.
+async function handOver() {
+  clearTimeout(saveTimer); handedOver = true;
+  await writing; await persistNow();
+  search?.stop();
+  for (const p of pets.values()) p.proc?.kill('SIGTERM');
+  clearInterval(checking);
+  for (const res of clients) res.end();
+  await new Promise((r) => { server.close(r); server.closeAllConnections?.(); });
+  const next = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, PET_TOKEN: TOKEN } });
+  for (const s of ['SIGINT', 'SIGTERM']) { process.removeAllListeners(s); process.on(s, () => next.kill(s)); }
+  next.on('error', (e) => { console.error(e); process.exit(1); });
+  next.on('exit', (code) => process.exit(code ?? 0));
+}
 
 const helloEvent = () => ({
   type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(),
@@ -1474,6 +1518,7 @@ const server = http.createServer(async (req, res) => {
       if (!authed(req, url)) throw fail(401, 'Open the link printed in the terminal (it has the token).');
       const body = await readJson(req, url.pathname === '/api/task' ? 30_000_000 : 1_000_000);
       let out = { ok: true };
+      if (updating && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
@@ -1486,6 +1531,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
       else if (url.pathname === '/api/news') await updates.look();
+      else if (url.pathname === '/api/news/update') await updateNow();
       else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
@@ -1617,7 +1663,7 @@ setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
   console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
-  updates.check(); setInterval(updates.check, CHECK_EVERY);
+  updates.check(); checking = setInterval(updates.check, CHECK_EVERY);
 });
 
 async function shutdown() {

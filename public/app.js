@@ -588,7 +588,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
-const showNews = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), toast });
+const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
 const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
@@ -657,6 +657,7 @@ $('yard').addEventListener('wheel', (e) => {
 let mode = 'continue';
 function setMode(m) { mode = m; renderDock(); }
 function renderDock() {
+  news.working([...pets.values()].filter((p) => !p.kid && (p.busy || p.asks?.length)).map((p) => p.name));
   const hasSel = !!selected && !selected.kid;
   if (!hasSel) mode = 'new';
   syncDraft();
@@ -1474,7 +1475,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
-    setPlace(ev.place); showNews(ev.news);
+    setPlace(ev.place); news.update(ev.news, { hello: true });
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
@@ -1554,7 +1555,7 @@ const handlers = {
   face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
   hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
   theme(ev) { applyTheme(ev); },
-  news(ev) { showNews(ev.news); },
+  news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },
   groups(ev) {
     groups = ev.groups || [];

@@ -24,7 +24,7 @@ export const TOUR = [
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
-  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new.' },
+  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
 
@@ -131,7 +131,9 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
 
 ## 🎁 Updates
-- When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed and how to update, or press **🐾 Let the guide tell me** and I walk you through it, one short line at a time. The longer version is then in my Log. Nothing updates by itself.
+- When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.
+- While a pal is working (or the manager is looking), you can't update: a restart would cut the work short. Point at the grey button to see who is busy.
+- Did you change the app's own files, or are you on another branch than \`main\`? Then it may leave your copy alone and say so. **Do it yourself** in the same card shows the commands.
 - Updated, but still running the old version? Then the sign says **Restart to update**.
 - Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.
 

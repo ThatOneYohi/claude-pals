@@ -1,10 +1,12 @@
 // The "Update available" sign, against real git repositories in a temporary folder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { addedLines, createUpdates, newsTour, tldr } from '../update.mjs';
 
 const git = (dir, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -65,4 +67,56 @@ test('quiet when it is turned off, offline or not a clone', async (t) => {
   assert.equal((await online.check()).step, 'pull', 'news stays when a later check fails');
   const zip = path.join(home, 'zip'); mkdirSync(zip); writeFileSync(path.join(zip, 'CHANGELOG.md'), '- x\n');
   assert.equal(await createUpdates({ dir: zip }).check(), null);
+});
+
+test('updating only moves main forward, and leaves your own work alone', async (t) => {
+  const { copy, push } = setup(t), read = () => readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8');
+  const updates = createUpdates({ dir: copy });
+  push('CHANGELOG.md', '- New.\n');
+  writeFileSync(path.join(copy, 'CHANGELOG.md'), 'mine');
+  await assert.rejects(updates.pull(), /changes of its own/); assert.equal(read(), 'mine');
+  git(copy, 'checkout', '-q', '.'); git(copy, 'checkout', '-qb', 'other');
+  await assert.rejects(updates.pull(), /"other"/);
+  git(copy, 'checkout', '-q', 'main');
+  assert.equal((await updates.pull()).step, 'restart'); assert.match(read(), /New\./);
+});
+
+test('Update now: not while a pal works, then into the new version with the same link and pals', async (t) => {
+  const { home, main, copy, push } = setup(t), root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  for (const f of ['public', 'themes', ...execFileSync('git', ['ls-files', '*.mjs', 'package.json'], { cwd: root, encoding: 'utf8' }).split('\n').filter((x) => x && !x.includes('/'))]) cpSync(path.join(root, f), path.join(main, f), { recursive: true });
+  push('CHANGELOG.md', '- The app.\n'); git(copy, 'pull', '-q', 'origin', 'main');
+  const bin = path.join(home, 'claude.cjs'), done = path.join(home, 'done');    // works until the file "done" is there
+  writeFileSync(bin, `#!${process.execPath}
+const out = (o) => console.log(JSON.stringify({ session_id: 's1', ...o }));
+if (!process.argv.includes('stream-json')) { console.log('A job'); process.exit(0); }
+setInterval(() => { if (require('fs').existsSync(${JSON.stringify(done)})) { out({ type: 'result', is_error: false, result: 'ok' }); process.exit(0); } }, 30);
+`, { mode: 0o755 });
+  const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const { PALS_NO_UPDATE_CHECK, ...env } = process.env;
+  const server = spawn(process.execPath, ['server.mjs'], { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'], env: { ...env, PORT: port, PET_TOKEN: 'x', PET_CWD: home, PALS_HOME: path.join(home, 'pals'), CLAUDE_BIN: bin, PALS_NOTIFY_DRYRUN: '1' } });
+  let printed = ''; server.stdout.on('data', (d) => { printed += d; });
+  t.after(async () => { if (server.exitCode !== null) return; const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; });
+  const until = async (what, test) => { for (let i = 0; i < 400; i++) { const v = await test(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); } assert.fail(`never: ${what}`); };
+  const starts = () => printed.split('Open:').length - 1;
+  await until('started', () => starts() === 1);
+  const post = async (url, body = {}) => { const r = await fetch(`http://127.0.0.1:${port}${url}`, { method: 'POST', headers: { 'x-pet-token': 'x' }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
+  const hello = async () => {
+    const quit = new AbortController(), r = await fetch(`http://127.0.0.1:${port}/events?t=x`, { signal: quit.signal });
+    let buf = ''; for await (const d of r.body) { buf += Buffer.from(d); if (buf.includes('\n\n')) break; }
+    quit.abort(); return JSON.parse(buf.split('\n\n')[0].slice(6));
+  };
+  push('CHANGELOG.md', '- Newer.\n');
+  const { petId } = await post('/api/task', { prompt: 'work' });
+  const no = await post('/api/news/update');
+  assert.equal(no.status, 409); assert.match(no.error, /Can't restart while .+ is working/);
+  assert.doesNotMatch(readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8'), /Newer/);
+  writeFileSync(done, '');
+  await until('the pal is done', async () => !(await hello()).pets.find((p) => p.id === petId).busy);
+  assert.equal((await post('/api/news/update')).status, 200);
+  assert.equal((await post('/api/task', { prompt: 'too late' })).status, 409, 'no new work while it restarts');
+  await until('restarted', () => starts() === 2);
+  const now = await hello();
+  assert.equal(now.news, null); assert.ok(now.pets.some((p) => p.id === petId), 'the pals are still there');
+  const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone;   // stopping the first one stops the new one too
+  await assert.rejects(hello());
 });

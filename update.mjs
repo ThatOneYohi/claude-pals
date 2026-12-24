@@ -1,4 +1,4 @@
-// Is there a newer Claude Pals? Asks git, in the app's own folder, and never changes your files or your branch.
+// Is there a newer Claude Pals? Asks git, in the app's own folder. Your files only change when you ask for the update (pull).
 // Only new lines in CHANGELOG.md count, so refactors and typo fixes on main stay quiet. If anything goes wrong
 // (offline, no git, a ZIP copy instead of a clone) there is simply no news.
 
@@ -27,7 +27,7 @@ export function newsTour({ step, lines, more }) {
     { text: step === 'pull' ? "Psst! There is a **new version** of Claude Pals! 🎁 Here's the short story." : 'The **new version** is on your computer! 🎁 This is what you get after a restart.', demo: 'wave' },
     ...lines.slice(0, MAX_STOPS).map((l) => ({ text: tldr(l) })),
     ...(rest ? [{ text: `…and **${rest} more**! You can read about them in my **📜 Log**.` }] : []),
-    { at: '#newsBtn', text: step === 'pull' ? 'Want it? Click this sign: it shows you **how to update**.' : 'Ready? Click this sign: it shows you **how to restart**.', demo: 'party' },
+    { at: '#newsBtn', text: step === 'pull' ? 'Want it? Click this sign and press **Update now**. I do the rest!' : 'Ready? Click this sign and press **Restart now**.', demo: 'party' },
   ];
 }
 
@@ -60,5 +60,14 @@ export function createUpdates({ dir, enabled = true, onChange = () => {} }) {
     await git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `+refs/heads/main:${MAIN}`).catch(() => {});
     return look();
   }
-  return { check, look, get news() { return news; } };
+  // Gets the new version, but only by moving "main" forward: work of your own is never merged, stashed or overwritten.
+  async function pull() {
+    await check();
+    if (news?.step !== 'pull') return news;                                    // (already here, it only needs a restart)
+    const branch = await git('symbolic-ref', '--short', 'HEAD').catch(() => '');
+    if (branch !== 'main') throw new Error(`This copy is on ${branch ? `the branch "${branch}"` : 'no branch'}, not on main, so I left it alone.`);
+    await git('merge', '--ff-only', '--no-autostash', '--quiet', MAIN).catch(() => { throw new Error('This copy has changes of its own that the update would touch, so I left it alone.'); });
+    return look();
+  }
+  return { check, look, pull, get news() { return news; } };
 }

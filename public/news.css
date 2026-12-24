@@ -11,5 +11,10 @@
 .newscard ul { margin: 0; padding-left: 20px; max-height: 32vh; overflow-y: auto; overflow-wrap: anywhere; } .newscard li { margin-bottom: 6px; } .newscard li p { margin: 0; }
 .newscard small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; }
 .nw-guide { align-self: flex-start; background: var(--accent); color: var(--on-accent); } .nw-guide:hover { background: var(--accent-dark); }
+.nw-gowrap { position: relative; } .nw-go { width: 100%; } .nw-go[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.nw-tip { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); background: var(--ink); color: #fff; border-radius: 12px; padding: 7px 11px; font-size: 13px; opacity: 0; visibility: hidden; transition: opacity .15s; z-index: 1; }
+.nw-tip[hidden], .nw-error[hidden] { display: none; } .nw-gowrap:is(:hover, :focus-within) .nw-tip { opacity: 1; visibility: visible; }
+.nw-error { background: var(--bad); border-radius: 12px; padding: 7px 10px; }
+.newscard summary { cursor: pointer; color: var(--link); font-weight: 600; font-size: 13px; } .newscard details > * + * { margin-top: 6px; }
 .nw-cmd { display: flex; align-items: center; gap: 8px; } .nw-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--chip); border-radius: 10px; padding: 5px 10px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .newsign { animation: none; } }
