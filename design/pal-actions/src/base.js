@@ -13,10 +13,13 @@ const ACTIONS = [
   ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
 ];
 const total = ACTIONS.flatMap((a) => a[1]).length, tried = new Set();
+let byKey = false; const keyed = new Set();                                    // was the last thing you did on the keyboard? And what did you do that way?
+for (const [ev, on] of [['keydown', true], ['pointerdown', false]]) addEventListener(ev, (e) => { if (/^(Shift|Alt|Control|Meta)$/.test(e.key)) return; byKey = on; document.body.classList.toggle('kb', on); }, true);
 let C = {};                                                                    // the concept: { where, tap, buttons, homeButtons, changed, escape }
-function did(id) { tried.add(id); $('demoCount').textContent = `${tried.size}/${total}`; if (!$('checks').hidden) drawChecks(); }
+const counted = () => { $('demoCount').textContent = C.keys ? `${tried.size}/${total} · ⌨️ ${keyed.size}/${total}` : `${tried.size}/${total}`; };
+function did(id) { tried.add(id); if (byKey) keyed.add(id); counted(); if (!$('checks').hidden) drawChecks(); }
 function drawChecks() {
-  $('checks').replaceChildren(...ACTIONS.flatMap(([title, list]) => [el('h4', { textContent: title }), ...list.map(([id, name]) => el('div', { className: tried.has(id) ? 'done' : '' }, el('i', { textContent: tried.has(id) ? '✅' : '⬜' }), el('b', { textContent: name }), el('span', { textContent: C.where[id] })))]));
+  $('checks').replaceChildren(...ACTIONS.flatMap(([title, list]) => [el('h4', { textContent: title }), ...list.map(([id, name]) => el('div', { className: tried.has(id) ? 'done' : '' }, el('i', { textContent: C.keys && keyed.has(id) ? '⌨️' : tried.has(id) ? '✅' : '⬜' }), el('b', { textContent: name }), el('span', { textContent: C.where[id] })))]));
 }
 
 // ---------- small effects ----------
@@ -310,10 +313,10 @@ $('demoList').onclick = () => { const c = $('checks'); c.hidden = !c.hidden; $('
 for (const a of document.querySelectorAll('.demo .tab')) if (document.title.startsWith(a.querySelector('b').textContent + ' ')) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
 
 function start(concept) {
-  C = concept; did.call(null, 'x'); tried.clear(); $('demoCount').textContent = `0/${total}`; M_fence.setupFence();
+  C = concept; counted(); M_fence.setupFence();
   makePal('Biscuit', 9, { role: 'Tidies the docs', hat: 'none' }); makePal('Bramble', 3, { role: 'Release helper', tired: true, memory: 82 });
   makePal('Mochi', 0, { role: 'Front-end dev', group: 'fe', busy: true, helpers: ['Scout', 'Pip'], memory: 46 }); makePal('Clover', 10, { role: 'Test writer', group: 'fe', busy: true, asks: [PERM(), QUESTION()] });
   makePal('Juniper', 4, { role: 'Database expert', home: true, action: 'sleep', unread: 2 }); makePal('Hazel', 1, { role: 'API builder', home: true, busy: true });
   select(pals[0], { show: innerWidth <= 640 }); addEventListener('resize', () => change()); document.fonts?.ready.then(change);
-  Object.assign(window, { mock: { pals, tried, ACTIONS, select } });              // (for the automatic check)
+  Object.assign(window, { mock: { pals, tried, keyed, ACTIONS, select } });              // (for the automatic check)
 }

@@ -1,0 +1,9 @@
+
+/* ===== the keyboard ===== */
+.tipline kbd, .keys kbd { font: 600 11.5px/1 var(--font); display: inline-block; min-width: 21px; padding: 4px 6px; border-radius: 7px; border: 2px solid var(--line); border-bottom-width: 3px; background: var(--panel); color: var(--text); text-align: center; }
+.tipline { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .tipline i { width: 6px; }
+body:not(.kb) .num { display: none; } .num { display: inline-block; min-width: 17px; margin: 0 5px 0 -5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 11px; line-height: 17px; text-align: center; vertical-align: 1px; } .house-name .num { min-width: 14px; line-height: 14px; font-size: 10px; margin: 0 3px 0 -3px; }
+.kb .pet-wrap:focus, .kb .house:focus, .kb .kid:focus { outline: 4px solid var(--accent-2); outline-offset: -4px; border-radius: 26px; background: #ffffff3d; }
+.kb .entries:focus { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; }
+.gmenu.keys { width: 370px; max-height: calc(100vh - 120px); padding: 14px 16px; font-size: 14px; } .keys div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 3px 0; align-items: center; line-height: 1.25; } .keys h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); } .keys span kbd + kbd { margin-left: 3px; }
+@media (max-width: 640px) { .gmenu.keys { width: calc(100vw - 16px); } .hudright { gap: 6px; } }

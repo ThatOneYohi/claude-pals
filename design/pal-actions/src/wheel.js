@@ -2,9 +2,9 @@
 let wheel = null;                                                              // { p, el, slots, more }
 function mainSlots(p) {
   const body = p.home ? (p.busy ? ['📣', 'Call', () => ACT.call(p), 'call'] : ['☀️', 'Wake up', () => ACT.wake(p), 'wake']) : p.busy ? ['✋', 'Stop', () => ACT.stop(p), 'stop'] : ['😴', 'Nap', () => ACT.nap(p), 'nap'];
-  return [['💬', 'Chat', () => chat(p), 'chat'], ['💭', 'Side question', () => ACT.btw(p), 'btw'], ['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => ACT.dress(p), 'dress'], body, ['🪪', 'Card', (s) => ACT.card(p, s), 'card'], ['🗂️', 'Group', (s) => ACT.group(p, s), 'group'], ['⋯', 'More', () => openWheel(p, true), 'more', true]];
+  return [['💬', 'Chat', () => chat(p), 'chat'], ['💭', 'Side question', () => ACT.btw(p), 'btw'], ['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => { ACT.dress(p); intoPanel(); }, 'dress'], body, ['🪪', 'Card', (s) => ACT.card(p, s), 'card'], ['🗂️', 'Group', (s) => ACT.group(p, s), 'group'], ['⋯', 'More', () => openWheel(p, true), 'more', true]];
 }
-const moreSlots = (p) => [['📜', 'Log', () => ACT.log(p), 'log'], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye'], ['↩️', 'Back', () => openWheel(p), 'back', true]];
+const moreSlots = (p) => [['📜', 'Log', () => { ACT.log(p); intoPanel(); }, 'log'], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye'], ['↩️', 'Back', () => openWheel(p), 'back', true]];
 // Chat: the cursor goes to the message box, set to this pal, and the box lights up so your eyes follow
 function chat(p) { ACT.talk(p); animate($('prompt'), [{ boxShadow: '0 0 0 0 #ff5fa2aa' }, { boxShadow: '0 0 0 14px #ff5fa200' }], { duration: 600, easing: 'ease-out' }); }
 const angle = (i, n) => (more(n) ? [0, 75, 150, 225, 315][i] : i * 45) * Math.PI / 180, more = (n) => n === 5;   // Back is where More was
@@ -34,11 +34,18 @@ document.addEventListener('pointerdown', (e) => { if (wheel && !e.target.closest
 let shutBy = null;
 document.addEventListener('keydown', (e) => {
   if (!wheel || popEl) return; const n = wheel.slots.length, i = wheel.slots.indexOf(document.activeElement);
-  const go = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  const to = i >= 0 && /^Arrow/.test(e.key) ? steer(i, e.key) : -1;
   if (e.key.length === 1 && /\p{L}|\//u.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) { const p = wheel.p; closeWheel(); chat(p); return; }   // just start typing: the letter lands in the message box
-  if (go) wheel.slots[(i + go + n) % n].focus(); else if (/^[1-8]$/.test(e.key) && e.key <= n) choose(e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
+  if (to >= 0) wheel.slots[to].focus(); else if (/^Arrow/.test(e.key)) wheel.slots[Math.max(i, 0)].focus(); else if (e.key === '0') wheel.el.querySelector('.hub').click(); else if (/^[1-8]$/.test(e.key) && e.key <= n) choose(e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
+// Arrows steer like a flick: one step around the ring in that direction, or straight across when both ways are as good
+function steer(i, key) {
+  const n = wheel.slots.length, d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[key], at = (k) => [Math.sin(angle(k, n)), -Math.cos(angle(k, n))], dot = (a, b) => a[0] * b[0] + a[1] * b[1], me = at(i);
+  const next = [(i + 1) % n, (i + n - 1) % n].map((k) => [k, dot(d, at(k)) - dot(d, me)]).filter((x) => x[1] > .05);
+  if (next.length === 2) return wheel.slots.map((_, k) => k).sort((a, b) => dot(d, at(b)) - dot(d, at(a)))[0];
+  return next.length ? next[0][0] : -1;
+}
 // Flick: press on a pal, move towards an action and let go. Mouse only: on a touch screen the same move scrolls the yard.
 let press = null;
 document.addEventListener('pointerdown', (e) => { const n = e.target.closest('.pet-wrap, .house'); press = n && e.button === 0 && e.pointerType === 'mouse' && !e.target.closest('.pill, .kid, .bubble') ? { p: pals.find((q) => q.wrap === n || q.house === n), x: e.clientX, y: e.clientY } : null; });
@@ -52,10 +59,10 @@ document.addEventListener('dragstart', (e) => e.preventDefault());
 $('yard').addEventListener('scroll', () => { if (!wheel || wheel.p.home || press?.open) return; const { x, y, away } = spot(wheel.p), hub = wheel.el.querySelector('.hub'); wheel.el.style.left = `${x}px`; wheel.el.style.top = `${y}px`; if (away !== hub.classList.contains('face')) { hub.classList.toggle('face', away); hub.replaceChildren(away ? headOf(wheel.p, 78) : ''); } });
 
 const pills = (p) => [p.busy && p.action !== 'vacation' && btn('pill stop', '✋ Stop', () => ACT.stop(p), { data: { act: 'stop' }, ariaLabel: `Stop ${p.name}` }), p.tired && !p.home && btn('pill gold', p.booked ? '🧳 Vacation booked' : '🏖️ Give vacation', () => ACT.vacation(p), { disabled: p.booked, data: { act: 'vacation' } })].filter(Boolean);
-$('docktools').append(el('span', { className: 'tipline', textContent: 'Click a pal, or press and flick towards an action' }));
-start({
-  buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
-  tap(p, e) { if (e.target.closest?.('.newdot, .mailbox')) return ACT.log(p); if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); setTimeout(() => openWheel(p, false, { keyboard: !e.detail }), p.home || calm.matches ? 0 : 60); },
+$('docktools').append(el('span', { className: 'tipline', id: 'tip' }));
+const wheelConcept = {
+  keys: true, changed: () => settleSoon(), buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
+  tap(p, e) { if (e.target.closest?.('.newdot, .mailbox')) return ACT.log(p); if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); if (!e.detail) openWheel(p); else setTimeout(() => openWheel(p), p.home || calm.matches ? 0 : 60); },
   where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↓', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↖ More, or click the blue number or speech bubble', btw: 'Wheel ↗ (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel → (stays open for seconds)', dress: 'Wheel ↘', nap: 'Wheel ↓ (idle pal)', wake: 'Wheel ↓ (napping pal)', call: 'Wheel ↓ (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↙', group: 'Wheel ←', terminal: 'Wheel ↖ More', role: 'Wheel ↖ More', bye: 'Wheel ↖ More, then confirm', helper: 'Click the helper, or its name in the Log',
     new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, bottom left', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ← Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
-});
+};
