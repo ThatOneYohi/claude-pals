@@ -34,7 +34,7 @@ function arrow(e, a, key) {                                                    /
   if (a.id === 'manager' || a.id === 'shopfront') { if (side) goTo(corners().find((n) => n !== a)); else if (up) goTo(mode === 'new' ? $('cwd') : $('prompt')); return true; }
   if (a === $('prompt')) {
     const v = a.value, start = !a.selectionStart && !a.selectionEnd, end = a.selectionStart === v.length && a.selectionEnd === v.length;
-    if (e.altKey && !side) { if (up !== a.classList.contains('big')) $('grip').click(); return true; }
+    if (e.altKey && !side) { if (up !== isWide()) $('wideBtn').click(); return true; }
     if (!$('slash').hidden && !side) { const list = all($('slash')); return goTo(up ? list.at(-1) : list[0]); }
     if (up && start) return goTo(all($('queued'))[0]) || toPal(); if (down && end) return goTo(mode === 'new' ? $('cwd') : corners()[0]) || true;
     if (side && !v) { const seg = all(document.querySelector('.dock .seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))].click(); goTo($('prompt')); return true; } return false;
@@ -86,7 +86,7 @@ function hint() {
   if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
   if (a.closest('.panel')) return say([a.closest('.hirepanel, .shop') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : a.closest('.shop') ? [[['⏎'], shopView === 'dress' ? 'wear' : 'try on'], [['⌘', '⏎'], shopView === 'dress' ? 'done' : 'buy']] : []), [['esc'], 'close']);
   if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
-  if (a === $('prompt')) return a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
+  if (a === $('prompt')) return isWide() ? say([['⏎'], 'send'], [['esc'], 'make it small']) : a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
   say([['←', '↑', '→', '↓'], 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
 }
 function helpKeys(from) {
@@ -94,7 +94,7 @@ function helpKeys(from) {
   pop(from, [el('div', { className: 'gm-head', textContent: '⌨️ Everything with the keyboard' }), row(['←', '↑', '→', '↓'], 'Go to what is there'), row(['⏎'], 'Open or do it'), row(['esc'], 'Close, back to the pal'), row(['a…'], 'Just type: talks to the picked pal'),
     el('h4', { textContent: 'On a pal' }), row(['⏎'], 'Its wheel'), row(['space'], 'A quick look at its Log'), row(['1', '–', '9'], 'Jump to that pal'), row(['↑'], 'Its question, if it asks one'), row(['↓'], 'Stop or Give vacation, then the message box'),
     el('h4', { textContent: 'In the wheel' }), row(['1', '–', '8'], 'Do that action right away'), row(['0'], 'Pet it'),
-    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger box'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
+    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger writing view'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
     btn('chip', 'Got it', () => closePop(true))], { cls: 'keys', label: 'Keys' });
 }
 const keysBtn = btn('tool', '⌨️', (e) => helpKeys(e.currentTarget), { id: 'keysBtn', title: 'Everything with the keyboard (?)' }); keysBtn.setAttribute('aria-label', 'Keys'); document.querySelector('.tools').append(keysBtn);

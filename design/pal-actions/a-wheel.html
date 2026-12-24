@@ -877,7 +877,11 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 .x { border: 0; background: var(--chip); border-radius: 50%; width: 30px; height: 30px; font-weight: 700; flex: none; }
 .phead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .phead h3 { margin: 0; flex: 1; }
 .dock-top { min-height: 28px; } #docktools { display: flex; gap: 6px; align-items: center; }
-#prompt.big { min-height: 190px; }
+.field { position: relative; flex: 1; min-width: 0; display: flex; } .field #prompt { padding-right: 50px; transition: min-height .2s ease-out; } .widehint { display: none; }
+.widen { position: absolute; right: 9px; top: 8px; width: 33px; height: 33px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--chip); color: var(--link); } .widen:is(:hover, :focus-visible) { background: var(--accent-2); color: #fff; }
+.dock { transition: width .2s ease-out; } .writing .dock { width: min(1040px, calc(100vw - 24px)); z-index: 26; } .writing .dock .row { flex-wrap: wrap; } .writing .field { flex: 0 0 100%; } .writing #prompt { min-height: 44vh; max-height: 44vh; font-size: 18px; line-height: 27px; padding: 14px 56px 14px 20px; }
+.writing .widehint { display: block; flex: 1; align-self: center; color: var(--text-dim); font-size: 13px; } @media (max-width: 900px) { .writing #prompt { min-height: 34vh; max-height: 34vh; } } .writedim { position: fixed; inset: 0; z-index: 25; background: #1d2a3a52; } .writing .askdock { z-index: 27; }
+@media (prefers-reduced-motion: reduce) { .dock, .field #prompt { transition: none; } }
 .slash { display: flex; flex-direction: column; max-height: 170px; overflow: auto; margin-bottom: 6px; } .slash[hidden] { display: none; }
 .slash button { border: 0; background: none; border-radius: 10px; text-align: left; padding: 4px 10px; font-size: 13px; } .slash button:hover, .slash button:focus-visible { background: var(--chip); } .slash b { color: var(--link); }
 .gmenu.pop { width: 244px; animation: popin .18s ease-out both; } .gmenu.wide { width: 290px; } .gmenu.pop.confirm { width: 260px; text-align: center; padding: 14px; gap: 8px; }
@@ -927,6 +931,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 
 .pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
 .wheel .slot.off { background: #e9edf0; border-color: #8d97a0; } .wheel .slot.off small { background: #66717b; } .wheel .slot.off:not(:focus-visible, :hover) { filter: grayscale(1); }
+.wheel.hand .ring { left: calc(-1 * var(--r) - 40px); top: calc(-1 * var(--r) - 40px); width: calc(2 * var(--r) + 80px); height: calc(2 * var(--r) + 80px); }
+.wheel.hand.under .ring { clip-path: inset(50% -40px -60px -40px); }
 
 /* ===== the manager's panel, suggestion: one window, a short list on the left, one pal at a time on the right ===== */
 .hirepanel { left: 18px; bottom: calc(var(--dock-top, 150px) + 8px); width: min(760px, calc(100vw - 36px)); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); z-index: 12; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
@@ -947,6 +953,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 .hirepanel { background: var(--panel); } .hp-head .seg button { white-space: nowrap; }
 @media (max-width: 640px) { .hp-head { flex-wrap: wrap; } .hp-head .x { order: 1; } .hp-head .seg + .seg { order: 2; width: 100%; } .hp-head .seg + .seg button { flex: 1; } .hp-head .seg button { padding: 4px 11px; font-size: 14px; } .hp-foot .idea { display: none; } }
 @media (max-width: 640px) { .hp-foot .go { margin-left: auto; } }
+.hp-head h3 { margin: 0 auto 0 4px; font-size: 19px; }
 /* ===== the shop window, suggestion: the pal in the mirror on the left, things on the right ===== */
 .shop.dresser { width: min(640px, calc(100vw - 36px)); max-width: none; top: auto; bottom: calc(var(--dock-top, 150px) + 8px); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; z-index: 12; background: var(--panel); } .shop.dresser[hidden] { display: none; }
 .dresser .hp-body { grid-template-columns: 168px 1fr; } .dresser .hp-head .seg + .seg button { padding: 5px 10px; font-size: 14px; }
@@ -1002,14 +1009,15 @@ body:not(.kb) .num { display: none; } .num { display: inline-block; min-width: 1
 <section class="panel shop" id="shop" aria-label="Shop" hidden></section>
 <section class="panel log" id="logpanel" aria-label="Log" hidden></section>
 
+<div class="writedim" id="writedim" hidden></div>
 <footer class="dock">
-  <button class="grip" id="grip" type="button" aria-label="Resize the message box" title="Click to switch between big and small"></button>
   <div id="above"></div>
   <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeGroup" type="button" hidden></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
   <div class="queued" id="queued" hidden></div>
   <div class="slash" id="slash" hidden></div>
   <form class="row" id="form" autocomplete="off">
-    <textarea id="prompt" rows="1" aria-label="Message"></textarea>
+    <div class="field"><textarea id="prompt" rows="1" aria-label="Message"></textarea><button class="widen" id="wideBtn" type="button" aria-expanded="false" aria-controls="prompt"></button></div>
+    <small class="widehint">Your text stays when you make it small again. Alt+Enter: new line.</small>
     <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ <span>Send now</span></button>
     <button class="go" id="go" type="submit">Go!</button>
   </form>
@@ -1790,7 +1798,7 @@ const middle = (n) => { const r = n.getBoundingClientRect(); return { x: r.left 
 const ACTIONS = [
   ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['crew', 'Message the whole group'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
     ['treat', 'Treat'], ['dress', 'Dress up'], ['nap', 'Sleep'], ['wake', 'Wake up'], ['call', 'Call to the yard'], ['vacation', 'Vacation'], ['card', 'Card'], ['group', 'Join a group'], ['terminal', 'Terminal'], ['role', 'Rename its job'], ['bye', 'Say bye'], ['helper', 'See a helper']]],
-  ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
+  ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger writing view']]],
 ];
 const total = ACTIONS.flatMap((a) => a[1]).length, tried = new Set();
 let byKey = false; const keyed = new Set();                                    // was the last thing you did on the keyboard? And what did you do that way?
@@ -1970,7 +1978,7 @@ let popEl = null, popFrom = null;
 function closePop(back) { if (!popEl) return; popEl.remove(); popEl = null; const f = popFrom; popFrom = null; f?.setAttribute?.('aria-expanded', 'false'); if (back) f?.focus?.({ preventScroll: true }); }
 function pop(anchor, nodes, { cls = '', label = '', focus } = {}) {
   const again = popFrom === anchor && popEl?.getAttribute('aria-label') === label; closePop(); if (again) return;
-  popFrom = anchor; anchor.setAttribute?.('aria-expanded', 'true'); const m = popEl = el('div', { className: `gmenu pop ${cls}` }, ...nodes); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', label); document.body.append(m);
+  popFrom = anchor; anchor.setAttribute?.('aria-expanded', 'true'); const m = popEl = el('div', { className: `gmenu pop ${cls}` }, ...nodes.filter(Boolean)); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', label); document.body.append(m);
   const r = anchor.getBoundingClientRect(), up = r.top - m.offsetHeight - 10, x = Math.max(8, Math.min(r.left + r.width / 2 - m.offsetWidth / 2, innerWidth - m.offsetWidth - 8));
   Object.assign(m.style, { left: `${x}px`, top: `${up > 48 ? up : Math.min(r.bottom + 10, innerHeight - m.offsetHeight - 8)}px` });
   (focus || m.querySelector('button, input'))?.focus({ preventScroll: true }); m.tabIndex = -1; if (!m.contains(document.activeElement)) m.focus({ preventScroll: true });
@@ -1986,13 +1994,13 @@ document.addEventListener('keydown', (e) => {
 const COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff'];
 function groupMenu(p, anchor) {
   const redraw = () => { change(); const a = popFrom; closePop(); groupMenu(p, a); };
-  const row = (g) => { const on = p.group === (g?.id || ''), r = el('div', { className: `gm-row ${on ? 'on' : ''}` }); if (g) { r.style.setProperty('--g', g.color); r.append(btn('gm-dot', '', () => { did('groups'); g.color = COLORS[(COLORS.indexOf(g.color) + 1) % COLORS.length]; redraw(); }, { title: 'Change the colour', ariaLabel: `Colour of ${g.name}` })); }
-    r.append(btn('gm-pick', `${on ? '✓ ' : ''}${g ? g.name : 'No group'}`, () => { did('group'); p.group = g?.id || ''; closePop(); change(); hop(p); toast(g ? `${p.name} joined ${g.name}` : `${p.name} is on its own`); }));
+  const row = (g) => { const on = p ? p.group === (g?.id || '') : false, r = el('div', { className: `gm-row ${on ? 'on' : ''}` }); if (g) { r.style.setProperty('--g', g.color); r.append(btn('gm-dot', '', () => { did('groups'); g.color = COLORS[(COLORS.indexOf(g.color) + 1) % COLORS.length]; redraw(); }, { title: 'Change the colour', ariaLabel: `Colour of ${g.name}` })); }
+    r.append(btn('gm-pick', `${on ? '✓ ' : ''}${g ? g.name : 'No group'}`, () => { if (!p) { const q = pals.find((x) => x.group === g.id); closePop(); if (!q) return toast(`Nobody is in ${g.name} yet`); select(q); return $('modeGroup').click(); } did('group'); p.group = g?.id || ''; closePop(); change(); hop(p); toast(g ? `${p.name} joined ${g.name}` : `${p.name} is on its own`); }));
     if (g) { const del = btn('gm-ico', '🗑', () => { if (del.textContent !== 'Sure?') { del.textContent = 'Sure?'; del.classList.add('danger'); return; } did('groups'); groups.splice(groups.indexOf(g), 1); pals.forEach((q) => { if (q.group === g.id) q.group = ''; }); redraw(); }, { title: 'Delete the group (its pals stay)', ariaLabel: `Delete ${g.name}` });
       r.append(btn('gm-ico', '✏️', () => { const i = el('input', { className: 'gm-input', value: g.name }); r.replaceChildren(i); i.focus(); i.onkeydown = (e) => { if (e.key === 'Enter') { did('groups'); g.name = i.value.trim() || g.name; redraw(); } }; }, { title: 'Rename', ariaLabel: `Rename ${g.name}` }), del); } return r; };
-  const add = el('input', { className: 'gm-input', placeholder: '➕ New group…', maxLength: 24 }), make = () => { if (!add.value.trim()) return add.focus(); did('groups'); did('group'); const g = { id: `g${uid++}`, name: add.value.trim(), color: COLORS[groups.length % COLORS.length] }; groups.push(g); p.group = g.id; closePop(); change(); hop(p); };
+  const add = el('input', { className: 'gm-input', placeholder: '➕ New group…', maxLength: 24 }), make = () => { if (!add.value.trim()) return add.focus(); did('groups'); if (p) did('group'); const g = { id: `g${uid++}`, name: add.value.trim(), color: COLORS[groups.length % COLORS.length] }; groups.push(g); if (!p) return redraw(); p.group = g.id; closePop(); change(); hop(p); };
   add.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } };
-  pop(anchor, [el('div', { className: 'gm-head', textContent: `Group for ${p.name}` }), row(null), ...groups.map(row), el('div', { className: 'gm-row gm-new' }, add, btn('gm-ico', 'Add', make))], { cls: 'wide', label: 'Groups' });
+  pop(anchor, [el('div', { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: pick one to write to all of it' }), p && row(null), ...groups.map(row), el('div', { className: 'gm-row gm-new' }, add, btn('gm-ico', 'Add', make))], { cls: 'wide', label: 'Groups' });
 }
 
 // ---------- cards that need an answer: above the pal, always visible ----------
@@ -2076,12 +2084,21 @@ function send(now) {
   did('talk'); p.home = false; work(p); say(p, 'On it!'); select(p);
 }
 $('form').onsubmit = (e) => { e.preventDefault(); send(false); }; $('nowBtn').onclick = () => send(true);
-$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && e.altKey) { e.preventDefault(); document.execCommand('insertText', false, '\n'); return; } if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
 $('prompt').oninput = () => { const v = $('prompt').value, list = [['/btw', 'Side question, without interrupting'], ['/summarize', 'What was done today'], ['/allowed', 'What you always allow'], ['/mcp', 'MCP servers'], ['/compact', 'A vacation'], ['/manager', 'Find someone for a job'], ['/explain', 'Call the guide']].filter(([c]) => c.startsWith(v)); $('slash').hidden = !v.startsWith('/') || !list.length;
   $('slash').replaceChildren(...list.map(([c, t]) => btn('', [el('b', { textContent: c }), ` ${t}`], () => { did('commands'); $('prompt').value = `${c} `; $('slash').hidden = true; $('prompt').focus(); }))); };
-$('grip').onclick = () => { did('size'); $('prompt').classList.toggle('big'); };
+// The wide writing view: one button in the box opens it, the same button, Esc, a click outside or sending closes it. The text stays.
+const WIDE = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const isWide = () => document.body.classList.contains('writing');
+function setWide(on) {
+  document.body.classList.toggle('writing', on); $('writedim').hidden = !on; const b = $('wideBtn'), name = on ? 'Make it small again (Esc)' : 'Write in a bigger view (Alt+↑)';
+  b.innerHTML = WIDE(on ? 'M20 4 14 10M14 5v5h5M4 20l6-6M10 19v-5H5' : 'M14 10 20 4M15 4h5v5M10 14l-6 6M9 20H4v-5'); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', on); $('prompt').focus({ preventScroll: true });
+}
+setWide(false); $('prompt').blur(); $('wideBtn').onclick = () => { did('size'); setWide(!isWide()); }; $('writedim').onclick = () => setWide(false);
+for (const [id, ev] of [['form', 'submit'], ['nowBtn', 'click']]) $(id).addEventListener(ev, () => setTimeout(() => { if (isWide() && !$('prompt').value) setWide(false); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isWide() && !popEl && $('slash').hidden) { e.preventDefault(); e.stopImmediatePropagation(); setWide(false); } }, true);
 $('cwdBtn').onclick = (e) => pop(ANCHOR(e), [el('div', { className: 'gm-head', textContent: 'Folders you used before' }), ...['~/projects/web', '~/projects/api', '~/Downloads'].map((f) => btn('gm-pick', f, () => { did('folder'); $('cwd').value = f; closePop(true); }))], { label: 'Folders' });
-new ResizeObserver(() => document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 24}px`)).observe(document.querySelector('.dock'));
+new ResizeObserver(() => isWide() || document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 24}px`)).observe(document.querySelector('.dock'));
 
 // ---------- the mockup's own bar ----------
 const STATES = [['', 'State…'], ['idle', 'Idle'], ['work', 'Working'], ['helpers', 'Working + helpers'], ['ask', 'Needs your OK'], ['question', 'Has a question'], ['skill', 'Locked skill'], ['tired', 'Burnt out'], ['mail', 'Has news'], ['nap', 'Napping'], ['wfh', 'Works from home']];
@@ -2119,8 +2136,8 @@ function mainSlots(p) {
 const moreSlots = (p) => [['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => { ACT.dress(p); intoPanel(); }, 'dress'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye'], ['↩️', 'Back', () => openWheel(p), 'back', true]];
 // Chat: the cursor goes to the message box, set to this pal, and the box lights up so your eyes follow
 function chat(p) { ACT.talk(p); animate($('prompt'), [{ boxShadow: '0 0 0 0 #ff5fa2aa' }, { boxShadow: '0 0 0 14px #ff5fa200' }], { duration: 600, easing: 'ease-out' }); }
-const angle = (i, n) => (more(n) ? [0, 60, 120, 180, 240, 315][i] : i * 45) * Math.PI / 180, more = (n) => n === 6;   // Back is where More was
-function closeWheel(back) { if (!wheel) return; const p = wheel.p; wheel.el.remove(); wheel = null; if (back) (p.home ? p.house : p.wrap).focus({ preventScroll: true }); placeCards(); }
+const angle = (i, n, fan) => (fan ? fan[i] : more(n) ? [0, 60, 120, 180, 240, 315][i] : i * 45) * Math.PI / 180, more = (n) => n === 6;   // Back is where More was
+function closeWheel(back) { if (!wheel) return; const { p, from } = wheel; wheel.el.remove(); wheel = null; if (from) { from.setAttribute('aria-expanded', hiring); if (back) from.focus({ preventScroll: true }); } else if (back) (p.home ? p.house : p.wrap).focus({ preventScroll: true }); placeCards(); }
 function spot(p) {                                                             // where the wheel goes: around the pal, but always fully on screen
   const r = place(p).getBoundingClientRect(), R = innerWidth <= 560 ? 172 : 180, c = { x: r.left + r.width / 2, y: r.top + r.height * (p.home ? .4 : .56) };
   const under = innerWidth <= 900 && $('askdock').children.length ? Math.min($('askdock').getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 48;   // a small window: stay clear of a card that needs an answer
@@ -2138,25 +2155,35 @@ function openWheel(p, second = false, { keyboard = false } = {}) {
   box.append(el('div', { className: 'ring' }), hub, tip, ...slots); document.body.append(box); wheel = { p, el: box, slots }; slots[0].focus({ preventScroll: true }); placeCards();
 }
 function choose(i) {
-  const s = wheel?.slots[i]; if (!s) return; const p = wheel.p; if (s._stay) return s._run(s);
+  const s = wheel?.slots[i]; if (!s) return; const p = wheel.p; if (wheel.from) { closeWheel(true); return s._run(s); } if (s._stay) return s._run(s);
   if (['card', 'group', 'role', 'bye'].includes(s.dataset.act)) { s._run(s); const spot = popFrom; if (spot) { popFrom = p.home ? p.house : p.wrap; } return closeWheel(); }   // its little window takes over
   closeWheel(true); s._run(s);
 }
-document.addEventListener('pointerdown', (e) => { if (wheel && !e.target.closest('.wheel, .gmenu')) { const again = e.target.closest('.pet-wrap, .house'); wheel.shut = again; closeWheel(); shutBy = again; } else shutBy = null; }, true);
+document.addEventListener('pointerdown', (e) => { if (wheel && !e.target.closest('.wheel, .gmenu')) { const again = e.target.closest('.pet-wrap, .house, #manager, #managerBtn2'); wheel.shut = again; closeWheel(); shutBy = again; } else shutBy = null; }, true);
 let shutBy = null;
 document.addEventListener('keydown', (e) => {
   if (!wheel || popEl) return; const n = wheel.slots.length, i = wheel.slots.indexOf(document.activeElement);
   const to = i >= 0 && /^Arrow/.test(e.key) ? steer(i, e.key) : -1;
-  if (e.key.length === 1 && /\p{L}|\//u.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) { const p = wheel.p; closeWheel(); chat(p); return; }   // just start typing: the letter lands in the message box
-  if (to >= 0) wheel.slots[to].focus(); else if (/^Arrow/.test(e.key)) wheel.slots[Math.max(i, 0)].focus(); else if (e.key === '0') wheel.el.querySelector('.hub').click(); else if (/^[1-8]$/.test(e.key)) choose(more(n) && e.key === '8' ? n - 1 : more(n) && e.key >= n ? -1 : e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
+  if (e.key.length === 1 && /\p{L}|\//u.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) { const p = wheel.p || selected; closeWheel(); if (p) chat(p); return; }   // just start typing: the letter lands in the message box
+  if (to >= 0) wheel.slots[to].focus(); else if (/^Arrow/.test(e.key)) wheel.slots[Math.max(i, 0)].focus(); else if (e.key === '0') wheel.el.querySelector('.hub')?.click(); else if (/^[1-8]$/.test(e.key)) choose(more(n) && e.key === '8' ? n - 1 : more(n) && e.key >= n ? -1 : e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 // Arrows steer like a flick: one step around the ring in that direction, or straight across when both ways are as good
 function steer(i, key) {
-  const n = wheel.slots.length, d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[key], at = (k) => [Math.sin(angle(k, n)), -Math.cos(angle(k, n))], dot = (a, b) => a[0] * b[0] + a[1] * b[1], me = at(i);
-  const next = [(i + 1) % n, (i + n - 1) % n].map((k) => [k, dot(d, at(k)) - dot(d, me)]).filter((x) => x[1] > .05);
+  const n = wheel.slots.length, { fan } = wheel, d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[key], at = (k) => [Math.sin(angle(k, n, fan)), -Math.cos(angle(k, n, fan))], dot = (a, b) => a[0] * b[0] + a[1] * b[1], me = at(i);
+  const next = (fan ? [i + 1, i - 1].filter((k) => k >= 0 && k < n) : [(i + 1) % n, (i + n - 1) % n]).map((k) => [k, dot(d, at(k)) - dot(d, me)]).filter((x) => x[1] > .05);
   if (next.length === 2) return wheel.slots.map((_, k) => k).sort((a, b) => dot(d, at(b)) - dot(d, at(a)))[0];
   return next.length ? next[0][0] : -1;
+}
+// The Manager has a wheel too: a fan around the hand, the same keys and the same look. In a small window it opens under its button.
+function handWheel(from) {
+  if (shutBy === from) { shutBy = null; return; } if (hiring) return closeHire(); closeWheel(); closePop();
+  const r = from.getBoundingClientRect(), corner = from.id === 'manager', R = corner ? 142 : 112, fan = corner ? [2, 46, 90] : [225, 180, 135];
+  const x = corner ? r.left + 62 : Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y = corner ? r.top + r.height * .55 : r.top + r.height / 2;
+  const list = [phase === 'busy' ? ['🔭', 'Looking…', () => openHire('hire'), 'hire'] : phase === 'ready' ? ['🛡️', 'See who I found', () => openHire('hire'), 'hire'] : ['🤝', 'Hire', () => openHire('hire'), 'hire'], ['📏', 'Standards', () => openHire('std'), 'std'], ['🗂️', 'Groups', () => groupMenu(null, from), 'groups']];
+  const box = el('div', { className: `wheel hand ${corner ? '' : 'under'}` }); box.setAttribute('role', 'menu'); box.setAttribute('aria-label', 'Manager'); Object.assign(box.style, { left: `${x}px`, top: `${y}px` }); box.style.setProperty('--r', `${R}px`);
+  const slots = list.map(([icon, label, run, act], i) => { const s = btn(`slot act-${act}`, [icon, el('small', { textContent: label }), el('span', { className: 'key', textContent: i + 1 }), act === 'hire' && phase === 'ready' ? el('span', { className: 'newdot', textContent: '!' }) : null].filter(Boolean), () => choose(i), { data: { act } }), a = angle(i, 3, fan); s.setAttribute('role', 'menuitem'); s.setAttribute('aria-label', label); s.style.setProperty('--i', i); s.style.setProperty('--x', `${(R * Math.sin(a)).toFixed(1)}px`); s.style.setProperty('--y', `${(-R * Math.cos(a)).toFixed(1)}px`); s._run = run; return s; });
+  box.append(el('div', { className: 'ring' }), ...slots); document.body.append(box); from.setAttribute('aria-expanded', 'true'); wheel = { p: null, from, fan, el: box, slots }; slots[0].focus({ preventScroll: true });
 }
 // Flick: press on a pal, move towards an action and let go. Mouse only: on a touch screen the same move scrolls the yard.
 let press = null;
@@ -2168,7 +2195,7 @@ document.addEventListener('pointermove', (e) => {
 });
 document.addEventListener('pointerup', () => { if (!press?.open) { press = null; return; } const { i, p } = press; p.dragged = true; setTimeout(() => { p.dragged = false; }, 50); press = null; if (i >= 0) choose(i); });
 document.addEventListener('dragstart', (e) => e.preventDefault());
-$('yard').addEventListener('scroll', () => { if (!wheel || wheel.p.home || press?.open) return; const { x, y, away } = spot(wheel.p), hub = wheel.el.querySelector('.hub'); wheel.el.style.left = `${x}px`; wheel.el.style.top = `${y}px`; if (away !== hub.classList.contains('face')) { hub.classList.toggle('face', away); hub.replaceChildren(away ? headOf(wheel.p, 78) : ''); } });
+$('yard').addEventListener('scroll', () => { if (!wheel || wheel.from || wheel.p.home || press?.open) return; const { x, y, away } = spot(wheel.p), hub = wheel.el.querySelector('.hub'); wheel.el.style.left = `${x}px`; wheel.el.style.top = `${y}px`; if (away !== hub.classList.contains('face')) { hub.classList.toggle('face', away); hub.replaceChildren(away ? headOf(wheel.p, 78) : ''); } });
 
 const pills = (p) => [p.busy && p.action !== 'vacation' && btn('pill stop', '✋ Stop', () => ACT.stop(p), { data: { act: 'stop' }, ariaLabel: `Stop ${p.name}` }), p.tired && !p.home && btn('pill gold', p.booked ? '🧳 Vacation booked' : '🏖️ Give vacation', () => ACT.vacation(p), { disabled: p.booked, data: { act: 'vacation' } })].filter(Boolean);
 $('docktools').append(el('span', { className: 'tipline', id: 'tip' }));
@@ -2176,7 +2203,7 @@ const wheelConcept = {
   keys: true, changed: () => settleSoon(), buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
   tap(p, e) { if (e.target.closest?.('.newdot, .mailbox')) return ACT.log(p); if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); if (!e.detail) openWheel(p); else setTimeout(() => openWheel(p), p.home || calm.matches ? 0 : 60); },
   where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↘', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↗, or click the blue number or speech bubble', crew: 'Message box: 📣 and the group name', btw: 'Wheel → (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel ↖ Fun & more, then ↑ (stays open for seconds)', dress: 'Wheel ↖ Fun & more: only what you bought', nap: 'Wheel ← Sleep (idle pal)', wake: 'Wheel ← (sleeping pal)', call: 'Wheel ← (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↓', group: 'Wheel ↙', terminal: 'Wheel ↖ Fun & more', role: 'Wheel ↖ Fun & more', bye: 'Wheel ↖ Fun & more, last one, then confirm', helper: 'Click the helper, or its name in the Log',
-    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, then the Standards tab', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ↙ Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
+    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand: its wheel ↑ (small window: button at the top)', standards: 'Pointing hand: its wheel ↗', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Pointing hand: its wheel →, or a pal: wheel ↙ Group', commands: 'Type / in the message box', size: 'Round button in the message box' },
 };
 const STOCK = (() => {
 const HATS = [
@@ -2196,7 +2223,7 @@ const OUTFITS = [
 return { HATS, OUTFITS };
 })();
 // ---------- suggestion for the manager's panel ----------
-// Hire and Standards are two tabs of one window (no menu first). Pals to choose from are a short list; you read one at a time. One button, always in the same place.
+// The hand's wheel picks Hire or Standards; both open in the same place. Pals to choose from are a short list; you read one at a time. One button, always in the same place.
 let hiring = false, hireTab = 'hire', phase = 'ask', job = '', pick = 0, plan = 'squad', stdSub = 'everyone', stepTimer;
 const stdText = { everyone: 'Check your work before saying it is done.', dev: '' }, stdSaved = { ...stdText };
 const CAND = {
@@ -2208,12 +2235,12 @@ const PRICES = { Haiku: '💸', Sonnet: '💸💸', Opus: '💸💸💸' }, mode
 const hp = el('section', { className: 'panel hirepanel', id: 'hirepanel', hidden: true }); hp.setAttribute('aria-label', 'Manager'); $('shop').after(hp);
 const faceFor = (i, size) => { const look = LOOKS[i], d = el('div', { className: 'pet', innerHTML: petSVG(look, `h${uid++}`, { head: size < 60 }), data: { action: 'idle', mood: 'ok', hat: 'none', species: look.species, outfit: look.boy ? 'tee' : 'dress' } }); for (const [k, v] of Object.entries(lookVars(look))) d.style.setProperty(k, v); d.style.width = `${size}px`; return d; };
 function closeHire() { hiring = false; hp.hidden = true; for (const b of [$('manager'), $('managerBtn2')]) { b.setAttribute('aria-expanded', 'false'); if (b.getClientRects().length) b.focus({ preventScroll: true }); } return true; }
-function openHire() { if (hiring) return closeHire(); hiring = true; hp.hidden = false; $('logpanel').hidden = $('shop').hidden = true; for (const b of [$('manager'), $('managerBtn2')]) b.setAttribute('aria-expanded', 'true'); drawHire(); (hp.querySelector('.hp-who.on, .hp-top select') || hp.querySelector('textarea') || hp.querySelector('button')).focus(); }
+function openHire(tab = 'hire') { hiring = true; hireTab = tab; if (tab === 'std') did('standards'); hp.hidden = false; $('logpanel').hidden = $('shop').hidden = true; for (const b of [$('manager'), $('managerBtn2')]) b.setAttribute('aria-expanded', 'true'); drawHire(); (hp.querySelector('.hp-who.on, .hp-top select') || hp.querySelector('textarea') || hp.querySelector('button')).focus(); }
 const area = (value, rows, more = {}) => el('textarea', { value, rows, ...more }), field = (name, n) => el('label', {}, name, n);
 function drawHire() {
   const at = hp.contains(document.activeElement) ? document.activeElement.dataset.act : null, ready = hireTab === 'hire' && phase === 'ready', list = CAND[plan === 'squad' ? 'squad' : plan === 'one' ? 'one' : 'solo'];
   const seg = (items) => { const s = el('div', { className: 'seg' }); for (const [act, name, on, run] of items) { const b = btn(on ? 'on' : '', name, () => { run(); drawHire(); }, { data: { act } }); b.setAttribute('aria-pressed', on); s.append(b); } return s; };
-  const head = el('div', { className: 'hp-head' }, seg([['t-hire', '🤝 Hire', hireTab === 'hire', () => { hireTab = 'hire'; }], ['t-std', '📏 Standards', hireTab === 'std', () => { hireTab = 'std'; did('standards'); }]]),
+  const head = el('div', { className: 'hp-head' }, el('h3', { textContent: hireTab === 'hire' ? '🤝 Hire' : '📏 Your standards' }),
     ready && plan !== 'solo' && seg([['squad', `🛡️ Squad of ${CAND.squad.length}`, plan === 'squad', () => { plan = 'squad'; pick = 0; }], ['one', '🧍 One pal, cheaper', plan === 'one', () => { plan = 'one'; pick = 0; }]]), btn('x', '✕', closeHire, { ariaLabel: 'Close' }));
   let body, foot;
   if (hireTab === 'std') {
@@ -2246,7 +2273,7 @@ function hireNow(list) {
   const made = list.map((c) => { const used = pals.map((p) => p.name), p = makePal(NAMES.find((n) => !used.includes(n)) || `Pal ${uid}`, c[4], { role: c[0], group: g?.id || '' }); p.log.push(['you', task]); work(p); return p; });
   select(made[0]); toast(list.length > 1 ? `🎉 Squad assembled: ${made.map((p) => p.name).join(', ')}!` : `🎉 ${made[0].name} is hired!`); $('prompt').focus({ preventScroll: true });
 }
-$('manager').onclick = $('managerBtn2').onclick = openHire;
+$('manager').onclick = $('managerBtn2').onclick = (e) => handWheel(e.currentTarget);
 document.addEventListener('pointerdown', (e) => { if (hiring && !e.target.closest('.hirepanel, .manager, #managerBtn2, .demo, .gmenu')) { hiring = false; hp.hidden = true; } });
 // ---------- suggestion for the shop: one window, two tabs ----------
 // Dress up: only what you bought, one click and the pal wears it. Shop: only what you don't have yet. A click tries it on, one button buys it.
@@ -2327,7 +2354,7 @@ function arrow(e, a, key) {                                                    /
   if (a.id === 'manager' || a.id === 'shopfront') { if (side) goTo(corners().find((n) => n !== a)); else if (up) goTo(mode === 'new' ? $('cwd') : $('prompt')); return true; }
   if (a === $('prompt')) {
     const v = a.value, start = !a.selectionStart && !a.selectionEnd, end = a.selectionStart === v.length && a.selectionEnd === v.length;
-    if (e.altKey && !side) { if (up !== a.classList.contains('big')) $('grip').click(); return true; }
+    if (e.altKey && !side) { if (up !== isWide()) $('wideBtn').click(); return true; }
     if (!$('slash').hidden && !side) { const list = all($('slash')); return goTo(up ? list.at(-1) : list[0]); }
     if (up && start) return goTo(all($('queued'))[0]) || toPal(); if (down && end) return goTo(mode === 'new' ? $('cwd') : corners()[0]) || true;
     if (side && !v) { const seg = all(document.querySelector('.dock .seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))].click(); goTo($('prompt')); return true; } return false;
@@ -2379,7 +2406,7 @@ function hint() {
   if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
   if (a.closest('.panel')) return say([a.closest('.hirepanel, .shop') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : a.closest('.shop') ? [[['⏎'], shopView === 'dress' ? 'wear' : 'try on'], [['⌘', '⏎'], shopView === 'dress' ? 'done' : 'buy']] : []), [['esc'], 'close']);
   if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
-  if (a === $('prompt')) return a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
+  if (a === $('prompt')) return isWide() ? say([['⏎'], 'send'], [['esc'], 'make it small']) : a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
   say([['←', '↑', '→', '↓'], 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
 }
 function helpKeys(from) {
@@ -2387,7 +2414,7 @@ function helpKeys(from) {
   pop(from, [el('div', { className: 'gm-head', textContent: '⌨️ Everything with the keyboard' }), row(['←', '↑', '→', '↓'], 'Go to what is there'), row(['⏎'], 'Open or do it'), row(['esc'], 'Close, back to the pal'), row(['a…'], 'Just type: talks to the picked pal'),
     el('h4', { textContent: 'On a pal' }), row(['⏎'], 'Its wheel'), row(['space'], 'A quick look at its Log'), row(['1', '–', '9'], 'Jump to that pal'), row(['↑'], 'Its question, if it asks one'), row(['↓'], 'Stop or Give vacation, then the message box'),
     el('h4', { textContent: 'In the wheel' }), row(['1', '–', '8'], 'Do that action right away'), row(['0'], 'Pet it'),
-    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger box'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
+    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger writing view'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
     btn('chip', 'Got it', () => closePop(true))], { cls: 'keys', label: 'Keys' });
 }
 const keysBtn = btn('tool', '⌨️', (e) => helpKeys(e.currentTarget), { id: 'keysBtn', title: 'Everything with the keyboard (?)' }); keysBtn.setAttribute('aria-label', 'Keys'); document.querySelector('.tools').append(keysBtn);

@@ -18,3 +18,4 @@
 .hirepanel { background: var(--panel); } .hp-head .seg button { white-space: nowrap; }
 @media (max-width: 640px) { .hp-head { flex-wrap: wrap; } .hp-head .x { order: 1; } .hp-head .seg + .seg { order: 2; width: 100%; } .hp-head .seg + .seg button { flex: 1; } .hp-head .seg button { padding: 4px 11px; font-size: 14px; } .hp-foot .idea { display: none; } }
 @media (max-width: 640px) { .hp-foot .go { margin-left: auto; } }
+.hp-head h3 { margin: 0 auto 0 4px; font-size: 19px; }

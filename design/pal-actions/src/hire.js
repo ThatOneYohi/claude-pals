@@ -1,5 +1,5 @@
 // ---------- suggestion for the manager's panel ----------
-// Hire and Standards are two tabs of one window (no menu first). Pals to choose from are a short list; you read one at a time. One button, always in the same place.
+// The hand's wheel picks Hire or Standards; both open in the same place. Pals to choose from are a short list; you read one at a time. One button, always in the same place.
 let hiring = false, hireTab = 'hire', phase = 'ask', job = '', pick = 0, plan = 'squad', stdSub = 'everyone', stepTimer;
 const stdText = { everyone: 'Check your work before saying it is done.', dev: '' }, stdSaved = { ...stdText };
 const CAND = {
@@ -11,12 +11,12 @@ const PRICES = { Haiku: '💸', Sonnet: '💸💸', Opus: '💸💸💸' }, mode
 const hp = el('section', { className: 'panel hirepanel', id: 'hirepanel', hidden: true }); hp.setAttribute('aria-label', 'Manager'); $('shop').after(hp);
 const faceFor = (i, size) => { const look = LOOKS[i], d = el('div', { className: 'pet', innerHTML: petSVG(look, `h${uid++}`, { head: size < 60 }), data: { action: 'idle', mood: 'ok', hat: 'none', species: look.species, outfit: look.boy ? 'tee' : 'dress' } }); for (const [k, v] of Object.entries(lookVars(look))) d.style.setProperty(k, v); d.style.width = `${size}px`; return d; };
 function closeHire() { hiring = false; hp.hidden = true; for (const b of [$('manager'), $('managerBtn2')]) { b.setAttribute('aria-expanded', 'false'); if (b.getClientRects().length) b.focus({ preventScroll: true }); } return true; }
-function openHire() { if (hiring) return closeHire(); hiring = true; hp.hidden = false; $('logpanel').hidden = $('shop').hidden = true; for (const b of [$('manager'), $('managerBtn2')]) b.setAttribute('aria-expanded', 'true'); drawHire(); (hp.querySelector('.hp-who.on, .hp-top select') || hp.querySelector('textarea') || hp.querySelector('button')).focus(); }
+function openHire(tab = 'hire') { hiring = true; hireTab = tab; if (tab === 'std') did('standards'); hp.hidden = false; $('logpanel').hidden = $('shop').hidden = true; for (const b of [$('manager'), $('managerBtn2')]) b.setAttribute('aria-expanded', 'true'); drawHire(); (hp.querySelector('.hp-who.on, .hp-top select') || hp.querySelector('textarea') || hp.querySelector('button')).focus(); }
 const area = (value, rows, more = {}) => el('textarea', { value, rows, ...more }), field = (name, n) => el('label', {}, name, n);
 function drawHire() {
   const at = hp.contains(document.activeElement) ? document.activeElement.dataset.act : null, ready = hireTab === 'hire' && phase === 'ready', list = CAND[plan === 'squad' ? 'squad' : plan === 'one' ? 'one' : 'solo'];
   const seg = (items) => { const s = el('div', { className: 'seg' }); for (const [act, name, on, run] of items) { const b = btn(on ? 'on' : '', name, () => { run(); drawHire(); }, { data: { act } }); b.setAttribute('aria-pressed', on); s.append(b); } return s; };
-  const head = el('div', { className: 'hp-head' }, seg([['t-hire', '🤝 Hire', hireTab === 'hire', () => { hireTab = 'hire'; }], ['t-std', '📏 Standards', hireTab === 'std', () => { hireTab = 'std'; did('standards'); }]]),
+  const head = el('div', { className: 'hp-head' }, el('h3', { textContent: hireTab === 'hire' ? '🤝 Hire' : '📏 Your standards' }),
     ready && plan !== 'solo' && seg([['squad', `🛡️ Squad of ${CAND.squad.length}`, plan === 'squad', () => { plan = 'squad'; pick = 0; }], ['one', '🧍 One pal, cheaper', plan === 'one', () => { plan = 'one'; pick = 0; }]]), btn('x', '✕', closeHire, { ariaLabel: 'Close' }));
   let body, foot;
   if (hireTab === 'std') {
@@ -49,5 +49,5 @@ function hireNow(list) {
   const made = list.map((c) => { const used = pals.map((p) => p.name), p = makePal(NAMES.find((n) => !used.includes(n)) || `Pal ${uid}`, c[4], { role: c[0], group: g?.id || '' }); p.log.push(['you', task]); work(p); return p; });
   select(made[0]); toast(list.length > 1 ? `🎉 Squad assembled: ${made.map((p) => p.name).join(', ')}!` : `🎉 ${made[0].name} is hired!`); $('prompt').focus({ preventScroll: true });
 }
-$('manager').onclick = $('managerBtn2').onclick = openHire;
+$('manager').onclick = $('managerBtn2').onclick = (e) => handWheel(e.currentTarget);
 document.addEventListener('pointerdown', (e) => { if (hiring && !e.target.closest('.hirepanel, .manager, #managerBtn2, .demo, .gmenu')) { hiring = false; hp.hidden = true; } });

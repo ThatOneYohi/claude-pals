@@ -10,7 +10,7 @@ const middle = (n) => { const r = n.getBoundingClientRect(); return { x: r.left 
 const ACTIONS = [
   ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['crew', 'Message the whole group'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
     ['treat', 'Treat'], ['dress', 'Dress up'], ['nap', 'Sleep'], ['wake', 'Wake up'], ['call', 'Call to the yard'], ['vacation', 'Vacation'], ['card', 'Card'], ['group', 'Join a group'], ['terminal', 'Terminal'], ['role', 'Rename its job'], ['bye', 'Say bye'], ['helper', 'See a helper']]],
-  ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
+  ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger writing view']]],
 ];
 const total = ACTIONS.flatMap((a) => a[1]).length, tried = new Set();
 let byKey = false; const keyed = new Set();                                    // was the last thing you did on the keyboard? And what did you do that way?
@@ -190,7 +190,7 @@ let popEl = null, popFrom = null;
 function closePop(back) { if (!popEl) return; popEl.remove(); popEl = null; const f = popFrom; popFrom = null; f?.setAttribute?.('aria-expanded', 'false'); if (back) f?.focus?.({ preventScroll: true }); }
 function pop(anchor, nodes, { cls = '', label = '', focus } = {}) {
   const again = popFrom === anchor && popEl?.getAttribute('aria-label') === label; closePop(); if (again) return;
-  popFrom = anchor; anchor.setAttribute?.('aria-expanded', 'true'); const m = popEl = el('div', { className: `gmenu pop ${cls}` }, ...nodes); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', label); document.body.append(m);
+  popFrom = anchor; anchor.setAttribute?.('aria-expanded', 'true'); const m = popEl = el('div', { className: `gmenu pop ${cls}` }, ...nodes.filter(Boolean)); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', label); document.body.append(m);
   const r = anchor.getBoundingClientRect(), up = r.top - m.offsetHeight - 10, x = Math.max(8, Math.min(r.left + r.width / 2 - m.offsetWidth / 2, innerWidth - m.offsetWidth - 8));
   Object.assign(m.style, { left: `${x}px`, top: `${up > 48 ? up : Math.min(r.bottom + 10, innerHeight - m.offsetHeight - 8)}px` });
   (focus || m.querySelector('button, input'))?.focus({ preventScroll: true }); m.tabIndex = -1; if (!m.contains(document.activeElement)) m.focus({ preventScroll: true });
@@ -206,13 +206,13 @@ document.addEventListener('keydown', (e) => {
 const COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff'];
 function groupMenu(p, anchor) {
   const redraw = () => { change(); const a = popFrom; closePop(); groupMenu(p, a); };
-  const row = (g) => { const on = p.group === (g?.id || ''), r = el('div', { className: `gm-row ${on ? 'on' : ''}` }); if (g) { r.style.setProperty('--g', g.color); r.append(btn('gm-dot', '', () => { did('groups'); g.color = COLORS[(COLORS.indexOf(g.color) + 1) % COLORS.length]; redraw(); }, { title: 'Change the colour', ariaLabel: `Colour of ${g.name}` })); }
-    r.append(btn('gm-pick', `${on ? '✓ ' : ''}${g ? g.name : 'No group'}`, () => { did('group'); p.group = g?.id || ''; closePop(); change(); hop(p); toast(g ? `${p.name} joined ${g.name}` : `${p.name} is on its own`); }));
+  const row = (g) => { const on = p ? p.group === (g?.id || '') : false, r = el('div', { className: `gm-row ${on ? 'on' : ''}` }); if (g) { r.style.setProperty('--g', g.color); r.append(btn('gm-dot', '', () => { did('groups'); g.color = COLORS[(COLORS.indexOf(g.color) + 1) % COLORS.length]; redraw(); }, { title: 'Change the colour', ariaLabel: `Colour of ${g.name}` })); }
+    r.append(btn('gm-pick', `${on ? '✓ ' : ''}${g ? g.name : 'No group'}`, () => { if (!p) { const q = pals.find((x) => x.group === g.id); closePop(); if (!q) return toast(`Nobody is in ${g.name} yet`); select(q); return $('modeGroup').click(); } did('group'); p.group = g?.id || ''; closePop(); change(); hop(p); toast(g ? `${p.name} joined ${g.name}` : `${p.name} is on its own`); }));
     if (g) { const del = btn('gm-ico', '🗑', () => { if (del.textContent !== 'Sure?') { del.textContent = 'Sure?'; del.classList.add('danger'); return; } did('groups'); groups.splice(groups.indexOf(g), 1); pals.forEach((q) => { if (q.group === g.id) q.group = ''; }); redraw(); }, { title: 'Delete the group (its pals stay)', ariaLabel: `Delete ${g.name}` });
       r.append(btn('gm-ico', '✏️', () => { const i = el('input', { className: 'gm-input', value: g.name }); r.replaceChildren(i); i.focus(); i.onkeydown = (e) => { if (e.key === 'Enter') { did('groups'); g.name = i.value.trim() || g.name; redraw(); } }; }, { title: 'Rename', ariaLabel: `Rename ${g.name}` }), del); } return r; };
-  const add = el('input', { className: 'gm-input', placeholder: '➕ New group…', maxLength: 24 }), make = () => { if (!add.value.trim()) return add.focus(); did('groups'); did('group'); const g = { id: `g${uid++}`, name: add.value.trim(), color: COLORS[groups.length % COLORS.length] }; groups.push(g); p.group = g.id; closePop(); change(); hop(p); };
+  const add = el('input', { className: 'gm-input', placeholder: '➕ New group…', maxLength: 24 }), make = () => { if (!add.value.trim()) return add.focus(); did('groups'); if (p) did('group'); const g = { id: `g${uid++}`, name: add.value.trim(), color: COLORS[groups.length % COLORS.length] }; groups.push(g); if (!p) return redraw(); p.group = g.id; closePop(); change(); hop(p); };
   add.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } };
-  pop(anchor, [el('div', { className: 'gm-head', textContent: `Group for ${p.name}` }), row(null), ...groups.map(row), el('div', { className: 'gm-row gm-new' }, add, btn('gm-ico', 'Add', make))], { cls: 'wide', label: 'Groups' });
+  pop(anchor, [el('div', { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: pick one to write to all of it' }), p && row(null), ...groups.map(row), el('div', { className: 'gm-row gm-new' }, add, btn('gm-ico', 'Add', make))], { cls: 'wide', label: 'Groups' });
 }
 
 // ---------- cards that need an answer: above the pal, always visible ----------
@@ -296,12 +296,21 @@ function send(now) {
   did('talk'); p.home = false; work(p); say(p, 'On it!'); select(p);
 }
 $('form').onsubmit = (e) => { e.preventDefault(); send(false); }; $('nowBtn').onclick = () => send(true);
-$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && e.altKey) { e.preventDefault(); document.execCommand('insertText', false, '\n'); return; } if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
 $('prompt').oninput = () => { const v = $('prompt').value, list = [['/btw', 'Side question, without interrupting'], ['/summarize', 'What was done today'], ['/allowed', 'What you always allow'], ['/mcp', 'MCP servers'], ['/compact', 'A vacation'], ['/manager', 'Find someone for a job'], ['/explain', 'Call the guide']].filter(([c]) => c.startsWith(v)); $('slash').hidden = !v.startsWith('/') || !list.length;
   $('slash').replaceChildren(...list.map(([c, t]) => btn('', [el('b', { textContent: c }), ` ${t}`], () => { did('commands'); $('prompt').value = `${c} `; $('slash').hidden = true; $('prompt').focus(); }))); };
-$('grip').onclick = () => { did('size'); $('prompt').classList.toggle('big'); };
+// The wide writing view: one button in the box opens it, the same button, Esc, a click outside or sending closes it. The text stays.
+const WIDE = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const isWide = () => document.body.classList.contains('writing');
+function setWide(on) {
+  document.body.classList.toggle('writing', on); $('writedim').hidden = !on; const b = $('wideBtn'), name = on ? 'Make it small again (Esc)' : 'Write in a bigger view (Alt+↑)';
+  b.innerHTML = WIDE(on ? 'M20 4 14 10M14 5v5h5M4 20l6-6M10 19v-5H5' : 'M14 10 20 4M15 4h5v5M10 14l-6 6M9 20H4v-5'); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', on); $('prompt').focus({ preventScroll: true });
+}
+setWide(false); $('prompt').blur(); $('wideBtn').onclick = () => { did('size'); setWide(!isWide()); }; $('writedim').onclick = () => setWide(false);
+for (const [id, ev] of [['form', 'submit'], ['nowBtn', 'click']]) $(id).addEventListener(ev, () => setTimeout(() => { if (isWide() && !$('prompt').value) setWide(false); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isWide() && !popEl && $('slash').hidden) { e.preventDefault(); e.stopImmediatePropagation(); setWide(false); } }, true);
 $('cwdBtn').onclick = (e) => pop(ANCHOR(e), [el('div', { className: 'gm-head', textContent: 'Folders you used before' }), ...['~/projects/web', '~/projects/api', '~/Downloads'].map((f) => btn('gm-pick', f, () => { did('folder'); $('cwd').value = f; closePop(true); }))], { label: 'Folders' });
-new ResizeObserver(() => document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 24}px`)).observe(document.querySelector('.dock'));
+new ResizeObserver(() => isWide() || document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 24}px`)).observe(document.querySelector('.dock'));
 
 // ---------- the mockup's own bar ----------
 const STATES = [['', 'State…'], ['idle', 'Idle'], ['work', 'Working'], ['helpers', 'Working + helpers'], ['ask', 'Needs your OK'], ['question', 'Has a question'], ['skill', 'Locked skill'], ['tired', 'Burnt out'], ['mail', 'Has news'], ['nap', 'Napping'], ['wfh', 'Works from home']];

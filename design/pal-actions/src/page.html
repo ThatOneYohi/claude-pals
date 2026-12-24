@@ -43,14 +43,15 @@
 <section class="panel shop" id="shop" aria-label="Shop" hidden></section>
 <section class="panel log" id="logpanel" aria-label="Log" hidden></section>
 
+<div class="writedim" id="writedim" hidden></div>
 <footer class="dock">
-  <button class="grip" id="grip" type="button" aria-label="Resize the message box" title="Click to switch between big and small"></button>
   <div id="above"></div>
   <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeGroup" type="button" hidden></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
   <div class="queued" id="queued" hidden></div>
   <div class="slash" id="slash" hidden></div>
   <form class="row" id="form" autocomplete="off">
-    <textarea id="prompt" rows="1" aria-label="Message"></textarea>
+    <div class="field"><textarea id="prompt" rows="1" aria-label="Message"></textarea><button class="widen" id="wideBtn" type="button" aria-expanded="false" aria-controls="prompt"></button></div>
+    <small class="widehint">Your text stays when you make it small again. Alt+Enter: new line.</small>
     <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ <span>Send now</span></button>
     <button class="go" id="go" type="submit">Go!</button>
   </form>

@@ -21,3 +21,5 @@
 
 .pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
 .wheel .slot.off { background: #e9edf0; border-color: #8d97a0; } .wheel .slot.off small { background: #66717b; } .wheel .slot.off:not(:focus-visible, :hover) { filter: grayscale(1); }
+.wheel.hand .ring { left: calc(-1 * var(--r) - 40px); top: calc(-1 * var(--r) - 40px); width: calc(2 * var(--r) + 80px); height: calc(2 * var(--r) + 80px); }
+.wheel.hand.under .ring { clip-path: inset(50% -40px -60px -40px); }
