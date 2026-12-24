@@ -11,6 +11,7 @@ import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 import { setupShopfront } from './shopfront.js';
+import { setupNews } from './news.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -587,6 +588,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
 const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
@@ -801,6 +803,11 @@ document.addEventListener('drop', (e) => {
   e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
 });
 
+function playTour(r) {                                                          // the guide's answer to /explain, or to what is new
+  const p = pets.get(r.petId) || makePet(r.petId, r.name);
+  select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog });
+}
+
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
 async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
@@ -815,7 +822,7 @@ async function send(now = false, asNew = false) {                               
     if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
-    else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
+    else if (r.tour) playTour(r);   // /explain: the guide shows you around the page
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
@@ -1467,7 +1474,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
-    setPlace(ev.place);
+    setPlace(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
@@ -1547,6 +1554,8 @@ const handlers = {
   face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
   hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
   theme(ev) { applyTheme(ev); },
+  blocked(ev) { news.blocked(ev.why); },
+  news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },
   groups(ev) {
     groups = ev.groups || [];

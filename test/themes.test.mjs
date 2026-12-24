@@ -33,7 +33,7 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
   const home = await mkdtemp(path.join(os.tmpdir(), 'pals-test-')), mine = path.join(home, 'themes');
   const port = 20_000 + Math.floor(Math.random() * 20_000), url = `http://localhost:${port}`;
   await mkdir(mine);
-  const server = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PALS_HOME: home, PORT: String(port), PET_TOKEN: 'test' } });
+  const server = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PALS_NO_UPDATE_CHECK: '1', PALS_HOME: home, PORT: String(port), PET_TOKEN: 'test' } });
   t.after(async () => { server.kill(); await new Promise((r) => (server.exitCode !== null ? r() : server.once('exit', r))); await rm(home, { recursive: true, force: true }); });
   await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Open:') && ok()); server.once('exit', () => no(new Error('server stopped'))); });
 

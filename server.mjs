@@ -10,6 +10,7 @@
 //      PET_TIRED (70: a pal is burnt out when its memory is this % full)
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
+//      PALS_NO_UPDATE_CHECK (1: never look for a new version on GitHub)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -26,6 +27,7 @@ import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { parsePlace, zonePlace } from './place.mjs';
+import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
 const HOST = '127.0.0.1';
@@ -178,7 +180,9 @@ const serialize = () => JSON.stringify({
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
+let handedOver = false;   // a newer server runs now (see restart), and the saved state is its
 function persistSoon() {
+  if (handedOver) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { writing = writing.then(persistNow); }, 300);
 }
@@ -195,6 +199,7 @@ async function persistNow() {
 const emit = (ev) => {
   const line = `data: ${JSON.stringify(ev)}\n\n`;
   for (const res of clients) res.write(line);
+  if (ev.type !== 'blocked') setImmediate(tellWhy);                            // (everything that starts or ends work is an event, so this is the moment to look)
 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -1179,6 +1184,16 @@ function explain() {
   return { petId: pal.id, name: pal.name, tour: TOUR };                         // (only the page that asked plays it)
 }
 
+// The guide tells what is new, one short line at a time. The full lines are in its Log.
+async function tellNews() {
+  const news = await updates.look();
+  if (!news) throw fail(404, 'You already have the newest version');
+  const pal = specialPal('guide'), text = [`## 🎁 What's new`, ...news.lines.map((l) => `- ${l}`), ...(news.more ? [`\n…and ${news.more} more, see CHANGELOG.md on GitHub.`] : [])].join('\n');
+  pal.lastActive = Date.now();
+  if (pal.log.at(-1)?.text !== text) addLog(pal, 'pet', text, { open: true });
+  return { petId: pal.id, name: pal.name, tour: newsTour(news) };
+}
+
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const shortDir = (c) => String(c).replace(os.homedir(), '~');
@@ -1419,8 +1434,65 @@ const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.repl
 // Added, replaced or edited a theme file? Open pages change right away.
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
+// Is there a new version on GitHub? Looked up at the start and then a few times a day (update.mjs).
+const CHECK_EVERY = 6 * 3600_000;
+let checking;
+const updates = createUpdates({ dir: here, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'news', news: showNews() }) });
+// launch.sh keeps its token in a file, so with another token the server was started by hand
+const byLauncher = IS_MAC && (() => { try { return readFileSync(path.join(PALS_HOME, 'token'), 'utf8').trim() === TOKEN; } catch { return false; } })();
+const showNews = () => updates.news && { step: updates.news.step, lines: updates.news.lines.map(tldr), more: updates.news.more, folder: here, launcher: byLauncher };
+
+// "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
+let updating = false;
+const NOT_NOW = new Set(['/api/task', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
+// Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
+function whyNot() {
+  const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
+  const work = all.filter((p) => p.busy || p.asks.size || p.scribeBusy).map((p) => p.name), side = all.filter((p) => p.btw.size).map((p) => p.name);
+  const who = [
+    work.length && `${work.length > 3 ? `${work.length} pals` : list(work)} ${are(work)} working`,
+    side.length && `${side.length > 3 ? `${side.length} pals` : list(side)} ${are(side)} answering a side question`,
+    search?.phase === 'busy' && 'the manager is looking for pals',
+  ].filter(Boolean);
+  return who.length ? `Can't restart while ${list(who)}: it would cut the work short. Try again when the work is done.` : '';
+}
+let toldWhy = '';
+function tellWhy() { const why = whyNot(); if (why !== toldWhy) { toldWhy = why; emit({ type: 'blocked', why }); } }
+function nobodyWorks() { const why = whyNot(); if (why) throw fail(409, why); }
+async function updateNow() {
+  if (updating) throw fail(409, 'Already updating…');
+  nobodyWorks();
+  updating = true;
+  try { await updates.pull(); nobodyWorks(); } catch (e) { updating = false; throw e.status ? e : fail(409, e.message); }
+  setTimeout(restart, 300);                                                    // (first let the page have its answer)
+}
+function restart() {
+  const failed = (error) => { updating = false; emit({ type: 'news', news: showNews(), error }); };
+  try { nobodyWorks(); } catch (e) { return failed(e.message); }               // (something that was just starting)
+  if (!byLauncher) return handOver().catch((e) => console.error(e));
+  // launch.sh stops this server and starts the new one. If it ends while we are still here, it did not restart.
+  const script = spawn('/bin/bash', [path.join(here, 'launch.sh'), 'restart'], { cwd: here, detached: true, stdio: 'ignore', env: { ...process.env, PALS_NO_OPEN: '1' } });
+  const stayed = () => failed('The restart did not work. Run ./launch.sh restart yourself.');
+  script.on('error', stayed); script.on('exit', stayed); script.unref();
+}
+// Started by hand, there is no script: start the new server in the same terminal window, with the same link and settings.
+// This process only stays to keep that window (and Ctrl+C) connected to it.
+async function handOver() {
+  clearTimeout(saveTimer); handedOver = true;
+  await writing; await persistNow();
+  search?.stop();
+  for (const p of pets.values()) p.proc?.kill('SIGTERM');
+  clearInterval(checking);
+  for (const res of clients) res.end();
+  await new Promise((r) => { server.close(r); server.closeAllConnections?.(); });
+  const next = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, PET_TOKEN: TOKEN } });
+  for (const s of ['SIGINT', 'SIGTERM']) { process.removeAllListeners(s); process.on(s, () => next.kill(s)); }
+  next.on('error', (e) => { console.error(e); process.exit(1); });
+  next.on('exit', (code) => process.exit(code ?? 0));
+}
+
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE,
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1456,6 +1528,7 @@ const server = http.createServer(async (req, res) => {
       if (!authed(req, url)) throw fail(401, 'Open the link printed in the terminal (it has the token).');
       const body = await readJson(req, url.pathname === '/api/task' ? 30_000_000 : 1_000_000);
       let out = { ok: true };
+      if (updating && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
@@ -1467,6 +1540,9 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
+      else if (url.pathname === '/api/news') await updates.look();
+      else if (url.pathname === '/api/news/update') await updateNow();
+      else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
         if (body.theme !== undefined) {
@@ -1597,6 +1673,7 @@ setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
   console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
+  updates.check(); checking = setInterval(updates.check, CHECK_EVERY);
 });
 
 async function shutdown() {

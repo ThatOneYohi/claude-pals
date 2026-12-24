@@ -12,6 +12,7 @@
 #                                     ask (strict: reads freely, Allow/No buttons for anything else) · edits (file edits are automatic, other things still ask) · readonly (never asks)
 #   PET_TIRED: how full a pal's memory is, in %, when it looks burnt out (default 70)
 #   PET_LOCATION: latitude,longitude for the real sunrise and sunset, like 31.78,35.22 (default: the main city of your time zone)
+#   PALS_NO_UPDATE_CHECK=1: never look for a new version on GitHub
 # Env: PALS_NO_OPEN=1 skips opening the browser.
 
 set -u
@@ -23,7 +24,7 @@ LOG="$HOME_DIR/server.log"
 # Read the config file by hand (only these names) instead of sourcing it.
 if [ -f "$HOME_DIR/config" ]; then
   while IFS='=' read -r k v; do
-    case "$k" in PET_MODE|PET_CWD|PET_TIRED|PET_LOCATION|PORT) [ -z "${!k:-}" ] && export "$k=$v" ;; esac
+    case "$k" in PET_MODE|PET_CWD|PET_TIRED|PET_LOCATION|PALS_NO_UPDATE_CHECK|PORT) [ -z "${!k:-}" ] && export "$k=$v" ;; esac
   done < "$HOME_DIR/config"
 fi
 PORT="${PORT:-4747}"

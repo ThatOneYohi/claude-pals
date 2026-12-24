@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="sky.css">
 <link rel="stylesheet" href="shopfront.css">
 <link rel="stylesheet" href="manager.css">
+<link rel="stylesheet" href="news.css">
 <link rel="stylesheet" href="tour.css">
 <link rel="stylesheet" href="theme-base.css">
 <link rel="stylesheet" href="__THEME__" id="theme">
@@ -33,6 +34,7 @@
 
 <header class="hud">
   <h1 class="logo"><span class="a">Claude</span> <span class="b">Pals</span></h1>
+  <button class="newsign" id="newsBtn" type="button" aria-label="A new version of Claude Pals" aria-haspopup="dialog" aria-controls="newsCard" aria-expanded="false" hidden>🎁 <span></span></button>
   <div class="stats">
     <span class="stat">⭐ Lv <b id="lvl">1</b></span>
     <div class="bar xp" title="XP"><i id="xpbar"></i></div>
@@ -109,6 +111,7 @@
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
 <div class="gmenu infocard" id="infoCard" role="dialog" aria-label="Information card" hidden></div>
+<div class="gmenu newscard" id="newsCard" role="dialog" aria-label="What's new" hidden></div>
 <div class="gmenu" id="themeMenu" hidden></div>
 <div class="gmenu cwdmenu" id="cwdMenu" role="menu" aria-label="Folders you used before" hidden></div>
 <div class="gmenu palmenu" id="palMenu" role="menu" hidden></div>
