@@ -1,5 +1,5 @@
 // The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply. You hire one.
-// You can also write down your standards, which it works into every pal it proposes.
+// You can also write down your standards, by subject (dev, qa…), which it works into the pals they are about.
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { money } from './info.js';
 
@@ -17,10 +17,18 @@ const HAND = `<svg viewBox="0 0 200 178" aria-hidden="true">
   <g class="mg-sign" stroke="${INK}" stroke-width="3"><rect x="22" y="140" width="132" height="35" rx="13" fill="#fff8ea"/><text x="88" y="165" text-anchor="middle" stroke="none">Manager</text></g>
 </svg><span class="mg-badge" hidden></span>`;
 
-const EXAMPLE = `For example:
-When you hire a developer, don't just say "you're a senior developer". Say "you're a senior developer expert in …" and name the tools this job needs.
-Every pal checks its work before it says it is done.`;
+const EXAMPLES = {
+  everyone: `For every pal, whatever its job. For example:
+Name the tools the job needs: not just "you're a senior developer", but "a senior developer expert in …".
+Check your work before saying it is done.`,
+  dev: `For example:
+You're a senior developer expert in … (name the tools this job needs).
+Check sources against the standards from …`,
+  qa: `For example:
+Follow the methodologies in …`,
+};
 const STD_KEY = 'claudePals.standards';
+const subjectName = (n) => n.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 24).trim();
 
 const PRICE = { haiku: '💸', sonnet: '💸💸', opus: '💸💸💸', fable: '💸💸💸💸' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -38,10 +46,15 @@ function face(c, i) {
 export function setupManager({ api, toast, folder, hired, menu }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
   let search = null, draft = { task: '', folder: null }, view = 'hire', opener = hand;
-  // standards: what the server has (null until loaded), and what you typed but haven't saved. That is kept in the browser, so a reconnect or reload can't lose it.
-  const std = { saved: null, draft: null, max: 0, error: '', saving: false, sync() {} };
-  try { std.draft = localStorage.getItem(STD_KEY); } catch {}
-  const keep = (text) => { std.draft = text; try { if (text === null) localStorage.removeItem(STD_KEY); else localStorage.setItem(STD_KEY, text); } catch {} };
+  // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
+  // Those drafts are kept in the browser, so a reconnect or reload can't lose them.
+  const std = { saved: null, drafts: new Map(), subject: 'everyone', max: 0, most: 0, error: '', saving: false, sure: '', sync() {} };
+  try { std.drafts = new Map(JSON.parse(localStorage.getItem(STD_KEY) || '[]')); } catch {}
+  const keep = (name, text) => {
+    if (text === null) std.drafts.delete(name); else std.drafts.set(name, text);
+    try { if (std.drafts.size) localStorage.setItem(STD_KEY, JSON.stringify([...std.drafts])); else localStorage.removeItem(STD_KEY); } catch {}
+  };
+  const subjects = () => [...new Set(['everyone', ...(std.saved?.keys() ?? []), ...std.drafts.keys()])];
   hand.innerHTML = HAND;
   const badge = hand.querySelector('.mg-badge');
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
@@ -53,46 +66,78 @@ export function setupManager({ api, toast, folder, hired, menu }) {
     if (view === 'standards') load();
   };
 
+  function received(r) {                                                       // what the server has now
+    Object.assign(std, { saved: new Map(r.subjects.map((s) => [s.name, s.text])), max: r.max, most: r.maxSubjects, error: '' });
+    for (const [name, text] of std.drafts) if (std.saved.get(name) === text) keep(name, null);
+    if (!subjects().includes(std.subject)) std.subject = 'everyone';
+  }
   async function load() {
-    try {
-      const r = await api('/api/manager/standards', {});
-      Object.assign(std, { saved: r.text, max: r.max, error: '' });
-      if (std.draft === r.text) keep(null);
-    } catch (e) { std.error = `Could not load your standards: ${e.message}. Close this and open it again to retry.`; }
+    try { received(await api('/api/manager/standards', {})); }
+    catch (e) { std.error = `Could not load your standards: ${e.message}. Close this and open it again to retry.`; }
     std.sync();
   }
-  async function save() {
-    const sent = std.draft;
-    if (sent === null || std.saving || sent.length > std.max) return;
+  async function change(body, done) {                                          // saves or removes one subject
     std.saving = true; std.sync();
     try {
-      const r = await api('/api/manager/standards', { text: sent });
-      std.saved = r.text;
-      if (std.draft === sent) keep(null);                                      // (you may have typed on while it saved)
-      toast(r.text ? '📏 Saved. New searches follow your standards.' : '🧹 Cleared. The manager hires as before.');
+      const r = await api('/api/manager/standards', body);
+      done(); received(r);
     } catch (e) { toast(e.message); }
     std.saving = false; std.sync();
   }
+  function save() {
+    const name = std.subject, sent = std.drafts.get(name);
+    if (sent === undefined || std.saving || !std.max || sent.length > std.max) return;
+    change({ subject: name, text: sent }, () => {
+      if (std.drafts.get(name) === sent) keep(name, null);                     // (you may have typed on while it saved)
+      toast(sent.trim() ? '📏 Saved. New searches follow your standards.' : `🧹 Saved. Nothing is added for ${name}.`);
+    });
+  }
   function standardsView() {
-    const box = el('textarea', { className: 'mg-standards', rows: 10, placeholder: EXAMPLE, value: std.draft ?? std.saved ?? '', ariaLabel: 'Your standards' });
+    const tabs = el('div', { className: 'mg-subjects' }), about = el('small');
+    const name = el('input', { type: 'text', maxLength: 24, placeholder: 'New subject, like dev or qa', ariaLabel: 'New subject' });
+    const box = el('textarea', { className: 'mg-standards', rows: 9 });
     const error = el('p', { className: 'mg-error' }), count = el('small'), state = el('small', { role: 'status' });
-    const keepIt = btn('go', '💾 Save', () => { box.focus(); save(); }), undo = btn('chip', '↩︎ Undo changes', () => { keep(null); std.sync(); box.focus(); });
+    const open = (subject) => { Object.assign(std, { subject, sure: '' }); std.sync(); box.focus(); };
+    const add = () => {
+      const n = subjectName(name.value);
+      if (!n) return name.focus();
+      if (!subjects().includes(n)) {
+        if (std.most && subjects().length > std.most) return toast(`That is plenty of subjects (${std.most} at most).`);
+        keep(n, '');
+      }
+      name.value = ''; open(n);
+    };
+    const keepIt = btn('go', '💾 Save', () => { box.focus(); save(); });
+    const undo = btn('chip', '↩︎ Undo changes', () => { keep(std.subject, null); open(std.subject); });
+    const drop = btn('chip', '', () => {                                       // two clicks, so a subject is never lost by accident
+      const n = std.subject, gone = () => { keep(n, null); std.sure = ''; std.subject = 'everyone'; };
+      if (std.sure !== n) { std.sure = n; return std.sync(); }
+      box.focus();
+      if (std.saved?.has(n)) change({ subject: n, remove: true }, gone); else { gone(); std.sync(); }
+    });
     std.sync = () => {
-      const changed = std.draft !== null, loaded = std.saved !== null;
-      if (!changed && loaded && box.value !== std.saved) box.value = std.saved;
+      const n = std.subject, changed = std.drafts.has(n), loaded = std.saved !== null, text = std.drafts.get(n) ?? std.saved?.get(n) ?? '';
+      tabs.replaceChildren(...subjects().map((s) => btn(s === n ? 'chip on' : 'chip', `${s === 'everyone' ? '👥 ' : ''}${s}${std.drafts.has(s) ? ' •' : ''}`, () => open(s), { ariaPressed: String(s === n) })));
+      about.textContent = n === 'everyone' ? 'Every pal gets these.' : `Only for pals hired to do ${n} work.`;
+      if (box.value !== text) box.value = text;
+      box.placeholder = EXAMPLES[n] ?? `What do you expect from a ${n} pal?`; box.ariaLabel = `Standards for ${n}`;
       box.readOnly = !changed && !loaded;                                       // (not before we know what is saved)
       if (std.max) box.maxLength = std.max;
       error.hidden = !std.error; error.textContent = std.error;
       count.textContent = std.max ? `${box.value.length.toLocaleString('en')} / ${std.max.toLocaleString('en')} characters` : '';
-      state.textContent = changed ? '✏️ Not saved yet' : !loaded ? '⏳ Loading…' : std.saved ? '✅ Saved. New searches follow this.' : 'Nothing here: the manager hires as usual.';
+      state.textContent = changed ? '✏️ Not saved yet' : !loaded ? '⏳ Loading…' : text ? '✅ Saved. New searches follow this.' : 'Empty: nothing is added.';
       keepIt.disabled = !changed || std.saving || !std.max || box.value.length > std.max;
-      undo.hidden = !changed;
+      undo.hidden = !changed || (n !== 'everyone' && !std.saved?.has(n));
+      drop.hidden = n === 'everyone'; drop.disabled = std.saving || !loaded;
+      drop.textContent = std.sure === n ? `Sure? Delete ${n}` : '🗑️ Delete subject'; drop.classList.toggle('danger', std.sure === n);
     };
-    box.oninput = () => { keep(box.value === std.saved ? null : box.value); std.sync(); };
+    box.oninput = () => { std.sure = ''; keep(std.subject, box.value === std.saved?.get(std.subject) ? null : box.value); std.sync(); };
     box.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } };
+    name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
     std.sync();
-    return [el('p', { textContent: 'How should the pals I bring you be set up and behave? I read this before every search and work it into each pal\'s prompt.' }), error, box,
-      el('div', { className: 'mg-foot' }, state, count), el('div', { className: 'mg-foot' }, keepIt, undo, el('small', { textContent: 'Empty it and save to switch it off.' }))];
+    return [el('p', { textContent: 'How should the pals I bring you behave? Pick a subject. I read these before every search and work them into the pals they are about.' }), error,
+      tabs, el('div', { className: 'mg-add' }, name, btn('chip', '➕ Add', add)), about, box,
+      el('div', { className: 'mg-foot' }, state, count), el('div', { className: 'mg-foot' }, keepIt, undo, drop)];
   }
 
   function askView() {
@@ -148,13 +193,13 @@ export function setupManager({ api, toast, folder, hired, menu }) {
     opener = e.currentTarget;
     if (!panel.hidden) return show(false);
     const hire = { busy: 'Still looking: see how it goes', ready: `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
-    mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.draft === null ? 'What I expect of pals' : 'You have unsaved changes', () => show(true, 'standards')]], () => mark()));
+    mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.drafts.size ? 'You have unsaved changes' : 'What I expect of pals', () => show(true, 'standards')]], () => mark()));
   }
   hand.onclick = choose;
   document.getElementById('managerBtn').onclick = choose;
   return {
     open: () => show(true),
-    unsaved: () => std.draft !== null,
+    unsaved: () => std.drafts.size > 0,
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;
       if (JSON.stringify(s ?? null) === old) return;                           // (a reconnect: keep what you are typing)

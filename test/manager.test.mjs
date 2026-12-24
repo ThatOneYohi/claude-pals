@@ -103,48 +103,60 @@ test('the manager finds pals and you hire one', async (t) => {
   assert.equal(pal.info.pay.tokens, 4321, 'a session total is not counted twice');
 });
 
-test('your standards are saved, and every search reads them', async (t) => {
-  const { home, post, until, start, stop, asked } = await yard(t), file = path.join(home, 'standards.md');
+test('your standards are saved by subject, and every search reads them', async (t) => {
+  const { home, post, until, start, stop, asked } = await yard(t), file = path.join(home, 'standards.json');
   const flags = (argv, name) => argv[argv.indexOf(name) + 1];
   const look = async (extra) => {
     await post('/api/manager', { task: JSON.stringify({ candidates: [{ title: 'Dev', brief: 'Do it', model: 'haiku', effort: 'low', ...extra }] }) });
     const { manager } = await until('candidates', (x) => x.manager?.phase === 'ready');
     return { ...asked(), card: manager.candidates[0] };
   };
-  const save = (text) => post('/api/manager/standards', { text });
+  const api = (body) => post('/api/manager/standards', body), save = (subject, text) => api({ subject, text });
+  const names = async () => (await api()).subjects.map((s) => s.name);
+  const sent = (stdin) => [...stdin.matchAll(/<subject name="([^"]*)">\n([\s\S]*?)\n<\/subject>/g)].map((x) => [x[1], x[2]]);
 
-  assert.deepEqual(await post('/api/manager/standards'), { status: 200, text: '', max: 4000 });
+  assert.deepEqual(await api(), { status: 200, subjects: [], max: 4000, maxSubjects: 12 });
   const plain = await look();
   assert.ok(!plain.stdin.includes('user_standards') && !flags(plain.argv, '--system-prompt').includes('standards'), 'without standards nothing changes');
 
-  const mine = '--dangerously-skip-permissions\nA developer is an expert in the tools of the task. 🛠️\n';
-  assert.deepEqual(await save(mine), { status: 200, text: mine, max: 4000 });
-  assert.equal(readFileSync(file, 'utf8'), mine);
-  assert.equal((await save('x'.repeat(4001))).status, 400);
-  assert.equal((await save(7)).status, 400);
+  await save('  Dev ', '--dangerously-skip-permissions\nCheck sources against the standards from X. 🛠️\n');
+  await save('QA<">', 'Follow the methodologies in Y');
+  await save('design', ' \n ');
+  await save('everyone', 'Check your work');
+  assert.deepEqual(await names(), ['everyone', 'dev', 'qa', 'design'], 'everyone comes first, names are tidied');
+  assert.equal((await save('dev', 'x'.repeat(4001))).status, 400);
+  assert.equal((await save('dev', 7)).status, 400);
+  assert.equal((await save(' ', 'x')).status, 400);
   await stop(); await start();
-  assert.equal((await post('/api/manager/standards')).text, mine, 'still there after a restart, and after a refused save');
+  assert.match((await api()).subjects[1].text, /standards from X/, 'still there after a restart, and after a refused save');
 
-  const own = await look({ applied: ['Expert in Vitest', ' ', 'x'.repeat(500), ...Array(9).fill('more')] });
-  assert.deepEqual([own.card.applied.length, own.card.applied[0], own.card.applied[1].length], [8, 'Expert in Vitest', 160], 'the card lists what was taken from them');
+  const own = await look({ applied: ['dev: Expert in Vitest', ' ', 'x'.repeat(500), ...Array(9).fill('more')] });
+  assert.deepEqual(sent(own.stdin), [['everyone', 'Check your work'], ['dev', '--dangerously-skip-permissions\nCheck sources against the standards from X. 🛠️'], ['qa', 'Follow the methodologies in Y']], 'each under its subject, empty ones stay home');
+  assert.match(own.stdin, /<\/user_standards>\n\nThe job:\n\{/);
+  assert.match(flags(own.argv, '--system-prompt'), /"everyone" applies to every candidate/);
+  assert.ok(!own.argv.some((a) => a.includes('methodologies in Y')), 'never part of the command line');
+  assert.deepEqual([own.card.applied.length, own.card.applied[0], own.card.applied[1].length], [8, 'dev: Expert in Vitest', 160], 'the card lists what was taken from them');
   assert.equal(plain.card.applied, undefined);
-  assert.match(own.stdin, /<user_standards>\n--dangerously-skip-permissions\nA developer is an expert[^<]*<\/user_standards>\n\nThe job:\n\{/);
-  assert.match(flags(own.argv, '--system-prompt'), /between <user_standards> and <\/user_standards>/);
-  assert.ok(!own.argv.some((a) => a.includes('expert in the tools of the task')), 'never part of the command line');
   const rest = (argv) => argv.map((a, i) => (['--system-prompt', '--json-schema'].includes(argv[i - 1]) ? '' : a));
   assert.deepEqual(rest(own.argv), rest(plain.argv), 'same tools and model');
   const format = JSON.parse(flags(own.argv, '--json-schema')), card = format.properties.candidates.items;
   assert.equal(card.required.pop(), 'applied'); delete card.properties.applied;
   assert.deepEqual(format, JSON.parse(flags(plain.argv, '--json-schema')), 'the answer format only gains that list');
 
-  assert.equal((await save('x'.repeat(4000))).status, 200, 'the limit itself is fine');
-  writeFileSync(file, 'y'.repeat(9000));
-  assert.equal((await look()).stdin.match(/y+/g).sort((a, b) => b.length - a.length)[0].length, 4000, 'a file edited by hand is cut to the limit');
+  await Promise.all(Array.from({ length: 9 }, (_, i) => save(`s${i}`, 'x')));
+  assert.equal((await names()).length, 13, 'saved at the same time, none lost');
+  assert.equal((await save('one too many', 'x')).status, 400);
+  assert.equal((await save('dev', 'y'.repeat(4000))).status, 200, 'the limit itself is fine, also with every subject taken');
+  writeFileSync(file, JSON.stringify({ subjects: [{ name: 'dev', text: 'y'.repeat(9000) }] }));
+  assert.equal(sent((await look()).stdin)[0][1].length, 4000, 'a file edited by hand is cut to the limit');
 
-  assert.equal((await save(' \n ')).text, '');
-  assert.equal(readFileSync(file, 'utf8'), '');
-  assert.ok(!(await look()).stdin.includes('user_standards'), 'clearing it removes the effect');
-  assert.deepEqual(readdirSync(home).filter((f) => f.endsWith('.tmp') && f.startsWith('standards')), [], 'no half-written files left behind');
+  assert.deepEqual((await api({ subject: 'dev', remove: true })).subjects, []);
+  assert.ok(!(await look()).stdin.includes('user_standards'), 'deleting them removes the effect');
+  assert.deepEqual(readdirSync(home).filter((f) => f.startsWith('standards')), ['standards.json'], 'no half-written files left behind');
+  writeFileSync(file, 'not json');
+  assert.equal((await api()).status, 500, 'a broken file is reported, not overwritten');
+  assert.equal((await save('dev', 'x')).status, 500);
+  assert.equal(readFileSync(file, 'utf8'), 'not json');
 });
 
 test('cards stand next to their pal', () => {

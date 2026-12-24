@@ -30,6 +30,7 @@
 .managerpanel textarea { resize: vertical; }
 .managerpanel :is(textarea, input, select):focus { outline: none; border-color: var(--accent-2); }
 .managerpanel textarea.mg-standards { min-height: 120px; }
+.mg-subjects, .mg-add { display: flex; flex-wrap: wrap; gap: 4px; } .mg-add { flex-wrap: nowrap; } .mg-add input { flex: 1; min-width: 0; }
 .managerpanel textarea:read-only { opacity: .6; }
 .mg-field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; }
 .managerpanel > .go { align-self: flex-end; } .managerpanel > .chip { align-self: flex-start; }
@@ -51,7 +52,7 @@
 .mg-best { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); background: #ffe066; color: var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .mg-card details { font-size: 13px; } .mg-card summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-card details > * + * { margin-top: 8px; }
 .mg-card details textarea { font-size: 12px; } .mg-pair { display: flex; gap: 8px; } .mg-pair > * { flex: 1; min-width: 0; }
-.mg-card .ask-yes { margin-top: auto; border: 0; border-radius: 16px; padding: 8px 10px; font: inherit; font-weight: 700; color: #fff; }
+.mg-card .ask-yes { position: sticky; bottom: 0; margin-top: auto; border: 0; border-radius: 16px; padding: 8px 10px; font: inherit; font-weight: 700; color: #fff; }
 .mg-links { font-size: 12px !important; max-width: 700px; } .mg-links a { color: var(--link); }
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 
