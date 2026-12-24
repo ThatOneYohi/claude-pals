@@ -940,11 +940,11 @@ function paintTags() {
 }
 function lineUpTags() {                                                        // the copy breaks its lines and scrolls where the box does
   const box = $('prompt'), marks = $('marks'), css = getComputedStyle(box);
-  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'padding']) marks.style[k] = css[k];
-  marks.style.width = `${box.clientWidth + 6}px`; marks.scrollTop = box.scrollTop;   // (6: its border; a scrollbar takes room too)
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'padding', 'borderWidth']) marks.style[k] = css[k];
+  marks.style.width = `${box.clientWidth + 2 * parseFloat(css.borderLeftWidth)}px`; marks.scrollTop = box.scrollTop;   // (a scrollbar takes room too)
 }
 $('prompt').addEventListener('scroll', () => { $('marks').scrollTop = $('prompt').scrollTop; });
-new ResizeObserver(lineUpTags).observe($('prompt'));
+new ResizeObserver(lineUpTags).observe($('prompt')); document.addEventListener('themechange', lineUpTags);   // (every world has its own letters)
 const wide = {
   on: () => document.body.classList.contains('writing'),
   set(open) {                                                                  // (your text and the place you were at stay as they are)
