@@ -12,6 +12,7 @@ import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
+import { splitTags, openTag, matchTags } from './tags.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -963,10 +964,10 @@ $('notifyBtn').onclick = async () => {
 $('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
 $('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
-// ---------- "/" autocomplete for skills & commands ----------
-const KIND_TAG = { skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
+// ---------- autocomplete: "/" for skills & commands, "@" to tag a pal or a group ----------
+const KIND_TAG = { pal: '🐾 pal', group: '🗂️ group', skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
 const cmdCache = new Map();   // target -> { at, list }
-let sg = { items: [], i: 0, open: false, seq: 0 };
+let sg = { items: [], i: 0, open: false, seq: 0, tag: null };   // tag: the @tag being typed (see openTag), null for a command
 
 async function loadCommands() {
   const target = mode === 'continue' && selected && !selected.kid ? { petId: selected.id } : { cwd: $('cwd').value.trim() || undefined };
@@ -986,19 +987,25 @@ function matchScore(c, q) {
   if (c.desc.toLowerCase().includes(q)) return 3;
   return 9;
 }
+// everyone you can tag (a pal doesn't need a tag for itself)
+function tagList(but = null) {
+  const pals = [...pets.values()].filter((p) => !p.kid && !p.special);
+  return [...pals.filter((p) => p !== but).map((p) => ({ kind: 'pal', name: p.name, desc: p.role || 'No job yet' })),
+    ...groups.map((g) => ({ kind: 'group', name: g.name, desc: pals.filter((p) => p.group === g.id).map((p) => p.name).join(', ') || 'Nobody is in it yet' }))];
+}
 function hideSuggest() { sg.open = false; sg.seq++; $('suggest').hidden = true; }
 function renderSuggest(q) {
-  const box = $('suggest');
+  const box = $('suggest'), sign = sg.tag ? '@' : '/';
   box.replaceChildren(...sg.items.map((c, idx) => {
     const row = document.createElement('div');
     row.className = 'sg' + (idx === sg.i ? ' on' : ''); row.setAttribute('role', 'option'); row.dataset.i = idx;
     const top = document.createElement('div'); top.className = 'sg-top';
     const name = document.createElement('span'); name.className = 'sg-name';
     const at = q ? c.name.toLowerCase().indexOf(q) : -1;   // bold the part you typed
-    if (at >= 0) name.append('/' + c.name.slice(0, at), Object.assign(document.createElement('b'), { textContent: c.name.slice(at, at + q.length) }), c.name.slice(at + q.length));
-    else name.textContent = '/' + c.name;
+    if (at >= 0) name.append(sign + c.name.slice(0, at), Object.assign(document.createElement('b'), { textContent: c.name.slice(at, at + q.length) }), c.name.slice(at + q.length));
+    else name.textContent = sign + c.name;
     const tag = document.createElement('span'); tag.className = `sg-tag ${c.kind}`;
-    tag.textContent = c.kind === 'builtin' || c.source === 'project' || c.source === 'yours' || c.source === c.name.split(':')[0] ? `${KIND_TAG[c.kind] || c.kind}${c.source === 'project' ? ' · project' : ''}` : `${KIND_TAG[c.kind] || c.kind} · ${c.source}`;
+    tag.textContent = !c.source || c.kind === 'builtin' || c.source === 'project' || c.source === 'yours' || c.source === c.name.split(':')[0] ? `${KIND_TAG[c.kind] || c.kind}${c.source === 'project' ? ' · project' : ''}` : `${KIND_TAG[c.kind] || c.kind} · ${c.source}`;
     top.append(name, tag); row.append(top);
     if (c.desc) { const d = document.createElement('div'); d.className = 'sg-desc'; d.textContent = c.desc; row.append(d); }
     return row;
@@ -1009,19 +1016,32 @@ function renderSuggest(q) {
   box.querySelector('.sg.on')?.scrollIntoView({ block: 'nearest' });
 }
 async function updateSuggest() {
-  const v = $('prompt').value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
-  if (!m) return hideSuggest();
+  const box = $('prompt'), v = box.value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
+  if (!m) {
+    const tag = box.selectionStart === box.selectionEnd ? openTag(v.slice(0, box.selectionStart)) : null;
+    const items = tag ? matchTags(tagList(mode === 'continue' ? selected : null), tag.q) : [];
+    if (!items.length) return hideSuggest();
+    Object.assign(sg, { seq: sg.seq + 1, items, i: 0, tag });
+    return renderSuggest(tag.q);
+  }
   const q = m[1].toLowerCase(), seq = ++sg.seq;
   let list; try { list = await loadCommands(); } catch { return hideSuggest(); }
   if (seq !== sg.seq) return;                               // you kept typing; a newer lookup owns the popup
   sg.items = list.map((c) => [matchScore(c, q), c]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 60);
-  sg.i = 0;
+  sg.i = 0; sg.tag = null;
   if (!sg.items.length) return hideSuggest();
   renderSuggest(q);
 }
 function chooseSuggest(idx) {
   const c = sg.items[idx]; if (!c) return;
-  const input = $('prompt'); input.value = `/${c.name} `; input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  const input = $('prompt');
+  if (sg.tag) {
+    const { at, q } = sg.tag, end = at + 1 + q.length, gap = /^\s/.test(input.value.slice(end)) ? '' : ' ';
+    input.focus(); input.setSelectionRange(at, end);
+    if (!document.execCommand('insertText', false, `@${c.name}${gap}`)) { input.setRangeText(`@${c.name}${gap}`, at, end, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
+    return hideSuggest();
+  }
+  input.value = `/${c.name} `; input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   hideSuggest();
 }
 $('prompt').addEventListener('input', updateSuggest);
@@ -1031,13 +1051,14 @@ $('suggest').addEventListener('mousemove', (e) => { const r = e.target.closest('
 
 $('prompt').addEventListener('keydown', (e) => {
   if (sg.open && !e.isComposing) {
-    const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(/^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
+    const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(sg.tag ? sg.tag.q : /^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
     if (e.key === 'ArrowDown') return move(1);
     if (e.key === 'ArrowUp') return move(-1);
     if (e.key === 'Escape') { e.preventDefault(); return hideSuggest(); }
     if (e.key === 'Tab') { e.preventDefault(); return chooseSuggest(sg.i); }
-    // Enter completes the highlighted skill; if you already typed it in full, Enter sends it
-    if (e.key === 'Enter' && !e.shiftKey && $('prompt').value.trim() !== `/${sg.items[sg.i]?.name}`) { e.preventDefault(); return chooseSuggest(sg.i); }
+    // Enter completes the highlighted one; if you already typed it in full, Enter sends the message
+    const typed = sg.tag ? tagList().some((t) => t.name.toLowerCase() === sg.tag.q.trim()) : $('prompt').value.trim() === `/${sg.items[sg.i]?.name}`;
+    if (e.key === 'Enter' && !e.shiftKey && !typed) { e.preventDefault(); return chooseSuggest(sg.i); }
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
   if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line
@@ -1283,6 +1304,10 @@ function entryNode(p, en) {
     d.append(Object.assign(document.createElement('b'), { textContent: en.from ? `✈️ From ${en.from}` : `✈️ To ${en.to}` }), en.text);
     return d;
   }
+  if (en.kind === 'you') {                                                       // your @tags get a colour
+    d.append(...splitTags(en.text, tagList().map((t) => t.name)).map((t) => (t.name ? Object.assign(document.createElement('span'), { className: 'tagged', textContent: t.text }) : t.text)));
+    return d;
+  }
   if (en.kind !== 'pet') { d.textContent = en.text; return d; }
   d.classList.add('md');                                                         // a pal's message: show the Markdown formatting
   let frag = mdCache.get(en); if (!frag) { frag = renderMarkdown(en.text); mdCache.set(en, frag); }
@@ -1491,7 +1516,7 @@ const handlers = {
       const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit });
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
-      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
+      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.special = sp.special; p.group = sp.group || '';
       p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       const home = isNew ? atHome.has(sp.id) : p.homed;
       if (sp.busy) {
@@ -1533,7 +1558,7 @@ const handlers = {
   },
   skillLocked(ev) { const p = owner(ev); if (!p || p.locks.some((l) => l.id === ev.id)) return; p.locks.push({ id: ev.id, skill: ev.skill, args: ev.args }); renderLocks(p); },
   lockGone(ev) { const p = owner(ev); if (p) dropLock(p, ev.id); },
-  created(ev) { makePet(ev.petId, ev.name, { cwd: ev.cwd, palette: ev.palette, outfit: ev.outfit }); },
+  created(ev) { makePet(ev.petId, ev.name, { cwd: ev.cwd, palette: ev.palette, outfit: ev.outfit }).special = ev.special; },
   btwStart(ev) { const p = owner(ev); if (p) btwHead(p, ev.id, ev.q); },
   btwDone(ev) {
     const p = owner(ev); if (!p) return;

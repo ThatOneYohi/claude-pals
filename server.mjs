@@ -29,6 +29,7 @@ import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { parsePlace, zonePlace } from './place.mjs';
 import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
+import { tagNote } from './public/tags.js';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4747);
@@ -574,7 +575,7 @@ function clearQueued(pet) {
 // from: the pal that wrote it, when it isn't you
 function pushMessage(pet, text, now, images, from) {
   const log = (extra) => (from ? addLog(pet, 'mail', text, { ...extra, from: from.name }) : addLog(pet, 'you', text + imageNote(images), extra));
-  const sent = from ? wrapMail(from.name, text) : text;
+  const sent = from ? wrapMail(from.name, text) : withTags(pet, text);
   if (!pet.proc || !pet.stdinOpen || pet.stopping) { // Claude is just wrapping up, or you stopped it: this becomes the next task
     log({});
     pet.followups.push({ text: sent, images });
@@ -636,6 +637,8 @@ function findPal(name, pet) {
 function youSpoke(pet) {                                                        // you are part of the conversation again
   for (const k of mailCount.keys()) if (k.split('|').includes(pet.id)) mailCount.delete(k);
 }
+// Your message as Claude gets it: who the @tags in it are is written below (the Log keeps what you typed)
+const withTags = (pet, text, canWrite = MODE !== 'readonly') => text + tagNote(text, pet, [...pets.values()].filter((p) => !p.special), state.groups, canWrite);
 const listPals = (pet) => `You are ${pet.name}.\n` + (others(pet).map((p) => `- ${p.name}: ${p.role || 'no job yet'}; folder ${p.cwd}; ${p.asks.size ? 'waiting for the user' : p.busy ? 'busy' : 'free'}`).join('\n') || 'There are no other pals in the yard right now.');
 function sendMail(from, name, text) {
   const to = findPal(name, from);
@@ -990,7 +993,7 @@ function addPal(name, cwd, extra = {}) {
   const palette = extra.palette ?? randomLook();
   const pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [], brain: cleanBrain(), pay: cleanPay(), jobs: 0, ...extra });
   pets.set(pal.id, pal);
-  emit({ type: 'created', petId: pal.id, name: pal.name, cwd: pal.cwd, palette: pal.palette, outfit: pal.outfit });
+  emit({ type: 'created', petId: pal.id, name: pal.name, cwd: pal.cwd, palette: pal.palette, outfit: pal.outfit, special: pal.special });
   tellInfo(pal);
   return pal;
 }
@@ -1159,7 +1162,7 @@ async function startTask(body) {
   if (lockId) dropLock(pet, lockId);
   addLog(pet, 'you', prompt + imageNote(images));
   if (!pet.role) giveRole(pet);
-  run(pet, prompt, false, images);
+  run(pet, withTags(pet, prompt), false, images);
   return { petId: pet.id, name: pet.name };
 }
 
@@ -1378,7 +1381,7 @@ function askBtw(pet, question) {
     if (ok) desktopNotify(`💬 ${pet.name} answered your side question`, text.replace(/\s+/g, ' ').slice(0, 180));
   };
   proc.stdin.on('error', () => {});
-  proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: btwWrap(question) } }) + '\n');   // on stdin, so it can never be read as a flag
+  proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: btwWrap(withTags(pet, question, false)) } }) + '\n');   // on stdin, so it can never be read as a flag
   proc.stdout.on('data', (d) => {
     buf += d;
     let i;
@@ -1494,7 +1497,7 @@ async function handOver() {
 const helloEvent = () => ({
   type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
   pets: [...pets.values()].map((p) => ({
-    id: p.id, name: p.name, role: p.role || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
+    id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
     locks: [...p.locks].map(([id, l]) => ({ id, ...l })),
     pending: [...p.pending.values()].map((t) => ({ id: t.id, actor: t.actor, tool: t.tool, action: t.action, detail: t.detail, at: t.at })),
