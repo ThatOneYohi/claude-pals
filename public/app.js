@@ -965,7 +965,7 @@ $('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.
 $('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
 // ---------- autocomplete: "/" for skills & commands, "@" to tag a pal or a group ----------
-const KIND_TAG = { pal: '🐾 pal', group: '🗂️ group', skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
+const KIND_TAG = { skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
 const cmdCache = new Map();   // target -> { at, list }
 let sg = { items: [], i: 0, open: false, seq: 0, tag: null };   // tag: the @tag being typed (see openTag), null for a command
 
@@ -991,21 +991,47 @@ function matchScore(c, q) {
 function tagList(but = null) {
   const pals = [...pets.values()].filter((p) => !p.kid && !p.special);
   return [...pals.filter((p) => p !== but).map((p) => ({ kind: 'pal', name: p.name, desc: p.role || 'No job yet' })),
-    ...groups.map((g) => ({ kind: 'group', name: g.name, desc: pals.filter((p) => p.group === g.id).map((p) => p.name).join(', ') || 'Nobody is in it yet' }))];
+    ...groups.map((g) => ({ kind: 'group', name: g.name, color: g.color, desc: pals.filter((p) => p.group === g.id).map((p) => p.name).join(', ') || 'Nobody is in it yet' }))];
 }
 function hideSuggest() { sg.open = false; sg.seq++; $('suggest').hidden = true; }
+// The @ list: small, right above the @ you are typing. It reads from the bottom up, so the first one is closest to your text (style.css turns it around).
+function renderTags() {
+  const box = $('suggest'), input = $('prompt');
+  box.className = 'suggest tags';
+  box.replaceChildren(...sg.items.map((t, i) => {
+    const row = Object.assign(document.createElement('div'), { className: `sg ${t.kind}${i === sg.i ? ' on' : ''}`, title: t.desc });
+    row.setAttribute('role', 'option'); row.dataset.i = i; if (t.color) row.style.setProperty('--g', t.color);
+    row.append(Object.assign(document.createElement('span'), { className: 'sg-name', textContent: t.name }), Object.assign(document.createElement('span'), { className: 'sg-desc', textContent: t.desc }));
+    return row;
+  }));
+  box.hidden = false; sg.open = true;
+  const at = charSpot(input, sg.tag.at), field = input.getBoundingClientRect(), dock = box.offsetParent, d = dock.getBoundingClientRect();
+  const left = Math.max(8, Math.min(at.x - 14, innerWidth - box.offsetWidth - 8)), line = Math.max(field.top, Math.min(at.y, field.bottom - 30));
+  box.style.left = `${left - d.left - dock.clientLeft}px`; box.style.bottom = `${d.bottom - dock.clientLeft - line + 4}px`;
+  box.querySelector('.sg.on')?.scrollIntoView({ block: 'nearest' });
+}
+// Where a character of a text box is on the screen (its top left corner): the browser doesn't tell, so measure a copy of the box
+function charSpot(input, i) {
+  const css = getComputedStyle(input), copy = document.createElement('div'), mark = document.createElement('span'), r = input.getBoundingClientRect();
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'padding']) copy.style[k] = css[k];
+  Object.assign(copy.style, { position: 'fixed', left: 0, top: 0, visibility: 'hidden', boxSizing: 'border-box', width: `${input.clientWidth}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+  mark.textContent = input.value.slice(i) || '@'; copy.append(input.value.slice(0, i), mark); document.body.append(copy);
+  const m = mark.getClientRects()[0]; copy.remove();
+  return { x: r.left + input.clientLeft + m.left, y: r.top + input.clientTop + m.top - input.scrollTop };
+}
 function renderSuggest(q) {
-  const box = $('suggest'), sign = sg.tag ? '@' : '/';
+  if (sg.tag) return renderTags();
+  const box = $('suggest'); box.className = 'suggest'; box.style.left = box.style.bottom = '';
   box.replaceChildren(...sg.items.map((c, idx) => {
     const row = document.createElement('div');
     row.className = 'sg' + (idx === sg.i ? ' on' : ''); row.setAttribute('role', 'option'); row.dataset.i = idx;
     const top = document.createElement('div'); top.className = 'sg-top';
     const name = document.createElement('span'); name.className = 'sg-name';
     const at = q ? c.name.toLowerCase().indexOf(q) : -1;   // bold the part you typed
-    if (at >= 0) name.append(sign + c.name.slice(0, at), Object.assign(document.createElement('b'), { textContent: c.name.slice(at, at + q.length) }), c.name.slice(at + q.length));
-    else name.textContent = sign + c.name;
+    if (at >= 0) name.append('/' + c.name.slice(0, at), Object.assign(document.createElement('b'), { textContent: c.name.slice(at, at + q.length) }), c.name.slice(at + q.length));
+    else name.textContent = '/' + c.name;
     const tag = document.createElement('span'); tag.className = `sg-tag ${c.kind}`;
-    tag.textContent = !c.source || c.kind === 'builtin' || c.source === 'project' || c.source === 'yours' || c.source === c.name.split(':')[0] ? `${KIND_TAG[c.kind] || c.kind}${c.source === 'project' ? ' · project' : ''}` : `${KIND_TAG[c.kind] || c.kind} · ${c.source}`;
+    tag.textContent = c.kind === 'builtin' || c.source === 'project' || c.source === 'yours' || c.source === c.name.split(':')[0] ? `${KIND_TAG[c.kind] || c.kind}${c.source === 'project' ? ' · project' : ''}` : `${KIND_TAG[c.kind] || c.kind} · ${c.source}`;
     top.append(name, tag); row.append(top);
     if (c.desc) { const d = document.createElement('div'); d.className = 'sg-desc'; d.textContent = c.desc; row.append(d); }
     return row;
@@ -1019,7 +1045,7 @@ async function updateSuggest() {
   const box = $('prompt'), v = box.value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
   if (!m) {
     const tag = box.selectionStart === box.selectionEnd ? openTag(v.slice(0, box.selectionStart)) : null;
-    const items = tag ? matchTags(tagList(mode === 'continue' ? selected : null), tag.q) : [];
+    const all = tag ? tagList(mode === 'continue' ? selected : null) : [], items = ['pal', 'group'].flatMap((kind) => matchTags(all.filter((t) => t.kind === kind), tag?.q));   // pals first
     if (!items.length) return hideSuggest();
     Object.assign(sg, { seq: sg.seq + 1, items, i: 0, tag });
     return renderSuggest(tag.q);
@@ -1052,8 +1078,8 @@ $('suggest').addEventListener('mousemove', (e) => { const r = e.target.closest('
 $('prompt').addEventListener('keydown', (e) => {
   if (sg.open && !e.isComposing) {
     const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(sg.tag ? sg.tag.q : /^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
-    if (e.key === 'ArrowDown') return move(1);
-    if (e.key === 'ArrowUp') return move(-1);
+    if (e.key === 'ArrowDown') return move(sg.tag ? -1 : 1);                      // (the @ list goes from the bottom up)
+    if (e.key === 'ArrowUp') return move(sg.tag ? 1 : -1);
     if (e.key === 'Escape') { e.preventDefault(); return hideSuggest(); }
     if (e.key === 'Tab') { e.preventDefault(); return chooseSuggest(sg.i); }
     // Enter completes the highlighted one; if you already typed it in full, Enter sends the message
@@ -1305,7 +1331,13 @@ function entryNode(p, en) {
     return d;
   }
   if (en.kind === 'you') {                                                       // your @tags get a colour
-    d.append(...splitTags(en.text, tagList().map((t) => t.name)).map((t) => (t.name ? Object.assign(document.createElement('span'), { className: 'tagged', textContent: t.text }) : t.text)));
+    const all = tagList();
+    d.append(...splitTags(en.text, all.map((t) => t.name)).map((t) => {
+      if (!t.name) return t.text;
+      const el = Object.assign(document.createElement('span'), { className: 'tagged', textContent: t.text }), color = all.find((x) => x.name.toLowerCase() === t.name.toLowerCase())?.color;
+      if (color) { el.classList.add('group'); el.style.setProperty('--g', color); }
+      return el;
+    }));
     return d;
   }
   if (en.kind !== 'pet') { d.textContent = en.text; return d; }
