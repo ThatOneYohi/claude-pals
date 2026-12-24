@@ -35,6 +35,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 
 ### Fixed
+- **⚡ Send now** no longer cancels your message when the pal was only waiting for background work, like a server it started. The pal starts on your message right away, and if a message does get cut off, the Log says so.
 - The hill always reaches the pals' feet, also near the edges and in small windows.
 - Pals stay in place when the menu at the bottom grows or shrinks.
 - The README and `/explain` now say that the config file is only read by `launch.sh`, and that the page loads its font from Google Fonts.

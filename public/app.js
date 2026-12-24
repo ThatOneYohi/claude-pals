@@ -819,7 +819,7 @@ async function send(now = false, asNew = false) {                               
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
-    else if (r.queued) say(p, r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
+    else if (r.queued) say(p, r.direct ? 'On it!' : r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
     else {
       p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…';
       select(p); setMode('continue');
