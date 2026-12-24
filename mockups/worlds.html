@@ -1139,6 +1139,18 @@ body[data-world="bin"] .shopfront::before { display: none; } body[data-world="bi
 body[data-world="bin"] .gone p { top: 45%; height: 36%; left: 23%; right: 23%; color: var(--ln); font: 500 13px/1.25 var(--mono); } body[data-world="bin"] .gone small { color: var(--text-dim); } body[data-world="bin"] .pet-wrap:hover .gone svg { transform: none; }
 body[data-world="bin"] .hsun { width: 30px; height: 30px; margin: -15px; background: var(--ln); box-shadow: none; } body[data-world="bin"] .hmoon { width: 30px; height: 30px; margin: -15px; background: none; border: 2.5px solid var(--ln); box-sizing: border-box; box-shadow: none; } body[data-world="bin"] .hstars i { background: var(--ln); animation: none; opacity: .5; } body[data-world="bin"] .fireflies, body[data-world="bin"] .bow8 { display: none; }
 
+/* groups */
+.place { position: absolute; z-index: -1; pointer-events: none; animation: placein .4s cubic-bezier(.3,1.4,.5,1); } @keyframes placein { from { opacity: 0; transform: translateY(18px); } } .place .art, .place svg { position: absolute; inset: 0; overflow: visible; }
+.gname { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; border: 3px solid var(--ink); border-radius: 14px; background: var(--g); color: #23202e; font: 700 15px var(--font); padding: 3px 14px 4px; box-shadow: 0 3px 0 rgba(0,0,0,.2); transition: transform .2s cubic-bezier(.3,1.6,.5,1); } .gname:hover { transform: translateX(-50%) scale(1.08); }
+.leadflag { vertical-align: middle; margin-right: 4px; transform-origin: 20% 100%; animation: leadwave 1.6s ease-in-out infinite alternate; } @keyframes leadwave { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+#groups { white-space: nowrap; margin-left: 8px; } #groups.on { background: var(--accent); color: var(--on-accent); }
+.flagl { transform-box: fill-box; transform-origin: 50% 0; animation: flagl 2.2s calc(var(--i) * -.35s) ease-in-out infinite alternate; } @keyframes flagl { from { transform: skewX(-7deg); } to { transform: skewX(8deg); } }
+.neon { filter: drop-shadow(0 0 5px var(--g)); } .chase { animation: chase 1.6s calc(var(--i) * -.2s) steps(1) infinite; } @keyframes chase { 0% { opacity: 1; } 30% { opacity: .22; } }
+.lamp8 { filter: drop-shadow(0 0 6px var(--g)); transform-box: fill-box; transform-origin: 50% 0; animation: leadwave 2.4s calc(var(--i) * -.6s) ease-in-out infinite alternate; }
+body[data-world="robot"] .gname { border-radius: 0; font: 11px/1.4 var(--pixel); padding: 6px 12px 5px; border: 0; outline: 4px solid var(--ink); top: 4px; } body[data-world="trail"] .gname { background: #dca66c; border-color: #1f3f45; color: #3b2413; border-radius: 8px; box-shadow: inset 0 -5px 0 var(--g), 0 3px 0 rgba(0,0,0,.2); padding-bottom: 7px; }
+body[data-world="bin"] .gname { left: 18px; top: 5px; transform: none; background: var(--pg); color: var(--ln); border: 0; box-shadow: none; font: 600 12px var(--mono); padding: 2px 8px; border-radius: 4px; } body[data-world="bin"] .gname::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--g); } body[data-world="bin"] .gname:hover { transform: none; text-decoration: underline; }
+body[data-world="robot"] .hgroup { border: 4px solid var(--g); border-radius: 0; } body[data-world="robot"] .hg-name { border-radius: 0; border: 0; outline: 3px solid var(--ink); color: #0b1030; text-shadow: none; font: 700 11px/1.5 var(--font); } body[data-world="robot"] #states button { padding-left: 8px; padding-right: 8px; } body[data-world="trail"] .hgroup { border: 3px solid #1f3f45; box-shadow: inset 0 0 0 3px var(--g); } body[data-world="bin"] .hgroup { border: 2px solid var(--g); border-radius: 10px; background: none; } body[data-world="bin"] .hg-name { background: var(--pg); color: var(--ln); border: 0; font: 600 11px var(--mono); text-shadow: none; }
+
 /* the time of day and the weather */
 .heavens, .fireflies, .air { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .air { width: 100%; height: 100%; }
 .hstars { position: absolute; inset: 0 0 40%; opacity: var(--starry, 0); } .hstars i { position: absolute; border-radius: 50%; background: #fff; animation: starlight 4s ease-in-out infinite alternate; } @keyframes starlight { from { opacity: .95; } to { opacity: .35; } }
@@ -1290,7 +1302,7 @@ body[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9
 
 <footer class="dock">
   <div class="dock-top">
-    <div class="seg" id="states"></div>
+    <div class="seg" id="states"></div><button class="chip" id="groups" type="button" aria-pressed="false">Groups</button>
     </div>
   <form class="row" id="form" autocomplete="off"><input id="prompt" aria-label="Task" placeholder="Give the selected pal a task"><button class="chip" id="send" type="button">✉️ Send a message</button><button class="go" type="submit">Go!</button></form>
 </footer>
@@ -2364,7 +2376,7 @@ function say(p, text) { const b = p.el.querySelector('.bubble'); b.textContent =
 const SHOW = { mixed: 'Mixed', run: 'Working', ask: 'Needs you', wait: 'Waiting', cheer: 'Done', sleep: 'Sleeping', away: 'Compacting', agents: 'Agents' }, TEAM = { 0: 4, 1: 2, 3: 6 };
 let shown = 0;
 function show(s, quick) {
-  const turn = ++shown, later = (f, ms) => (quick ? f() : setTimeout(() => { if (turn === shown) f(); }, ms));
+  const turn = ++shown, later = (f, ms) => (quick || calm.matches ? f() : setTimeout(() => { if (turn === shown) f(); }, ms));
   PALS.forEach((p, i) => {
     p.el.hidden = s === 'agents' && !TEAM[i];
     if (s === 'away' && i !== 1 && i !== 4) return later(() => setState(p, 'away', quick), i * 260);   // two stay, so you see both
@@ -2768,6 +2780,46 @@ function addKid(p, i) {
 }
 function dropKids(p) { busSoon(); p.kids = []; p.el.querySelector('.kids').replaceChildren(); p.el.style.removeProperty('--room'); }
 
+/* ================= groups: friends share a place ================= */
+// Same boxes as the app's own frames (layoutFrames). A world only draws what stands around the pals; the group's colour is --g.
+const TEAMS = [{ name: 'Front end', color: '#ff7eb0', pals: [0, 1], naps: [] }, { name: 'Launch squad', color: '#5aa7ff', pals: [2, 3, 4], naps: [], lead: 2 }, { name: 'Night shift', color: '#a98bff', pals: [], naps: [2, 3] }];
+const PLACE_ART = {
+  yard: (w, h) => { const n = Math.max(4, Math.round(w / 42)), at = (i) => { const t = i / n; return [10 + (w - 20) * t, 14 + Math.sin(t * Math.PI) * 26]; }, line = Array.from({ length: n + 1 }, (_, i) => at(i).join(' ')).join('L');
+    return `<ellipse cx="${w / 2}" cy="${h - 76}" rx="${w / 2 - 4}" ry="25" fill="var(--g)" opacity=".34"/><ellipse cx="${w / 2}" cy="${h - 76}" rx="${w / 2 - 16}" ry="17" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="10 9" opacity=".75"/>
+      <g stroke="#4a3347" stroke-width="3" stroke-linejoin="round">${[10, w - 10].map((x) => `<rect x="${x - 5}" y="8" width="10" height="${h - 80}" rx="4" fill="#c08a55"/><circle cx="${x}" cy="7" r="7" fill="var(--g)"/>`).join('')}<path d="M${line}" fill="none"/>${Array.from({ length: n }, (_, i) => { const [a, b] = at(i + .18), [c, d] = at(i + .82); return `<path class="flagl" style="--i:${i}" d="M${a} ${b}L${c} ${d}L${(a + c) / 2} ${(b + d) / 2 + 24}Z" fill="${i % 2 ? '#fff' : 'var(--g)'}"/>`; }).join('')}</g>`; },
+  robot: (w, h) => { const s = 30, y = h - 66, c = (x, yy, a, b) => `<path d="M${x} ${yy + b * s}V${yy}H${x + a * s}"/>`; return `<rect x="4" y="22" width="${w - 8}" height="${y - 22}" fill="var(--g)" opacity=".13"/><g class="neon" fill="none" stroke="var(--g)" stroke-width="6">${c(4, 22, 1, 1)}${c(w - 4, 22, -1, 1)}${c(4, y, 1, -1)}${c(w - 4, y, -1, -1)}</g>
+      ${Array.from({ length: Math.floor((w - 90) / 16) }, (_, i) => `<rect class="chase" style="--i:${i % 8}" x="${46 + i * 16}" y="${y - 3}" width="8" height="6" fill="var(--g)"/>`).join('')}`; },
+  trail: (w, h) => { const n = Math.max(3, Math.round(w / 70)), y = h - 78; return `<path d="M14 ${y}Q${w / 2} ${y - 16} ${w - 14} ${y}Q${w / 2} ${y + 26} 14 ${y}Z" fill="var(--g)" opacity=".3"/><g stroke="${B}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${[14, w - 14].map((x, i) => `<path d="M${x - 6} ${y + 6}Q${x + (i ? 4 : -4)} ${y / 2} ${x - 5} 10H${x + 6}Q${x + (i ? 11 : 5)} ${y / 2} ${x + 7} ${y + 6}Z" fill="#94643a"/>`).join('')}
+      <path d="M14 14Q${w / 2} 70 ${w - 14} 14" fill="none" stroke-width="8"/><path d="M14 14Q${w / 2} 70 ${w - 14} 14" fill="none" stroke="#5cbf79" stroke-width="3"/>
+      ${Array.from({ length: n }, (_, i) => { const t = (i + .5) / n, x = 14 + (w - 28) * t, yy = 14 + 112 * t * (1 - t); return `<g class="lamp8" style="--i:${i}"><path d="M${x} ${yy}v12"/><path d="M${x - 10} ${yy + 12}h20l4 9l-5 14h-18l-5-14Z" fill="var(--g)"/><path d="M${x - 5} ${yy + 20}v8M${x + 5} ${yy + 20}v8" stroke="#fff" stroke-width="3"/></g>`; }).join('')}
+      ${[14, w - 14].map((x) => `<path d="M${x} 16Q${x - 24} 8 ${x - 20} -8Q${x - 2} -10 ${x} 8Q${x + 2} -14 ${x + 20} -8Q${x + 24} 8 ${x} 16Z" fill="#7ccf68"/>`).join('')}</g>`; },
+  bin: (w, h) => `<rect x="2" y="16" width="${w - 4}" height="${h - 20}" rx="12" fill="none" stroke="var(--g)" stroke-width="2"/>`,
+};
+let grouped = false; const placeEls = new Map(), CLOTH = '<svg class="leadflag" viewBox="0 0 30 34" width="22"><path d="M5 32V3" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/><path d="M6 4H27L21 11L27 18H6Z" fill="var(--g)" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+function drawPlaces() {
+  const yard = $('yard'), boxes = [];
+  for (const t of TEAMS) { const on = grouped ? t.pals.map((i) => PALS[i]).filter((p) => !p.el.hidden) : []; if (!on.length) { placeEls.get(t)?.remove(); placeEls.delete(t); continue; }
+    const room = (p) => parseFloat(p.el.style.getPropertyValue('--room')) || 0; boxes.push({ t, left: Math.min(...on.map((p) => p.el.offsetLeft - room(p))) - 3, right: Math.max(...on.map((p) => p.el.offsetLeft + p.el.offsetWidth + room(p))) + 3, bottom: Math.max(...on.map((p) => p.el.offsetTop + p.el.offsetHeight)) + 6 }); }
+  const bottom = Math.max(...boxes.map((b) => b.bottom)), h = 432;
+  for (const { t, left, right } of boxes) {
+    const w = Math.round(right - left), key = `${world}|${w}`; let f = placeEls.get(t);
+    if (!f) { f = Object.assign(document.createElement('div'), { className: 'place', innerHTML: '<div class="art"></div><button type="button" class="gname"></button>' }); f.style.setProperty('--g', t.color); f.querySelector('.gname').onclick = () => callTeam(t); placeEls.set(t, f); }
+    if (f.parentNode !== yard) yard.append(f);
+    Object.assign(f.style, { left: `${left}px`, top: `${bottom - h}px`, width: `${w}px`, height: `${h}px` });
+    if (f.dataset.key !== key) { f.dataset.key = key; f.querySelector('.art').innerHTML = `<svg width="${w}" height="${h}">${PLACE_ART[world](w, h)}</svg>`; const b = f.querySelector('.gname'); b.textContent = t.name; b.title = `Write to everyone in ${t.name}`; }
+  }
+  PALS.forEach((p, i) => { const t = TEAMS.find((o) => o.lead === i), has = p.el.querySelector(':scope > .label .leadflag'); if (grouped && t && !has) { p.el.querySelector('.name').insertAdjacentHTML('beforebegin', CLOTH); p.el.querySelector('.leadflag').style.setProperty('--g', t.color); } else if (!grouped) has?.remove(); });
+}
+// Writing to a group: everybody in it hears you
+function callTeam(t) { t.pals.map((i) => PALS[i]).filter((p) => !p.el.hidden && p.state !== 'away').forEach((p, i) => setTimeout(() => { say(p, 'On it!'); if (!calm.matches) p.pet.animate([{ transform: 'none' }, { transform: 'translateY(-20px)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' }); }, i * 160)); }
+function setGroups(on) {
+  grouped = on; $('groups').setAttribute('aria-pressed', on); $('groups').classList.toggle('on', on); document.body.toggleAttribute('data-groups', on); $('homes').querySelectorAll('.hgroup').forEach((g) => g.replaceWith(...g.querySelectorAll('.house')));
+  if (on) for (const t of TEAMS.filter((o) => o.naps.length)) { const g = Object.assign(document.createElement('div'), { className: 'hgroup' }), els = t.naps.map((i) => NAPS[i].el); g.style.setProperty('--g', t.color); g.append(Object.assign(document.createElement('span'), { className: 'hg-name', textContent: t.name })); els[0].before(g); g.append(...els); }
+  drawPlaces(); busSoon();
+}
+$('groups').onclick = () => setGroups(!grouped);
+let placeRaf = 0; const placesSoon = () => { cancelAnimationFrame(placeRaf); placeRaf = requestAnimationFrame(drawPlaces); }, placeWatch = new ResizeObserver(placesSoon); placeWatch.observe($('yard')); PALS.forEach((p) => { placeWatch.observe(p.el); new MutationObserver(placesSoon).observe(p.el, { attributeFilter: ['style', 'hidden'] }); });
+
 /* ================= messages ================= */
 function wire(from, to) {
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), x1 = Math.round(a.left + a.width / 2), x2 = Math.round(b.left + b.width / 2), y1 = Math.round(a.top - 6), y2 = Math.round(b.top - 6), top = Math.max(96, Math.min(y1, y2) - 58), dir = Math.sign(x2 - x1) || 1, s = 22;
@@ -2951,7 +3003,7 @@ function spiral() {
 function enter(id) {
   world = id; document.body.dataset.world = id; setTheme(themeOf[id]);
   PALS.forEach((p) => { drawPet(p.pet, p.look, p.n, id, p.state); p.ghost?.remove(); p.ghost = null; setState(p, p.state); dress(p); if (p.state === 'away') putSign(p); else p.el.classList.remove('out'); p.kids.forEach(drawKid); }); tray();
-  drawTown(); busSoon();
+  drawTown(); busSoon(); drawPlaces();
   WORLDS.forEach((w) => { w.btn.querySelector('.here').style.visibility = w.id === id ? '' : 'hidden'; w.btn.setAttribute('aria-current', w.id === id); });
   const next = WORLDS[(WORLDS.findIndex((w) => w.id === id) + 1) % WORLDS.length].id, peek = document.createElement('span');   // who looks out of the logo: somebody from the next world
   $('peek').replaceChildren(peek); drawPet(peek, LOOKS[next === 'trail' ? 0 : 2], next === 'trail' ? 0 : 2, next, 'idle'); peek.style.display = 'block'; peek.querySelector('.shadow')?.remove();
@@ -2982,6 +3034,7 @@ enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); sh
 // some pals already wear something, so the shops are easy to notice
 const START = [[{ top: 'propeller', chest: 'bars' }, { top: 'acorn', back: 'pack', gadget: 'map' }], [{ led: 'pink', back: 'wings' }, { neck: 'scarf' }], [{ paint: 'gold', chest: 'core' }, { top: 'bloom', buddy: 'lady' }], [{ top: 'siren', back: 'jet' }, { neck: 'bell', back: 'leafw' }], [{}, { buddy: 'snail' }], [{ top: 'pot', back: 'key' }, { top: 'nest' }]];
 PALS.forEach((p, i) => { wearOf(p); p.wear.robot = START[i][0]; p.wear.trail = START[i][1]; p.wear.bin = [{ led: 'blue' }, { led: 'pink', mark: 'heart' }, { led: 'violet' }, { led: 'red', top: 'aerial' }, { led: 'amber' }, { led: 'green', top: 'sink' }][i]; Object.assign(p.wear.yard, [{ hat: 'chef' }, { back: 'flutter' }, { neck: 'pearls', buddy: 'chick' }, { neck: 'wool' }, {}, { hat: 'cowboy', buddy: 'kitty' }][i]); dress(p); });
+if (q.has('groups')) setGroups(true);
 if (q.has('tab')) { tabOf[world] = q.get('tab'); openTray(true); }
 if (q.has('portal')) open(); if (q.has('hover')) $('logo').focus({ focusVisible: true }); if (q.has('message')) message(PALS[0], PALS[5]);
 </script>
