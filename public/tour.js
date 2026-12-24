@@ -35,6 +35,9 @@ export const DEMOS = {
     run: async (t) => { for (const hat of ['party', 'crown', 'wizard', 'shades', 'flowers']) { t.pet.dataset.hat = hat; t.hop(); t.float('✨', 2); await t.wait(1400); } },
     close: (t) => { $('shop').hidden = true; t.pet.dataset.hat = t.before.hat; },
   },
+  wheel: { open: (t) => t.page.openWheel(false), close: (t) => t.page.closeWheel() },
+  more: { open: (t) => t.page.openWheel(true), close: (t) => t.page.closeWheel() },
+  write: { open: (t) => t.page.wide(true), close: (t) => t.page.wide(false) },
   theme: { open: () => { if ($('themeMenu').hidden) $('themeBtn').click(); }, close: () => { $('themeMenu').hidden = true; } },
   party: { run: async (t) => { t.act('cheer'); for (const e of ['🎉', '🎈', '⭐', '💖']) { t.float(e, 5); await t.wait(700); } } },
 };

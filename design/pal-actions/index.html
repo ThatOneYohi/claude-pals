@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pal actions: three directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2a2233; --dim: #55636f; --line: #cfe3ee; --pink: #c72f68; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 16px/1.5 Fredoka, ui-rounded, system-ui, sans-serif; color: var(--ink); background: #eef8fe; }
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 70px; }
+  h1 { font-size: 36px; line-height: 1.1; margin: 0 0 8px; } h2 { font-size: 24px; margin: 48px 0 10px; } p { margin: 0 0 10px; max-width: 70ch; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; margin-top: 24px; }
+  .three a { display: flex; flex-direction: column; background: #fff; border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; color: inherit; text-decoration: none; transition: transform .15s; }
+  .three a:hover { transform: translateY(-4px); } a:focus-visible { outline: 4px solid #27a7ee; outline-offset: 3px; }
+  .three img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-bottom: 3px solid var(--ink); }
+  .three div { padding: 14px 16px 16px; } .three b { font-size: 20px; } .three p { margin: 4px 0 10px; font-size: 15px; } .three span { font-weight: 600; color: var(--pink); }
+  .wrap { overflow-x: auto; background: #fff; border-radius: 18px; border: 2px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.35; } th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); } tr:last-child td { border-bottom: 0; } th { font-weight: 600; background: #f4fafd; white-space: nowrap; } td:first-child { font-weight: 600; }
+  ul { padding-left: 20px; max-width: 75ch; } li { margin: 5px 0; } .bad { color: var(--pink); font-weight: 600; }
+  kbd { font: 600 13px Fredoka, sans-serif; background: #fff; border: 2px solid var(--line); border-radius: 7px; padding: 0 6px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Pal actions: three directions</h1>
+<p>Each one is a pretend yard you can play with. Nothing here touches your real pals. The dark bar on top belongs to the mockup: switch concepts, put the selected pal in another state, or open <b>Every action</b> to see where each one went. Things marked 💡 are ideas that would need new data.</p>
+<div class="three">
+  <a href="a-wheel.html"><img src="shots/a.webp" alt="A pal with eight round actions around it"><div><b>A · Action wheel</b><p>Click a pal and its actions bloom around it, work first, fun on the second page. Each action keeps its own direction, so you can press, flick and let go.</p><span>Open A →</span></div></a>
+  <a href="b-card.html"><img src="shots/b.webp" alt="The message box with the selected pal's portrait and seven action slots"><div><b>B · Character card</b><p>The dock becomes the card of the pal you picked: portrait, energy and seven slots that never move. All pals are on top.</p><span>Open B →</span></div></a>
+  <a href="c-world.html"><img src="shots/c.webp" alt="A pal being carried to one of six places"><div><b>C · Carry and give</b><p>No menus. Pick a pal up and bring it to its house, the beach or the gate. Give it things from the toy box.</p><span>Open C →</span></div></a>
+</div>
+
+<h2>Your pick: A, now with the keyboard alone</h2>
+<p>Arrows go where they point, <kbd>Enter</kbd> opens, <kbd>Esc</kbd> closes, and letters always go to the message box. Press <kbd>?</kbd> in A for every key. All 34 actions in the mockup's list were done with key presses only, in a wide and a narrow window.</p>
+<h2>Suggestion: a calmer hiring window</h2>
+<p>Also in A: open the Manager, pick Hire, type a job and look at the squad it proposes.</p>
+<ul>
+<li><b>The Manager has a wheel too:</b> Hire, Standards and Groups fan out around the hand, with the same keys as a pal's wheel.</li>
+<li><b>One pal at a time.</b> A short list picks who you read about. The prompt and the shared plan stay folded until you want them.</li>
+<li><b>The main button stays bottom right</b> and says what it will do, like "Hire all 3".</li>
+</ul>
+
+<h2>Suggestion: Dress up and Shop</h2>
+<p>Also in A, in the same kind of window as hiring.</p>
+<ul>
+<li><b>Dress up shows only what you bought</b>, plus the free basics so you can take things off. One click and the pal wears it.</li>
+<li><b>The Shop shows only what you don't have yet.</b> A click tries it on for free. One button buys it. Today a single click buys right away.</li>
+</ul>
+
+<h2>Fixed: a bigger place to write</h2>
+<p>The thin line on top of the message box is gone. The round button in the box opens a wide writing view. The same button, <kbd>Esc</kbd>, a click outside or sending closes it, and your text stays.</p>
+
+<h2>How they compare</h2>
+<div class="wrap"><table>
+<tr><th></th><th>A · Wheel</th><th>B · Card</th><th>C · Carry and give</th></tr>
+<tr><td>Best at</td><td>Actions sit on the pal, so it is clear who they are for. Fast once your hand knows it.</td><td>Everything in sight, always in the same spot. Best with many pals and with the keyboard.</td><td>Most playful. Feels like a pet game, and dragging to the gate makes "Say bye" hard to do by accident.</td></tr>
+<tr><td>Weak at</td><td>Nothing shows until you click. Covers the neighbours while open. Treats and Dress up take 3 clicks.</td><td>The dock is about 85px taller. Your eyes move from the pal to the dock. The least new kind of play.</td><td>Slowest for everyday things. Places have to be learned. Dragging needs a second way for keyboard and touch.</td></tr>
+<tr><td>Clicks: nap</td><td>2, or 1 flick</td><td>1 (2 if another pal is picked)</td><td>1 drag, or 3 clicks</td></tr>
+<tr><td>Clicks: Stop a pal you did not pick</td><td>1</td><td>2</td><td>1</td></tr>
+<tr><td>Small window</td><td>Works, fills the width</td><td>Works, but takes a third of the height</td><td>Works, the places cover the top half</td></tr>
+<tr><td>Build effort</td><td>Medium</td><td>Small to medium: mostly moves today's buttons</td><td>Large: dragging, places, art, a tap version</td></tr>
+</table></div>
+
+<h2>What makes today messy</h2>
+<ul>
+<li><b>One row mixes two kinds of buttons.</b> With an idle pal selected there are 11 controls in the dock (13 in a small window). Seven are for that pal, the rest for the whole yard, in no clear order.</li>
+<li><b>The same click does different things.</b> An awake pal: select, pet and open the Log. A napping pal or a house: a menu.</li>
+<li><b>Some actions have two homes, others are missing.</b> Say bye is in the dock and in the house menu. A pal working from home has no Stop in its menu. A burnt out pal in its house has no vacation button.</li>
+<li><b>Buttons appear and disappear</b>, so the ones next to them move. Say bye (for good) sits between Sleep and Stop.</li>
+<li><b>It is easy to miss who a button is for.</b> With ✨ New pal on, the row still acts on the pal you picked before.</li>
+<li><b>Pals in the yard can't be reached with the keyboard.</b> Houses can.</li>
+</ul>
+
+<h2>Every action today</h2>
+<p>From the code on 24 December 2026. How often is my estimate, not a measurement.</p>
+<div class="wrap"><table>
+<tr><th>Action</th><th>Where today</th><th>For</th><th>How often</th><th>When it shows</th></tr>
+<tr><td>Allow / No / Always, answer or skip a question</td><td>Card next to the pal</td><td>Pal</td><td>Often, urgent</td><td>Asking (yard or house)</td></tr>
+<tr><td>Run or dismiss a locked skill</td><td>Card next to the pal</td><td>Pal</td><td>Rare</td><td>After it tried one. Run waits until it is idle</td></tr>
+<tr><td>Stop</td><td>Dock</td><td>Pal</td><td>Sometimes, urgent. Ends the task, keeps the chat</td><td>Working or asking, if selected</td></tr>
+<tr><td>Go! / Queue / Send now</td><td>Message box</td><td>Pal</td><td>Constantly</td><td>Queue and Send now while it works</td></tr>
+<tr><td>Log (Wider, Copy, Read more inside)</td><td>Click the pal or its bubble, dock, house menu</td><td>Pal</td><td>Constantly</td><td>Always</td></tr>
+<tr><td>Pet</td><td>Side effect of clicking an awake pal</td><td>Pal</td><td>Often</td><td>Awake</td></tr>
+<tr><td>Side question</td><td>Only by typing /btw</td><td>Pal</td><td>Sometimes</td><td>Always</td></tr>
+<tr><td>Treat</td><td>Dock</td><td>Pal, but happiness is shared</td><td>Sometimes</td><td>Always</td></tr>
+<tr><td>Card</td><td>Dock</td><td>Pal</td><td>Sometimes</td><td>A pal is selected</td></tr>
+<tr><td>Dress up</td><td>Shop building (small window: dock)</td><td>Yard, items go to the selected pal</td><td>Sometimes</td><td>Always</td></tr>
+<tr><td>Sleep</td><td>Dock</td><td>Pal</td><td>Sometimes</td><td>Not working, not in its house</td></tr>
+<tr><td>Wake up</td><td>House menu, or send a message</td><td>Pal</td><td>Often</td><td>Napping</td></tr>
+<tr><td>Call to the yard</td><td>House menu</td><td>Pal</td><td>Rare</td><td>Working from home</td></tr>
+<tr><td>Give vacation</td><td>Button under the pal, or /compact</td><td>Pal</td><td>Sometimes</td><td>Burnt out, in the yard. Books it if working</td></tr>
+<tr><td>Rename its job</td><td>Click the tag under the pal</td><td>Pal</td><td>Rare</td><td>It has a job title</td></tr>
+<tr><td>Put in a group</td><td>Dock</td><td>Pal</td><td>Rare</td><td>A pal is selected</td></tr>
+<tr><td>Terminal</td><td>Dock</td><td>Pal</td><td>Rare</td><td>A pal is selected, macOS</td></tr>
+<tr><td><span class="bad">Say bye</span></td><td>Dock and house menu, click twice</td><td>Pal</td><td>Rare. <span class="bad">Destructive</span></td><td>A pal is selected, or napping</td></tr>
+<tr><td>See a helper, back to the pal</td><td>Click the helper, or its name in the Log</td><td>Helper</td><td>Sometimes</td><td>While helpers work. Their only action</td></tr>
+<tr><td>Message everyone in a group or squad</td><td>Message box, 📣 next to Ask</td><td>Group</td><td>Sometimes</td><td>The selected pal is in a group</td></tr>
+<tr><td>New pal, folder, used folders</td><td>Dock</td><td>Yard</td><td>Often</td><td>Always</td></tr>
+<tr><td>Manager: Hire, Standards</td><td>Pointing hand (small window: dock)</td><td>Yard</td><td>Sometimes</td><td>Always</td></tr>
+<tr><td>Make, rename, recolour, <span class="bad">delete</span> a group</td><td>Inside a pal's Group menu</td><td>Yard</td><td>Rare. Deleting keeps the pals</td><td>A pal is selected</td></tr>
+<tr><td>Alerts, Theme</td><td>Dock</td><td>Yard</td><td>Rare</td><td>Always</td></tr>
+<tr><td>What's new, Update now</td><td>Sign next to the logo</td><td>Yard</td><td>Rare</td><td>When there is an update</td></tr>
+<tr><td>/ commands, @ tags, pictures, resize</td><td>Message box</td><td>Both</td><td>Sometimes</td><td>Always. Not moved in any concept. @ tags and pictures are not in the mockups</td></tr>
+</table></div>
+</main>
+</body>
+</html>

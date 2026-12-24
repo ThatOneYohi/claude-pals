@@ -32,7 +32,8 @@ export function setupBeside({ cards, pals }) {
     const small = innerWidth <= 900, area = freeArea(), yard = pals().map((el) => ({ el, r: box(el) })), taken = [];
     for (const { el, pal } of list) {
       if (small) { el.style.left = el.style.top = ''; continue; }               // (a small window: one stack in the middle, see style.css)
-      const size = { w: el.offsetWidth, h: el.offsetHeight }, at = beside(box(pal), size, area, taken, yard.filter((y) => y.el !== pal).map((y) => y.r));
+      const size = { w: el.offsetWidth, h: el.offsetHeight }, r = box(pal), round = pal.id === 'wheel' ? 30 : 0,   // (an open wheel fills its whole box)
+        at = beside({ left: r.left - round, right: r.right + round, top: r.top, bottom: r.bottom }, size, area, taken, yard.filter((y) => y.el !== pal).map((y) => y.r));
       el.style.left = `${at.left}px`; el.style.top = `${at.top}px`;
       taken.push(rect(at.left, at.top, size.w, size.h));
     }

@@ -69,7 +69,9 @@
 .mg-links { font-size: 12px !important; max-width: 700px; } .mg-links a { color: var(--link); }
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 
+.mg-dir { display: flex; align-items: center; gap: 6px; } .mg-dir input { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .managerpanel { max-height: calc(100vh - max(var(--dock-top, 150px), 172px) - 108px); } }
 #managerBtn { display: none; }
-/* no room for both the hand and the shop next to the dock: the menu gets a Manager button */
+/* no room for both the hand and the shop next to the dock: the header gets a Manager button */
 @media (max-width: 1140px) { .manager { display: none; } #managerBtn { display: revert; } }
 @media (prefers-reduced-motion: reduce) { .manager, .manager *, .managerpanel, .managerpanel * { transition: none !important; animation: none !important; } }

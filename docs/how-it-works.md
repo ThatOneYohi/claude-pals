@@ -17,7 +17,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
 - `update.mjs`: asks git if there is a newer version on GitHub, and gets it when you press Update now.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign, `wheel.js` draws the action wheel around a pal or the manager, `keys.js` does everything with the keyboard. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task

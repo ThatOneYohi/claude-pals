@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Built by src/build.mjs. Change the files in src/, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Pal actions mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>{{css}}</style>
+</head>
+<body data-hat="none">
+<nav class="demo" aria-label="Mockup controls">
+  <a href="index.html" title="Back to the overview" aria-label="Back to the overview">←</a>
+  <a class="tab" href="a-wheel.html"><b>A</b> <span>Wheel</span></a><a class="tab" href="b-card.html"><b>B</b> <span>Card</span></a><a class="tab" href="c-world.html"><b>C</b> <span>Carry</span></a>
+  <label><span class="long">Selected pal is </span><select id="demoState" aria-label="Put the selected pal in a state"></select></label>
+  <label class="ideas"><input type="checkbox" id="demoIdeas" checked> 💡<span> Ideas</span></label>
+  <button type="button" id="demoList" aria-expanded="false">☑️ <span class="long">Every action </span><b id="demoCount"></b></button>
+</nav>
+<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+<svg class="fence" id="fence" aria-hidden="true"><path class="rails"/><path class="posts"/></svg>
+<div class="hill back"></div><div class="hill front"></div>
+<span class="flower f1" style="left:6%;bottom:11vh"></span><span class="flower f4" style="left:93%;bottom:14vh"></span>
+
+<header class="hud">
+  <h1 class="logo"><span class="a">Claude</span> <span class="b">Pals</span></h1>
+  <div class="hudmid" id="hudmid"></div>
+  <div class="hudright">
+    <div class="stats"><span class="stat">⭐ Lv <b>4</b></span><div class="bar xp" title="XP"><i id="xpbar"></i></div><span class="stat">❤️</span><div class="bar joy" title="Happiness"><i id="joybar"></i></div><span class="stat">🪙 <b id="coins"></b></span></div>
+    <div class="tools" role="group" aria-label="For the whole yard">
+      <button type="button" class="tool small" id="managerBtn2" title="Manager: hire a pal or set your standards" aria-label="Manager">👉</button>
+      <button type="button" class="tool small" id="shopBtn2" title="Shop" aria-label="Shop">🛍️</button>
+      <button type="button" class="tool" id="newsBtn2" title="A new version: see what's new" aria-label="What's new">🎁</button>
+      <button type="button" class="tool" id="notifyBtn2"></button>
+      <button type="button" class="tool" id="themeBtn2" title="Theme" aria-label="Theme">🎨</button>
+    </div>
+  </div>
+</header>
+
+<aside class="homes" id="homes" aria-label="Pals at home"></aside>
+<main class="yard" id="yard" aria-label="Pals in the yard"></main>
+<button class="shopfront" id="shopfront" type="button" aria-label="Shop" aria-controls="shop"></button>
+<button class="manager" id="manager" type="button" aria-label="Manager: hire a pal or set your standards"></button>
+<section class="panel shop" id="shop" aria-label="Shop" hidden></section>
+<section class="panel log" id="logpanel" aria-label="Log" hidden></section>
+
+<div class="writedim" id="writedim" hidden></div>
+<footer class="dock">
+  <div id="above"></div>
+  <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeGroup" type="button" hidden></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
+  <div class="queued" id="queued" hidden></div>
+  <div class="slash" id="slash" hidden></div>
+  <form class="row" id="form" autocomplete="off">
+    <div class="field"><textarea id="prompt" rows="1" aria-label="Message"></textarea><button class="widen" id="wideBtn" type="button" aria-expanded="false" aria-controls="prompt"></button></div>
+    <small class="widehint">Your text stays when you make it small again. Alt+Enter: new line.</small>
+    <button class="go now" id="nowBtn" type="button" title="Interrupt the current step and send this right away (Ctrl+Enter)" hidden>⚡ <span>Send now</span></button>
+    <button class="go" id="go" type="submit">Go!</button>
+  </form>
+  <div class="cwd" id="cwdRow"><label for="cwd">📁 Folder</label><input id="cwd" type="text" placeholder="~/some/project"><button class="chip" id="cwdBtn" type="button" aria-label="Folders you used before">▾</button></div>
+</footer>
+<div class="askdock" id="askdock" aria-live="polite"></div>
+<div class="toast" id="toast" role="status"></div>
+<section class="checks" id="checks" aria-label="Every action and where it is" hidden></section>
+<script>
+(() => { 'use strict';
+{{js}}
+})();
+</script>
+</body>
+</html>

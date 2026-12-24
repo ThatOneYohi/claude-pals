@@ -1,0 +1,79 @@
+/* The action wheel around a pal, and the fan around the manager's hand (wheel.js) */
+.wheel { position: fixed; z-index: 24; --size: calc(2 * var(--r) + 76px); width: var(--size); height: var(--size); translate: -50% -50%; pointer-events: none; }
+.wheel[hidden] { display: none; }
+.wheel > * { pointer-events: auto; } .wheel > .float, .touring .wheel > * { pointer-events: none; }
+.wheel .ring { position: absolute; inset: 0; border-radius: 50%; border: 78px solid color-mix(in srgb, var(--panel) 62%, transparent); box-shadow: 0 0 0 3px var(--panel), 0 14px 40px var(--shadow); animation: ringin .22s ease-out both; pointer-events: none; }
+@keyframes ringin { from { transform: scale(.3); opacity: 0; } }
+.slot { position: absolute; left: calc(50% - 33px); top: calc(50% - 36px); width: 66px; height: 66px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); font-size: 27px; line-height: 1; box-shadow: 0 4px 0 rgba(0,0,0,.16); transform: translate(calc(var(--r) * var(--x)), calc(var(--r) * var(--y))) scale(var(--grow, 1)); animation: slotin .26s calc(var(--i) * 14ms) cubic-bezier(.3,1.45,.5,1) both; transition: transform .12s, background .12s; }
+@keyframes slotin { from { transform: scale(.2); opacity: 0; } }
+.still :is(.ring, .slot) { animation: none; }
+.slot small { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 8px; border-radius: 10px; font-size: 11.5px; line-height: 15px; font-weight: 700; white-space: nowrap; background: #23202e; color: #fff; }
+.slot:is(:hover, :focus-visible, .aim) { --grow: 1.14; background: var(--selected); outline: none; z-index: 2; border-color: var(--accent); }
+.slot:is(:hover, :focus-visible, .aim) small { background: var(--accent-dark); }
+.slot.act-stop:not(.off) { background: #ff6b74; } .slot.act-stop:not(.off) small { background: #a92c39; }
+.slot.act-bye { background: var(--bad); }
+.slot.off { background: color-mix(in srgb, var(--panel) 70%, #8d97a0); border-color: #8d97a0; } .slot.off small { background: #5d6771; } .slot.off:not(:hover, :focus-visible) { filter: grayscale(1); }
+.slot.shake { animation: slotshake .3s; }
+@keyframes slotshake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+.slot .key { position: absolute; left: -5px; top: -5px; width: 19px; height: 19px; border-radius: 50%; background: var(--chip); border: 2px solid var(--panel); font: 700 11px/15px var(--font); box-sizing: border-box; }
+.slot .newdot { position: absolute; right: -6px; top: -6px; }
+.hub { position: absolute; left: calc(50% - 58px); top: calc(50% - 58px); width: 116px; height: 116px; border-radius: 50%; border: 0; padding: 0; background: none; }
+.hub:focus-visible { outline: 4px solid var(--accent-2); outline-offset: -4px; }
+.hub.face { left: calc(50% - 48px); top: calc(50% - 48px); width: 96px; height: 96px; background: radial-gradient(circle at 50% 35%, var(--panel), var(--chip)); border: 3px solid var(--ink); display: grid; place-items: center; overflow: hidden; }
+.hub .pet { width: 78px; pointer-events: none; } .hub .pet-svg { overflow: hidden; filter: none; }
+@media (max-width: 560px), (pointer: coarse) { .slot .key { display: none; } }
+
+@media (max-width: 1140px) { .wheel.fan .ring { display: none; } }   /* (it opens under its button there, over the header) */
+
+/* Stop, always in sight: under a pal that is working, or on its house */
+.pal-stop { display: block; margin: 6px auto 0; border: 2.5px solid #a92c39; border-radius: 15px; padding: 2px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; color: #fff; background: #e2495a; box-shadow: 0 3px 0 rgba(0,0,0,.16); }
+.pal-stop[hidden] { display: none; }
+.pal-stop:hover { filter: brightness(1.07); } .pal-stop:active { transform: translateY(2px); box-shadow: none; }
+.house .pal-stop { position: absolute; left: 50%; top: 104px; translate: -50% 0; margin: 0; padding: 0 9px; font-size: 12px; }
+.house:has(.pal-stop:not([hidden])) .house-role { display: none; }
+.pet-wrap .label > .newdot, .house .mailbox { cursor: pointer; }
+
+/* The round buttons in the top right corner: for the whole yard, not for one pal */
+.hudright { display: flex; align-items: center; gap: 10px; }
+.tools { display: flex; gap: 6px; }
+.hudbtn { width: 44px; height: 44px; flex: none; padding: 0; border: 3px solid var(--panel); border-radius: 50%; background: color-mix(in srgb, var(--panel) 92%, transparent); font-size: 19px; line-height: 1; box-shadow: 0 4px 12px var(--shadow); transition: transform .15s; }
+.hudbtn:hover { transform: translateY(-2px); }
+.hudbtn:focus-visible, .x:focus-visible, .chip:focus-visible, .pal-stop:focus-visible, .vac:focus-visible, .go:focus-visible, .seg button:focus-visible, .widen:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.x { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--chip); font-weight: 700; } .x:hover { background: var(--chip-hover); }
+@media (max-width: 900px) { .hudright { flex-direction: column; align-items: flex-end; gap: 6px; } .hudbtn { width: 38px; height: 38px; font-size: 17px; } }
+
+/* The wide writing view */
+.row { flex-wrap: wrap; justify-content: flex-end; }                          /* (no room for the buttons next to it: they go below) */
+.field { position: relative; flex: 1 1 200px; min-width: 0; display: flex; }
+@media (max-width: 560px) { .hint { display: none; } .row:has(.now:not([hidden])) .field { flex-basis: 100%; } }   /* (the hint is about keys) */
+@media (max-width: 900px) { .homes { --low: max(182px, calc(var(--dock-top, 150px) - 4px)); bottom: var(--low); max-height: calc(100vh - var(--low) - 110px); } }   /* the houses stand above the message box, however tall it is */
+#prompt { padding-right: 50px; transition: min-height .2s ease-out; }
+.widen { position: absolute; right: 9px; top: 8px; width: 33px; height: 33px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--chip); color: var(--link); }
+.widen:hover { background: var(--chip-hover); }
+.widehint { display: none; }
+.dock { transition: width .2s ease-out; }
+.writedim { position: fixed; inset: 0; z-index: 25; background: #1d2a3a52; } .writedim[hidden] { display: none; }
+.writing .dock { left: 50%; transform: translateX(-50%); width: min(1040px, calc(100vw - 24px)); z-index: 26; }
+.writing .field { flex: 0 0 100%; }
+.writing #prompt { height: auto !important; min-height: 44vh; max-height: 44vh; font-size: 18px; line-height: 27px; padding: 14px 56px 14px 20px; }
+.writing .widehint { display: block; flex: 1; align-self: center; color: var(--text-dim); font-size: 13px; }
+.writing .suggest:not(.tags) { max-height: 24vh; }
+.writing .askdock { z-index: 27; } .writing .gmenu { z-index: 30; }
+@media (max-width: 900px) { .writing #prompt { min-height: 34vh; max-height: 34vh; } }
+
+/* The keyboard (keys.js) */
+.tip { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text-dim); } .tip i { width: 6px; }
+.tip kbd, .keyscard kbd { display: inline-block; min-width: 21px; padding: 4px 6px; border-radius: 7px; border: 2px solid var(--line); border-bottom-width: 3px; background: var(--panel); color: var(--text); font: 600 11.5px/1 var(--font); text-align: center; }
+.dock-top .tip { opacity: 1; }
+@media (max-width: 760px), (hover: none) { .dock-top .tip { visibility: hidden; } }
+.pet-wrap:focus, .house:focus, .kid:focus { outline: none; }
+.kb :is(.pet-wrap, .house, .kid):focus { outline: 4px solid var(--accent-2); outline-offset: -4px; border-radius: 26px; background: #ffffff3d; } .kb .pet-wrap:focus { outline-offset: 2px; }
+.kb .entries:focus { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; } .entries { outline: none; }
+.kb :is(.name, .house-name)[data-num]::before { content: attr(data-num); display: inline-block; min-width: 17px; margin: 0 5px 0 -5px; border-radius: 6px; background: #23202e; color: #fff; font-size: 11px; line-height: 17px; text-align: center; vertical-align: 1px; }
+.kb .house-name[data-num]::before { min-width: 14px; line-height: 14px; font-size: 10px; margin: 0 3px 0 -3px; }
+.keyscard { display: block; width: min(720px, calc(100vw - 16px)); max-height: calc(100vh - 90px); padding: 14px 18px; font-size: 14px; columns: 300px; column-gap: 26px; }
+.keyscard .gm-head { column-span: all; font-size: 15px; padding: 0 0 4px; }
+.keyscard h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); break-after: avoid; }
+.keyscard p { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; margin: 0; padding: 3px 0; line-height: 1.25; break-inside: avoid; } .keyscard kbd + kbd { margin-left: 3px; }
+@media (hover: none) and (pointer: coarse) { #keysBtn { display: none; } }
+@media (prefers-reduced-motion: reduce) { .slot, .hudbtn, .dock, #prompt { transition: none; } }

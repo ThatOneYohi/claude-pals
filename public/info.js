@@ -11,7 +11,7 @@ export function mood(full, tired) { return tired && full >= 90 ? '🥵 Exhausted
 const el = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, ...(textContent === undefined ? {} : { textContent }) });
 function row(name, value) { const r = el('div', 'ic-row'); r.append(el('span', '', name), el('b', '', value)); return r; }
 
-export function setupInfo({ button, card, pal }) {
+export function setupInfo({ card, pal }) {
   let shown = '';
   const show = (open) => { card.hidden = !open; shown = ''; draw(); };
   function draw() {
@@ -37,8 +37,6 @@ export function setupInfo({ button, card, pal }) {
       card.replaceChildren(...parts);
     }
   }
-  button.onclick = (e) => { e.stopPropagation(); show(card.hidden); };
-  document.addEventListener('click', (e) => { if (!card.hidden && !e.composedPath().includes(card) && !e.target.closest?.('.pet-wrap')) show(false); });   // (click another pal to see its card)
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !card.hidden) show(false); });
-  return draw;
+  document.addEventListener('click', (e) => { if (!card.hidden && !e.composedPath().includes(card) && !e.target.closest?.('.pet-wrap, .house')) show(false); });   // (click another pal to see its card)
+  return { draw, show };                                                       // (Esc closes it too: keys.js)
 }
