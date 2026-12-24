@@ -887,7 +887,7 @@ body[data-world="robot"] .vortex::before { animation-timing-function: steps(24);
 /* the robots */
 .pet[data-style="robot"] .ol { stroke: #0b1030; stroke-linejoin: miter; }
 .pet[data-style="robot"] .pet-svg { filter: none; }
-.pet[data-style="robot"] { --metal: color-mix(in srgb, var(--fur) 50%, #a9bddb); --metal-d: color-mix(in srgb, var(--metal) 72%, #26305e); --led: color-mix(in srgb, var(--dress) 62%, #fff); }
+.pet[data-style="robot"] { --metal: color-mix(in srgb, var(--fur) 50%, #a9bddb); --metal-d: color-mix(in srgb, var(--metal) 72%, #26305e); --led: var(--ledc, color-mix(in srgb, var(--dress) 62%, #fff)); }
 .metal { fill: var(--metal); } .metal-d { fill: var(--metal-d); } .led { fill: var(--led); } .screen { fill: #0a1330; }
 .rf { display: none; }
 .pet[data-style="robot"] .rf.calm { display: block; }
@@ -910,16 +910,26 @@ body[data-world="robot"] .pet-wrap[data-s="ask"] .pet::before { animation: call8
 .wire .line { fill: none; stroke: #39ff6a; stroke-width: 5; stroke-dasharray: 14 10; animation: march .5s linear infinite; filter: drop-shadow(0 0 5px #39ff6a); }
 @keyframes march { to { stroke-dashoffset: -24; } }
 
-/* clothes: each critter has its own width, and a coloured coat no longer paints the whole pal */
-.pet[data-style] { --fit: 1; } .pet[data-style] .outfit { transform-origin: 100px 180px; transform: scaleX(var(--fit)); }
-.pet:is([data-kind="teapuff"], [data-kind="glimjar"], [data-kind="conklin"]) { --fit: 1.32; } .pet[data-kind="sockodile"] { --fit: 1.12; } .pet[data-kind="nimbert"] { --fit: 1.06; }
-.pet[data-style][data-outfit] { --dress: var(--own) !important; } .pet[data-style] .of-hoodie .dress { fill: #a98bf0; } .pet[data-style] .of-raincoat .dress { fill: #ffcf3d; }
-.pet[data-style="robot"]:is([data-outfit="tee"], [data-outfit="overalls"], [data-outfit="sailor"], [data-outfit="apron"], [data-outfit="hoodie"], [data-outfit="raincoat"]) .chestbox { display: none; }
+/* each world's own items */
+.pet[data-style] { --fit: 1; --drop: 0px; --dress: var(--own) !important; }
+.pet:is([data-kind="teapuff"], [data-kind="glimjar"], [data-kind="conklin"]) { --fit: 1.3; } .pet[data-kind="sockodile"] { --fit: 1.1; --drop: 5px; } .pet[data-kind="nimbert"] { --fit: 1.15; } .pet[data-kind="boomoth"] { --drop: 9px; }
+.at-neck { transform-origin: 100px 160px; transform: translateY(var(--drop)) scaleX(var(--fit)); }
+.at-back { transform-origin: 100px 160px; transform: scaleX(calc((1 + var(--fit)) / 2)); } .pet[data-style="critter"][data-back] :is(.wingL, .wingR) { display: none; }
+.pet[data-chest] .chestbox { display: none; } .pet[data-gadget] .p-run > :not(.item) { display: none; }
+.i-siren { animation: call8 .7s steps(1) infinite; } .i-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar8 .9s calc(var(--i) * -.23s) steps(4) infinite alternate; } @keyframes bar8 { from { transform: scaleY(.25); } }
+.i-core { transform-box: fill-box; transform-origin: center; animation: core8 1.2s steps(3) infinite alternate; } @keyframes core8 { to { opacity: .65; } }
+.i-prop { transform-origin: 100px 30px; } :is([data-action="run"], [data-action="cheer"]) .i-prop { animation: prop8 .3s steps(2) infinite; } @keyframes prop8 { 50% { transform: scaleX(.75); } }
+.i-key { transform-origin: 176px 162px; animation: prop8 1.2s steps(3) infinite; } .i-flame { display: none; } :is([data-action="run"], [data-action="cheer"]) .i-flame { display: block; animation: call8 .25s steps(1) infinite; }
+.i-wing { transform-origin: 100px 150px; animation: iwing 1.8s ease-in-out infinite; } @keyframes iwing { 50% { transform: scaleX(.9); } } [data-action="cheer"] .i-wing { animation-duration: .35s; }
+.i-fly { animation: isle 3s ease-in-out infinite; } .i-glow { animation: core8 1.8s ease-in-out infinite alternate; } [data-action="sleep"] :is(.i-siren, .i-bar, .i-key, .i-wing, .i-fly) { animation: none; }
 /* the try-on tray */
-.tray { position: fixed; right: 18px; bottom: 206px; width: 318px; z-index: 8; background: var(--panel); color: var(--text); border: 3px solid var(--line); border-radius: 22px; padding: 12px 14px; box-shadow: 0 10px 30px var(--shadow); }
-.tray[hidden] { display: none; } .tray h3 { margin: 0 0 6px; font-size: 16px; } .tray h4 { margin: 8px 0 4px; font-size: 13px; color: var(--text-dim); }
-.tray .g { display: flex; flex-wrap: wrap; gap: 5px; } .tray .g button { width: 36px; height: 36px; padding: 0; font-size: 19px; border: 2px solid transparent; border-radius: 10px; background: var(--chip); } .tray .g button.on { border-color: var(--accent); background: var(--selected); }
-body[data-world="robot"] :is(.tray, .tray .g button) { border-radius: 0; }
+.tray { position: fixed; right: 18px; bottom: 206px; width: 372px; max-height: calc(100vh - 290px); overflow-y: auto; z-index: 8; background: var(--panel); color: var(--text); border: 3px solid var(--line); border-radius: 22px; padding: 12px 14px 14px; box-shadow: 0 10px 30px var(--shadow); }
+.tray[hidden] { display: none; } .tray h3 { margin: 0; font-size: 18px; } .tray p { margin: 2px 0 10px; font-size: 13px; color: var(--text-dim); }
+.tray .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; } .tray .tabs button { border: 0; background: var(--chip); border-radius: 14px; padding: 4px 10px; font-size: 13px; font-weight: 600; } .tray .tabs button.on { background: var(--accent); color: var(--on-accent); }
+.tray .g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; } .tray .g button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; padding: 6px 3px; border: 2px solid transparent; border-radius: 12px; background: var(--panel-soft); }
+.tray .g button:hover { border-color: var(--line); } .tray .g button.on { border-color: var(--accent); background: var(--selected); } .tray .g :is(svg, span, i) { width: 48px; height: 44px; line-height: 44px; font-size: 26px; } .tray .g i { border-radius: 50%; width: 38px; height: 38px; margin: 3px; border: 3px solid var(--ink); box-sizing: border-box; }
+.tray small { font-size: 11px; font-weight: 600; line-height: 1.15; } .tray em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent-text); margin-top: auto; }
+body[data-world="robot"] :is(.tray, .tray button, .tray .g i) { border-radius: 0; } body[data-world="robot"] .tray h3 { font: 14px/1.5 var(--pixel); }
 
 /* the town in robot style */
 .r1 { fill: #ff8fc0; } .r2 { fill: #ffc53d; } .r3 { fill: #ff5d73; }
@@ -1985,15 +1995,95 @@ const WARDROBE = {
   outfit: [['own', '🚫', 'Own look'], ['tee', '👕', 'Tee and shorts'], ['overalls', '👖', 'Overalls'], ['sailor', '⚓', 'Sailor suit'], ['apron', '🍓', 'Apron'], ['hoodie', '🧥', 'Hoodie'], ['raincoat', '☔', 'Raincoat'], ['tutu', '🩰', 'Tutu'], ['cape', '🦸', 'Cape']],
   laptop: [['default', '💻', 'Silver laptop'], ['pink', '🩷', 'Pink laptop'], ['wood', '🪵', 'Wooden laptop'], ['rainbow', '🌈', 'Rainbow laptop'], ['galaxy', '🌌', 'Galaxy laptop'], ['gold', '🥇', 'Gold laptop']],
 };
-const own = (p) => world === 'yard' ? (p.look.boy ? 'tee' : 'dress') : 'none';
-function dress(p) { const w = p.wear ||= { hat: 'none', outfit: 'own', laptop: 'default' }; p.pet.dataset.hat = w.hat; p.pet.dataset.outfit = w.outfit === 'own' ? own(p) : w.outfit; p.pet.dataset.laptop = w.laptop; }
+/* ================= every world sells its own things ================= */
+// An item is one line: [id, name, price, drawing]. `at` says where a kind of item goes on the pal; colours are just a colour.
+const INKS = { R: '#ff5d73', B: '#5cc8ff', Y: '#ffc53d', G: '#4fd17a', W: '#eef4ff', S: '#a9bddb', D: '#46568f', P: '#ff8fc0', O: '#e58a4e', C: '#7ff0ff', K: '#0b1030' };
+// pixel art with its own dark outline; it stands on `bottom`
+const pic = (rows, cx, bottom, s) => { const x0 = cx - rows[0].length * s / 2, y0 = bottom - rows.length * s, cells = rows.flatMap((r, j) => [...r].map((c, i) => [c, x0 + i * s, y0 + j * s])).filter(([c]) => c !== '.'); return cells.map(([, x, y]) => `<rect x="${x - 3.5}" y="${y - 3.5}" width="${s + 7}" height="${s + 7}" fill="${K}"/>`).join('') + cells.map(([c, x, y]) => `<rect x="${x}" y="${y}" width="${s + .4}" height="${s + .4}" fill="${INKS[c]}"/>`).join(''); };
+const E = '#3a2a3c', ln = (d, c, w) => `<path d="${d}" fill="none" stroke="${E}" stroke-width="${w + 7}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const soft = (g) => `<g stroke="${E}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${g}</g>`;
+const leaf = (x, y, r, k = 1, c = '#7ccf68') => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})" stroke-width="${(4 / k).toFixed(1)}"><path d="M0 0C8-16 30-18 42 0C30 18 8 16 0 0Z" fill="${c}"/><path d="M4 0H32" fill="none" stroke-width="2.6"/></g>`;
+const flower = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" stroke-width="2.6">${[0, 72, 144, 216, 288].map((a) => `<circle r="6.5" cx="${(8 * Math.sin(a / 57.3)).toFixed(1)}" cy="${(-8 * Math.cos(a / 57.3)).toFixed(1)}" fill="${c}"/>`).join('')}<circle r="5" fill="#ffd95e"/></g>`;
+const SHOPS = {
+  robot: { title: 'Robot Arcade parts', slots: [
+    { id: 'top', name: 'Toppers', at: 'head', items: [
+      ['propeller', 'Propeller cap', 20, pic(['RRRR.BBBB', '....Y....', '..RRYBB..', '.RRRYBBB.'], 100, 44, 7).replace(/^/, '<g class="i-prop">') + '</g>'],
+      ['siren', 'Siren', 25, `<g class="i-siren">${pic(['.WRRR.', '.WRRR.', '.RRRR.', 'SSSSSS'], 100, 44, 8)}</g>`],
+      ['dish', 'Satellite dish', 25, pic(['W......', 'WW...R.', '.WW.S..', '.WWS...', '..WWWW.', '...SW..', '..SSS..'], 100, 44, 7)],
+      ['stick', 'Joystick', 30, pic(['..RR..', '..RR..', '..SS..', '..SS..', 'DDDDDD', 'DYDDGD'], 100, 44, 8)],
+      ['pot', 'Desk cactus', 30, pic(['..P...', 'G.GG..', 'GGGG.G', '..GGGG', '.OOOO.', '..OO..'], 100, 44, 8)],
+      ['hiscore', 'High-score crown', 60, pic(['Y..Y..Y', 'YY.Y.YY', 'YYYYYYY', 'YRYBYRY', 'YYYYYYY'], 100, 46, 8)] ] },
+    { id: 'chest', name: 'Chest', at: 'chest', items: [
+      ['tape', 'Mixtape', 15, pic(['WWWWWWWW', 'WKKWWKKW', 'WKKWWKKW', 'WWWWWWWW', 'WRRRRRRW'], 100, 187, 5)],
+      ['star', 'Star badge', 15, pic(['...Y...', '..YYY..', 'YYYYYYY', '.YYYYY.', '.YY.YY.'], 100, 187, 5)],
+      ['bars', 'Equalizer', 25, `<path d="${px(74, 156, 52, 36, 5)}" fill="#0a1330" stroke="${K}" stroke-width="3"/>${[0, 1, 2, 3, 4].map((i) => `<rect class="i-bar" style="--i:${i}" x="${80 + i * 8.5}" y="163" width="6" height="23" fill="${['#39ff6a', '#b7f34d', '#ffc53d', '#ff8f4d', '#ff5d73'][i]}"/>`).join('')}`],
+      ['core', 'Power core', 45, `<g class="i-core">${pic(['.CCCC.', 'CCWWCC', 'CWWWWC', 'CWWWWC', 'CCWWCC', '.CCCC.'], 100, 190, 6)}</g>`] ] },
+    { id: 'back', name: 'Back', at: 'back', items: [
+      ['key', 'Wind-up key', 20, `<g class="i-key">${pic(['.YYY.', 'YY.YY', 'YY.YY', '.YYY.'], 176, 156, 8)}${pic(['Y'], 160, 176, 8)}</g><rect x="138" y="158" width="34" height="9" fill="#ffc53d" stroke="${K}" stroke-width="3.5"/>`],
+      ['jet', 'Jetpack', 45, mirror(`<g class="i-flame">${pic(['OYYO', '.YY.', '.O..'], 34, 224, 7)}</g><path d="${px(20, 128, 30, 70, 7)}" fill="#ff5d73" stroke="${K}" stroke-width="4"/><path d="M27 138h6v44h-6z" fill="#fff" opacity=".6"/><rect x="25" y="196" width="20" height="9" fill="#46568f" stroke="${K}" stroke-width="3.5"/>`)],
+      ['wings', 'Pixel wings', 60, mirror(pic(['WW......', 'WWWW....', 'BWWWWW..', 'BBWWWWWW', '.BBWWWWW', '...BBWWW', '.....BBW'], 24, 194, 8))] ] },
+    { id: 'gadget', name: 'Gadgets', at: 'gadget', items: [
+      ['deck', 'Arcade deck', 25, `<path d="${px(62, 156, 76, 38, 6)}" fill="#5b3fc4" stroke="${K}" stroke-width="4"/>${pic(['RR', 'SS', 'SS'], 82, 178, 7)}${pic(['Y.G', '...', 'B.R'], 117, 184, 6)}`],
+      ['boombox', 'Boombox', 30, `<path d="M76 156V144H124V156" fill="none" stroke="${K}" stroke-width="9"/><path d="M76 156V144H124V156" fill="none" stroke="#a9bddb" stroke-width="3"/><path d="${px(60, 154, 80, 40, 5)}" fill="#ff5d73" stroke="${K}" stroke-width="4"/>${[78, 122].map((x) => `<path d="${px(x - 11, 164, 22, 22, 5)}" fill="#0a1330"/><rect x="${x - 4}" y="171" width="8" height="8" fill="#ffc53d"/>`).join('')}<rect x="93" y="166" width="14" height="8" fill="#eef4ff"/>`],
+      ['green', 'Green terminal', 35, `<path d="${px(64, 146, 72, 48, 6)}" fill="#a9bddb" stroke="${K}" stroke-width="4"/><rect x="72" y="153" width="56" height="30" fill="#04240f"/><path d="M77 160h18M77 167h30M77 174h12" stroke="#39ff6a" stroke-width="4"/><rect x="118" y="186" width="10" height="4" fill="#39ff6a"/>`] ] },
+    { id: 'led', name: 'Screens', color: '--ledc', items: [['lime', 'Lime', 15, '#9dff7a'], ['ice', 'Ice', 15, '#8fe8ff'], ['pink', 'Candy', 15, '#ff9bd0'], ['violet', 'Violet', 15, '#c9a6ff'], ['white', 'Paper white', 20, '#f3f7ff']] },
+    { id: 'paint', name: 'Metal', color: '--metal', items: [['mint', 'Mint', 20, '#a5e8cf'], ['rose', 'Rose', 20, '#ffb3d1'], ['copper', 'Copper', 30, '#dd9468'], ['midnight', 'Midnight', 30, '#56639c'], ['gold', 'Gold', 50, '#f4c64f']] },
+  ] },
+  trail: { title: 'Critter Trail finds', slots: [
+    { id: 'top', name: 'Hats', at: 'head', items: [
+      ['acorn', 'Acorn cap', 15, soft('<path d="M56 46Q56 12 100 10Q144 12 144 46Q100 60 56 46Z" fill="#a8683a"/><path d="M68 26Q100 40 134 24M60 38Q100 54 142 36M82 14Q78 34 82 52M118 14Q122 34 118 52" fill="none" stroke-width="2.4" opacity=".55"/><path d="M100 11Q99 0 107-6" fill="none" stroke-width="8"/>')],
+      ['leafhat', 'Leaf hat', 15, soft('<path d="M44 50Q58 2 116 6Q152 10 166 38Q134 40 118 52Q80 44 44 50Z" fill="#7ccf68"/><path d="M48 48Q92 20 150 30M84 34L80 20M108 27L106 12M70 40L62 32" fill="none" stroke-width="2.8"/><path d="M44 50Q36 54 34 62" fill="none" stroke-width="6"/>')],
+      ['twigs', 'Twig antlers', 25, mirror(ln('M76 44Q70 20 48 0M62 18L38 18M54 8L58 -14', '#b07a48', 7) + soft(leaf(38, 18, 200, .5) + leaf(58, -14, 280, .5)))],
+      ['nest', 'Bird nest', 30, soft('<ellipse cx="82" cy="24" rx="12" ry="15" fill="#bfe6ff"/><ellipse cx="118" cy="24" rx="12" ry="15" fill="#ffe2b8"/><ellipse cx="100" cy="20" rx="12" ry="15" fill="#d9f5c8"/><path d="M52 28Q100 42 148 28Q146 56 100 58Q54 56 52 28Z" fill="#c08a52"/><path d="M60 38l24 10M80 38l26 14M104 40l26 8M124 36l14 8M70 50l20-10M112 52l22-14" fill="none" stroke-width="2.6"/>')],
+      ['lamp', 'Trail lantern', 35, soft('<path d="M44 58Q100 34 156 58" fill="none" stroke="#3a2a3c" stroke-width="13"/><path d="M44 58Q100 34 156 58" fill="none" stroke="#d9543f" stroke-width="6"/><circle class="i-glow" cx="100" cy="26" r="30" fill="#ffe66d" stroke="none" opacity=".45"/><path d="M84 12H116V42H84Z" fill="#fff0a0"/><path d="M80 12L100-4L120 12ZM80 42H120V48H80Z" fill="#8a5a3c"/>')],
+      ['bloom', 'Flower crown', 45, soft('<path d="M48 58Q100 26 152 58" fill="none" stroke="#5fbf5a" stroke-width="7"/>' + flower(52, 54, '#ff9db0') + flower(76, 43, '#fff', 1.1) + flower(100, 38, '#c9a3e8', 1.3) + flower(124, 43, '#fff', 1.1) + flower(148, 54, '#ff9db0'))] ] },
+    { id: 'neck', name: 'Neck', at: 'neck', items: [
+      ['scarf', 'Red scarf', 15, soft('<path d="M112 152L132 194L112 200L98 156Z" fill="#c93f3a"/><path d="M52 144Q100 168 148 144L150 158Q100 184 50 158Z" fill="#f0604f"/><path d="M116 186l12-4" stroke-width="3"/>')],
+      ['bell', 'Little bell', 20, soft('<path d="M52 146Q100 168 148 146" fill="none" stroke="#3a2a3c" stroke-width="11"/><path d="M52 146Q100 168 148 146" fill="none" stroke="#12939a" stroke-width="5"/><circle cx="100" cy="170" r="13" fill="#ffd95e"/><path d="M88 170H112M100 174v7" stroke-width="3"/>')],
+      ['beads', 'Berry beads', 25, soft([[56, 148], [70, 156], [85, 161], [100, 163], [115, 161], [130, 156], [144, 148]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="8.5" fill="${['#e5486b', '#5b6fd6', '#ffb347'][i % 3]}" stroke-width="3"/>`).join(''))],
+      ['poncho', 'Leaf poncho', 40, soft('<path d="M56 142Q100 160 144 142L166 190L148 184L134 200L118 188L100 204L82 188L66 200L52 184L34 190Z" fill="#7ccf68"/><path d="M100 154V194M76 152L64 188M124 152L136 188" fill="none" stroke="#3f8f49" stroke-width="3"/>' + flower(100, 158, '#fff', .9))] ] },
+    { id: 'back', name: 'Back', at: 'back', items: [
+      ['pack', 'Trail backpack', 30, soft('<path d="M14 122Q14 100 40 100H160Q186 100 186 122V186Q186 200 172 200H28Q14 200 14 186Z" fill="#b9793f"/><rect x="6" y="84" width="188" height="26" rx="13" fill="#6fa8dc"/><path d="M34 84V110M166 84V110" stroke-width="7"/><path d="M14 150H34M166 150H186" stroke-width="5"/>')],
+      ['drag', 'Dragonfly wings', 45, `<g class="i-wing">${mirror('<g stroke="#4f8f96" stroke-width="3.6"><path d="M80 138C40 74 0 64-14 82C-22 102 22 142 78 148Z" fill="#c9f4ff" fill-opacity=".85"/><path d="M80 152C38 146-4 160-8 182C2 200 52 190 82 164Z" fill="#dff9ff" fill-opacity=".85"/><path d="M70 136Q30 104 2 90M70 156Q34 160 8 178" fill="none" stroke-width="2.4"/></g>')}</g>`],
+      ['leafw', 'Leaf wings', 45, `<g class="i-wing">${mirror(soft(leaf(74, 150, 214, 2.2) + leaf(74, 164, 172, 1.8, '#a5e08a')))}</g>`] ] },
+    { id: 'buddy', name: 'Buddies', at: 'buddy', items: [
+      ['snail', 'Shelly the snail', 40, soft('<path d="M150 226Q146 214 158 214H196Q206 214 206 202V196" fill="none" stroke-width="15"/><path d="M152 224H190Q206 224 206 200" fill="none" stroke="#f7dcb4" stroke-width="8"/><circle cx="172" cy="202" r="18" fill="#ff9db0"/><path d="M172 202q0-6 6-6q8 1 7 9q-2 9-12 9q-13-1-12-14" fill="none" stroke-width="3"/><path d="M204 192l-3-10M209 193l4-9" stroke-width="3.4"/><circle cx="207" cy="201" r="1.6" fill="#3a2a3c"/>')],
+      ['lady', 'Dot the ladybird', 40, `<g class="i-fly">${soft('<ellipse cx="22" cy="34" rx="20" ry="16" fill="#f0604f"/><path d="M22 18V50" stroke-width="3"/><circle cx="13" cy="30" r="3.4" fill="#3a2a3c" stroke="none"/><circle cx="31" cy="30" r="3.4" fill="#3a2a3c" stroke="none"/><circle cx="14" cy="41" r="2.8" fill="#3a2a3c" stroke="none"/><circle cx="30" cy="41" r="2.8" fill="#3a2a3c" stroke="none"/><path d="M12 20Q22 6 32 20Z" fill="#3a2a3c"/><path d="M16 12l-4-7M28 12l4-7" stroke-width="3"/>')}</g>`],
+      ['sprig', 'Sprig the seedling', 50, soft(leaf(182, 184, -150, .65) + leaf(182, 184, -30, .65) + '<path d="M182 194V184" stroke-width="5"/><circle cx="182" cy="209" r="17" fill="#e9cf9a"/><path d="M176 206v4M188 206v4" stroke-width="4"/><path d="M179 215q3 3 6 0" fill="none" stroke-width="2.6"/>')] ] },
+    { id: 'gadget', name: 'Tools', at: 'gadget', items: [
+      ['bark', 'Bark laptop', 25, soft('<rect x="64" y="148" width="72" height="44" rx="8" fill="#b07a48"/><path d="M70 158Q90 153 130 160M70 180Q96 174 130 181M72 169h14" fill="none" stroke-width="2.4" opacity=".5"/>' + leaf(86, 171, -20, .8))],
+      ['map', 'Trail map', 25, soft('<path d="M62 152L87 146L112 152L138 146V188L112 194L87 188L62 194Z" fill="#f7e3b0"/><path d="M87 146V188M112 152V194" stroke-width="2.4" opacity=".5"/><path d="M70 182Q82 160 96 172T122 164" fill="none" stroke="#f0604f" stroke-width="4" stroke-dasharray="5 7"/><path d="M121 158l9 9M130 158l-9 9" stroke="#f0604f" stroke-width="4"/>')],
+      ['slab', 'Rune stone', 35, soft('<path d="M66 156L78 146H122L136 158L132 192H70Z" fill="#a9b7c4"/><path d="M82 158l8 10-8 10M100 156v24M114 158h10l-10 20h10" fill="none" stroke="#12c7b6" stroke-width="4.5"/>')] ] },
+    { id: 'paint', name: 'Colours', color: '--own', items: [['berry', 'Berry', 20, '#e5486b'], ['moss', 'Moss', 20, '#6fb857'], ['sky', 'Sky', 20, '#62bdf2'], ['plum', 'Plum', 25, '#8d63c9'], ['sunset', 'Sunset', 30, '#ff9148'], ['night', 'Night', 40, '#56629e']] },
+  ] },
+};
+const YARD_SLOTS = [{ id: 'hat', name: 'Hats' }, { id: 'outfit', name: 'Clothes' }, { id: 'laptop', name: 'Laptops' }];
+const wearOf = (p) => ((p.wear ||= { yard: { hat: 'none', outfit: 'own', laptop: 'default' }, robot: {}, trail: {} })[world]);
+// Items are drawn on after the body, so a world only needs a list and these few places to hang things.
+function wearItems(p) {
+  const pet = p.pet, all = pet.querySelector('.all'), w = wearOf(p); all.querySelectorAll('.item').forEach((e) => e.remove());
+  const hang = (html, at, slot) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', `item at-${slot.at}`); g.append(...parse(html)); at(g); };
+  ['ledc', 'metal', 'own'].forEach((v) => pet.style.removeProperty(`--${v}`)); pet.style.setProperty('--own', p.look.dress);
+  const own = all.querySelector(':scope > .cr'), PLACE = { head: (g) => pet.querySelector('.head').append(g), back: (g) => all.prepend(g), chest: (g) => own.after(g), neck: (g) => own.after(g), buddy: (g) => all.append(g), gadget: (g) => pet.querySelector('.p-run').append(g) };
+  for (const slot of SHOPS[world].slots) { const it = slot.items.find((i) => i[0] === w[slot.id]); if (!it) continue; if (slot.color) pet.style.setProperty(slot.color, it[3]); else hang(it[3], PLACE[slot.at], slot); }
+  pet.toggleAttribute('data-chest', !!w.chest); pet.toggleAttribute('data-gadget', !!w.gadget); pet.toggleAttribute('data-back', !!w.back);
+}
+function dress(p) {
+  const w = wearOf(p);
+  if (world === 'yard') { p.pet.dataset.hat = w.hat; p.pet.dataset.outfit = w.outfit === 'own' ? (p.look.boy ? 'tee' : 'dress') : w.outfit; p.pet.dataset.laptop = w.laptop; return; }
+  p.pet.dataset.hat = 'none'; p.pet.dataset.outfit = 'none'; wearItems(p);
+}
+const tabOf = {};
 function tray() {
   const t = $('tray'); if (t.hidden) return;
-  t.innerHTML = `<h3>Try things on ${selected.name}</h3>`;
-  for (const [kind, title] of [['hat', 'Hats'], ['outfit', 'Clothes'], ['laptop', 'Laptops']]) {
-    const g = Object.assign(document.createElement('div'), { className: 'g' });
-    for (const [id, e, name] of WARDROBE[kind]) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: e, title: name, className: selected.wear[kind] === id ? 'on' : '' }); b.setAttribute('aria-label', name); b.dataset.item = `${kind}:${id}`; b.onclick = () => { selected.wear[kind] = id; dress(selected); if (kind === 'laptop') setState(selected, 'run'); tray(); $('tray').querySelector(`[data-item="${kind}:${id}"]`).focus(); }; g.append(b); }
-    t.append(Object.assign(document.createElement('h4'), { textContent: title }), g);
+  const yard = world === 'yard', slots = yard ? YARD_SLOTS : SHOPS[world].slots, slot = slots.find((s) => s.id === tabOf[world]) || slots[0], w = wearOf(selected);
+  t.innerHTML = `<h3>${yard ? 'The Yard shop' : SHOPS[world].title}</h3><p>For ${selected.name}. Click another pal to dress it.</p><div class="tabs"></div><div class="g"></div>`;
+  for (const s of slots) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: s.name, className: s === slot ? 'on' : '' }); b.dataset.tab = s.id; b.onclick = () => { tabOf[world] = s.id; tray(); $('tray').querySelector(`[data-tab="${s.id}"]`).focus(); }; t.querySelector('.tabs').append(b); }
+  const list = yard ? WARDROBE[slot.id].map(([id, e, name]) => ({ id, name, html: `<span>${e}</span>` })) : [{ id: undefined, name: 'Nothing', html: '<span>🚫</span>' }, ...slot.items.map(([id, name, price, d]) => ({ id, name, price, html: slot.color ? `<i style="background:${d}"></i>` : `<svg>${d}</svg>` }))];
+  for (const it of list) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: w[slot.id] === it.id ? 'on' : '', innerHTML: `${it.html}<small>${it.name}</small>${it.price ? `<em>🪙 ${it.price}</em>` : ''}` }); b.dataset.item = `${slot.id}:${it.id}`;
+    b.onclick = () => { w[slot.id] = it.id; dress(selected); if (['gadget', 'laptop'].includes(slot.id)) setState(selected, 'run'); tray(); $('tray').querySelector(`[data-item="${slot.id}:${it.id}"]`).focus(); selected.pet.animate([{ transform: 'none' }, { transform: 'translateY(-16px)' }, { transform: 'none' }], { duration: calm.matches ? 0 : 340, easing: 'ease-out' }); };
+    t.querySelector('.g').append(b); const s = b.querySelector('svg'); if (s) { const r = s.getBBox(); s.setAttribute('viewBox', `${r.x - 5} ${r.y - 5} ${r.width + 10} ${r.height + 10}`); }
   }
 }
 const openTray = (on) => { $('tray').hidden = !on; $('shopfront').setAttribute('aria-expanded', on); tray(); };
@@ -2077,15 +2167,17 @@ $('gate').onclick = (e) => { if (e.target === $('gate') || e.target.classList.co
 $('gate').onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], i = WORLDS.findIndex((w) => w.btn === document.activeElement); if (d && i >= 0) { e.preventDefault(); WORLDS[(i + d + 3) % 3].btn.focus(); } };
 
 const q = new URLSearchParams(location.hash.slice(1));
-if (q.has('sheet')) {   // every item on every body, to check how things fit
-  const hats = ['bow', 'party', 'top', 'crown', 'wizard', 'flowers', 'glasses', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout'], fits = ['tee', 'overalls', 'sailor', 'apron', 'hoodie', 'raincoat', 'tutu', 'cape'];
-  const rows = q.get('sheet') === 'hats' ? hats.map((h) => ['hat', h]) : fits.map((h) => ['outfit', h]);
-  document.body.innerHTML = `<div style="position:fixed;inset:0;background:#cfe3ea;display:grid;grid-template-columns:repeat(${rows.length},1fr);gap:2px" id="g"></div>`;
-  for (const [w, n] of [['robot', 2], ['trail', 0], ['trail', 1], ['trail', 2], ['trail', 3], ['trail', 4], ['trail', 5]]) for (const [k, v] of rows) { const e = document.createElement('div'); $('g').append(e); drawPet(e, LOOKS[[1, 0, 2, 11, 12, 14][n]], n, w, 'idle'); e.dataset[k] = v; }
+if (q.has('sheet')) {   // every item of a world on different pals, to check how things fit
+  world = q.get('sheet'); document.body.dataset.world = world; const list = SHOPS[world].slots.flatMap((s) => s.items.map((it) => [s.id, it[0]])), kinds = world === 'robot' ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+  document.body.innerHTML = `<div style="position:fixed;inset:0;background:#cfe3ea;display:grid;grid-template-columns:repeat(${list.length},1fr);gap:14px 6px;padding:24px 10px" id="g"></div>`;
+  for (const n of kinds) for (const [slot, id] of list) { const e = document.createElement('div'); $('g').append(e); drawPet(e, PALS[n].look, n, world, slot === 'gadget' ? 'run' : 'idle'); wearItems({ pet: e, look: PALS[n].look, wear: { [world]: { [slot]: id } } }); }
   throw 'sheet';
 }
 enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); show(q.get('state') in SHOW ? q.get('state') : 'mixed'); mark();
-if (q.has('dressed')) { [['crown', 'cape'], ['santa', 'apron'], ['shades', 'raincoat'], ['wizard', 'hoodie'], ['headphones', 'overalls'], ['party', 'tutu']].forEach(([hat, outfit], i) => { PALS[i].wear = { hat, outfit, laptop: 'rainbow' }; dress(PALS[i]); }); openTray(true); }
+// some pals already wear something, so the shops are easy to notice
+const START = [[{ top: 'propeller', chest: 'bars' }, { top: 'acorn', back: 'pack', gadget: 'map' }], [{ led: 'pink', back: 'wings' }, { neck: 'scarf' }], [{ paint: 'gold', chest: 'core' }, { top: 'bloom', buddy: 'lady' }], [{ top: 'siren', back: 'jet' }, { neck: 'bell', back: 'leafw' }], [{}, { buddy: 'snail' }], [{ top: 'pot', back: 'key' }, { top: 'nest' }]];
+PALS.forEach((p, i) => { wearOf(p); p.wear.robot = START[i][0]; p.wear.trail = START[i][1]; dress(p); });
+if (q.has('tab')) { tabOf[world] = q.get('tab'); openTray(true); }
 if (q.has('portal')) open(); if (q.has('hover')) $('logo').focus({ focusVisible: true }); if (q.has('message')) message(PALS[0], PALS[5]);
 </script>
 </body>
