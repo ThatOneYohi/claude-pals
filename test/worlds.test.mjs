@@ -29,6 +29,10 @@ test('every world is complete', async () => {
   for (const w of WORLDS) assert.match(page, new RegExp(`href="${w.id}\\.css"`));
 });
 
+test('no shelf in a shop has the name of a section', () => {
+  for (const [w, shop] of Object.entries(SHOPS)) { const names = shop.slots.map((s) => s.name); assert.equal(new Set(names).size, names.length, w); assert.ok(!names.some((n) => /^(tools|themes)$/i.test(n)), w); }
+});
+
 test('everything in the shops can be bought and worn', () => {
   for (const [w, shop] of Object.entries(SHOPS)) for (const s of shop.slots) {
     assert.equal(new Set(s.items.map(([id]) => id)).size, s.items.length, `${w}/${s.id}: every id once`);

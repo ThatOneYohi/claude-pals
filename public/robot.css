@@ -102,3 +102,4 @@
 @keyframes flow { to { transform: translateY(64px); } }
 @keyframes ember { 0% { opacity: 1; } 100% { transform: translate(var(--x), -420px); opacity: 0; } }
 @keyframes charge { 0% { opacity: 1; } 75% { opacity: .15; } }
+@media (max-width: 480px) { [data-world="robot"] .logo { font-size: 12px; -webkit-text-stroke-width: 6px; } }

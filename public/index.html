@@ -45,9 +45,8 @@
     <nav class="tools" aria-label="For the whole yard">
       <button class="hudbtn" id="managerBtn" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, your standards, groups">👉</button>
       <button class="hudbtn" id="shopBtn" type="button" aria-label="Shop" title="Shop">🎩</button>
-      <button class="hudbtn" id="notifyBtn" type="button">🔕</button>
-      <button class="hudbtn" id="themeBtn" type="button" aria-label="Theme" title="Theme: change how the page looks">🎨</button>
       <button class="hudbtn" id="keysBtn" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
+      <button class="hudbtn" id="settingsBtn" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts and weather">⚙️</button>
     </nav>
   </div>
 </header>
@@ -111,7 +110,11 @@
 <div class="gmenu" id="groupMenu" hidden></div>
 <div class="gmenu infocard" id="infoCard" role="dialog" aria-label="Information card" hidden></div>
 <div class="gmenu newscard" id="newsCard" role="dialog" aria-label="What's new" hidden></div>
-<div class="gmenu" id="themeMenu" hidden></div>
+<div class="gmenu settings" id="settingsMenu" aria-label="Settings" hidden>
+  <div class="gm-head">Settings</div>
+  <button type="button" class="switch" id="notifyBtn" role="switch" aria-checked="false"><span class="e">🔔</span><span><b>Alerts</b><small>A ping when a pal needs you or is done</small></span><i></i></button>
+  <button type="button" class="switch" id="weatherBtn" role="switch" aria-checked="true"><span class="e">🌦️</span><span><b>Weather</b><small>Wind, rain and snow that come and go. It is made up, not your real weather</small></span><i></i></button>
+</div>
 <div class="gmenu cwdmenu" id="cwdMenu" role="menu" aria-label="Folders you used before" hidden></div>
 <div class="gmenu palmenu" id="palMenu" role="dialog" hidden></div>
 <div class="gmenu keyscard" id="keysCard" role="dialog" aria-label="Everything with the keyboard" hidden></div>

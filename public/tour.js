@@ -42,7 +42,8 @@ export const DEMOS = {
   wheel: { open: (t) => t.page.openWheel(false), close: (t) => t.page.closeWheel() },
   more: { open: (t) => t.page.openWheel(true), close: (t) => t.page.closeWheel() },
   write: { open: (t) => t.page.wide(true), close: (t) => t.page.wide(false) },
-  theme: { open: () => { if ($('themeMenu').hidden) $('themeBtn').click(); }, close: () => { $('themeMenu').hidden = true; } },
+  theme: { open: () => { if ($('shop').hidden) $('shopBtn').click(); $('shopsecs').lastElementChild.click(); }, close: () => { $('shopsecs').firstElementChild.click(); $('shop').hidden = true; } },
+  settings: { open: () => { if ($('settingsMenu').hidden) $('settingsBtn').click(); }, close: () => { if (!$('settingsMenu').hidden) $('settingsBtn').click(); } },
   party: { run: async (t) => { t.act('cheer'); for (const e of ['🎉', '🎈', '⭐', '💖']) { t.float(e, 5); await t.wait(700); } } },
 };
 

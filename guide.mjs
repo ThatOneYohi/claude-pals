@@ -24,9 +24,9 @@ export const TOUR = [
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy.' },
-  { at: '#themeMenu', text: '**🎨 Theme** gives your world other colours. Every world starts with one theme, and the **Shop** sells more: **have a look** at one before you buy it. You can switch the **weather** off here too, or add your own theme for free.', demo: 'theme' },
+  { at: '#shop', text: 'The Shop has **🎨 Themes** too. They give your world another look, and the sky follows the time of day. Every world starts with one theme. Click another one to **have a look** before you buy it. Your own themes are free.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
-  { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.' },
+  { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
 
@@ -82,7 +82,7 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - Before it does something risky, a card with **Allow** / **No** pops up. **Always allow** remembers the choice for safe commands, so it stops asking.
 - By default pals use Claude's **auto mode**, the same as your terminal: safe things just run and only what Claude blocks comes to you. Set \`PET_MODE=ask\` in \`~/.claude-pals/config\` if you want the strict version (\`edits\` and \`readonly\` also exist).
 - When a pal asks you a question, answer it right on the card.
-- Desktop alerts (the **🔔** button at the top, macOS) tell you when a pal needs you or is done.
+- Desktop alerts (in **⚙️ Settings** at the top right, macOS) tell you when a pal needs you or is done.
 
 ## ⌨️ While a pal works
 - You can keep typing: the message is **queued** and sent after the current step.
@@ -153,7 +153,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a **🎩** button at the top instead.
 - **🎩 Dress up** in a pal's wheel shows only what you already have.
 - **Every world has its own shop** with its own things to wear, and a pal has one outfit per world. What you bought waits there until you come back.
-- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
+- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**, with **Gadgets** a pal holds instead of its laptop. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
 
 ## 🌀 Worlds
@@ -165,11 +165,14 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - With the keyboard: go up to the logo and press Enter, then use the arrows or Tab. Esc closes the portal.
 
 ## 🎨 Themes
-- The **🎨** button at the top switches between the themes you have in this world.
-- A world comes with its first theme. The others are in the **🎩 Shop** under **🎨 Themes**, for 🪙 60 each. Click one to look at it for 30 seconds, and get it if you like it. Theme files you make yourself are free.
+- Themes live in the **🎩 Shop** under **🎨 Themes**. Click one that is yours to put it on.
+- A world comes with its first theme. The others cost 🪙 60 each. Click one to look at it for 30 seconds, and get it if you like it. Theme files you make yourself are free.
 - The **sky follows your computer's clock**: sunrise, day, sunset and night, with a sun and a moon. Sunrise and sunset change with the seasons, for the main city of your time zone (or your \`PET_LOCATION\`, see below). In the Night theme it is always night.
-- A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
+- A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the Shop by itself. Replace or edit the file and the page changes right away.
 - To start one, copy the first theme of a world from the \`themes\` folder of the app: \`meadow.css\`, \`city.css\`, \`islands.css\` or \`paper.css\`. It lists every setting.
+
+## ⚙️ Settings
+- The **⚙️** button in the top right corner has two switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go).
 
 ## 🎁 Updates
 - When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.

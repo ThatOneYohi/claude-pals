@@ -1,7 +1,8 @@
 import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
-import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme } from './theme.js';
+import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
+import { setupSettings, showSwitch, closeSettings } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
@@ -11,7 +12,7 @@ import { setupSky, setPlace } from './sky.js';
 import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
 import { SHOPS, YARD_HATS } from './items.js';
 import { setupWeather, placeWeather } from './weather.js';
-import { setupPortal, openPortal, lookAtTheme } from './portal.js';
+import { setupPortal, lookAtTheme } from './portal.js';
 import { leave, comeBack, forget } from './away.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
@@ -626,7 +627,9 @@ const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => 
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupWorlds(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
-setupThemes({ choose: (theme) => pref({ theme }), weather: (on) => pref({ weather: on }), portal: openPortal, shop: () => { shopTab = 'themes'; openShop(false); }, onError: (m) => toast(m) });
+setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
+setupSettings({ weather: (on) => pref({ weather: on }) });
+const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
 const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
   travel: (id) => api('/api/prefs', { world: id }), look: tryTheme, onError: (m) => toast(m), coins: () => save.coins,
@@ -998,8 +1001,7 @@ function notify(title, body, { tag, sticky = false, pal = null, key = null } = {
 function closeNote(key) { liveNotes.get(key)?.close(); liveNotes.delete(key); }
 function renderNotifyBtn() {
   const on = serverDesktop ? alertsPref : notifyReady(), b = $('notifyBtn');
-  b.classList.toggle('on', on);
-  b.textContent = on ? '🔔' : '🔕'; b.setAttribute('aria-label', on ? 'Alerts on' : 'Alerts off');
+  showSwitch('notifyBtn', on); b.querySelector('.e').textContent = on ? '🔔' : '🔕';
   b.title = serverDesktop ? (on ? 'Desktop pings are on: you get a notification when a pal needs you and you are in another app. Click to turn off.' : 'Click to get a desktop notification when a pal needs you') : (on ? 'Click to turn off browser notifications' : 'Get a browser notification when a pal needs you');
 }
 $('notifyBtn').onclick = async () => {
@@ -1284,7 +1286,7 @@ setupKeys({
     { el: $('groupMenu'), close: () => { toggleGroupMenu(false); groupFrom?.focus({ preventScroll: true }); } },
     { el: $('palMenu'), close: () => { closePalMenu(); menuFrom.focus({ preventScroll: true }); } },
     { el: $('cwdMenu'), close: () => { toggleFolders(false); folderAt.input.focus(); } },
-    { el: $('themeMenu'), close: () => { $('themeMenu').hidden = true; $('themeBtn').focus(); } },
+    { el: $('settingsMenu'), close: () => { closeSettings(); $('settingsBtn').focus(); } },
     { el: $('newsCard'), close: () => { $('newsBtn').click(); $('newsBtn').focus(); } },
     { el: $('infoCard'), close: () => infoCard.show(false), quiet: true },
     { el: $('tryBar'), close: () => portal.goBack(), quiet: true },
@@ -1316,6 +1318,7 @@ let shopTab = 'hats', shopOwned = false;   // shopOwned: Dress up, only what you
 // The things in items.js are tabs too: "gear:<slot>"
 const gearTabs = (w) => SHOPS[w].slots.filter((s) => w !== 'yard' || s.id !== 'hat').map((s) => [`gear:${s.id}`, s.name]);
 const TOOLS = { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] };
+const GADGETS = ['gear:gadget', '✨ Gadgets'];   // what a pal of another world holds instead of its laptop: a tool too
 const YARD_SECTIONS = [
   { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
   { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes'], ...gearTabs('yard').map(([t, name]) => [t, `${{ 'gear:neck': '🧣', 'gear:back': '🎒', 'gear:buddy': '🐥' }[t] || '✨'} ${name}`])] },
@@ -1324,7 +1327,7 @@ const YARD_SECTIONS = [
 const THEMES = { id: 'themes', label: '🎨 Themes', tabs: [['themes', '🎨 Themes']] };   // in every world: the other looks of that world
 const sectionsHere = new Map([['yard', YARD_SECTIONS]]);
 function shopSections() {
-  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id) }, ...(w.whole ? [] : [TOOLS])]);   // (a world with drawings of its own shows no tools)
+  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id).filter(([t]) => t !== GADGETS[0]) }, ...(w.whole ? [] : [{ ...TOOLS, tabs: [GADGETS, ...TOOLS.tabs] }])]);   // (a world with drawings of its own shows no tools)
   return shopOwned ? sectionsHere.get(w.id) : [...sectionsHere.get(w.id), THEMES];   // (Dress up is about the pal)
 }
 const sectionOf = (tab) => shopSections().find((sec) => sec.tabs.some(([t]) => t === tab)) || shopSections()[0];
@@ -1362,7 +1365,7 @@ function renderThemeShop() {
       if (t.price) { if (!t.on) lookAtTheme(t, () => buy('/api/theme', t.id)); } else { portal.goBack(); chooseTheme(t.id); }
     };
     return b;
-  }));
+  }), Object.assign(document.createElement('div'), { className: 'th-help', textContent: `Your own themes are free: put a theme .css file in ${themeFolder()} and it shows up here.` }));
   if (at) $('items').querySelector(`[data-theme="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
 }
 // Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
@@ -1691,7 +1694,7 @@ const handlers = {
   // Sent on every (re)connect: rebuild the yard from what the server remembers.
   hello(ev) {
     groups = ev.groups || [];
-    if (ev.look) applyTheme(ev.look);
+    if (ev.look) showLook(ev.look);
     setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
@@ -1781,7 +1784,7 @@ const handlers = {
     save.coins = ev.coins; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} renderStats();
     settle(); portal.gotTheme(themesHere().find((t) => t.id === ev.id)?.name || 'The theme');
   },
-  theme(ev) { applyTheme(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
+  theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { news.blocked(ev.why); },
   news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },

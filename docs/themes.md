@@ -1,10 +1,10 @@
 # Themes
 
-Click **🎨 Theme** to switch between the themes of the world you are in. To go to another world, click the logo. A world comes with its first theme, and the shop sells the others. Your own themes are free. A theme is one `.css` file, so making your own takes no code:
+Open the shop and pick **🎨 Themes** to switch between the themes of the world you are in. To go to another world, click the logo. A world comes with its first theme, and the shop sells the others. Your own themes are free. A theme is one `.css` file, so making your own takes no code:
 
 1. Copy the first theme of a world to `~/.claude-pals/themes/my-theme.css`. It lists every setting of that world.
 2. Change the name in its first line, `/* Theme: My theme */`, and any colours you like. You can delete the lines you don't change, but keep `--world`.
-3. Pick it in the 🎨 menu of that world.
+3. Pick it in that world's shop, under **🎨 Themes**.
 
 | World | `--world` | First theme | `--scene` |
 |---|---|---|---|
@@ -22,7 +22,7 @@ The sky follows your computer's clock and the season (see `PET_LOCATION` in [Set
 
 For a picture in the sky, put it in the same folder and set `--backdrop: url('/themes/my-picture.jpg');`. A picture stays the same all day.
 
-The weather is made up from the scenery. **🌦️ Weather** in the 🎨 menu switches it off.
+The weather is made up from the scenery. **🌦️ Weather** in **⚙️ Settings** switches it off.
 
 ## Be careful
 Only use theme files from people you trust: a theme can change or hide anything on the page, including the Allow / No buttons.
