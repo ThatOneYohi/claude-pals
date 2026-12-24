@@ -55,7 +55,7 @@ Claude reports the tokens and cost of the whole session with every result, also 
 Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.
 
 ## How worlds work
-A world is a set of drawings (`public/world-….js`), a style sheet and a shop list in `items.js`. A theme file says which world it is for with `--world`, so the choice of a theme is also the choice of a world, and the page can switch without a reload. Pals, chats, groups and coins know nothing about worlds: only what a pal wears is kept per world. The server keeps which worlds you own and the last theme you used in each. It takes the coins itself and refuses a world you don't own, so looking around never changes what is saved.
+A world is a set of drawings (`public/world-….js`), a style sheet and a shop list in `items.js`. A theme file says which world it is for with `--world`, so the choice of a theme is also the choice of a world, and the page can switch without a reload. Pals, chats, groups and coins know nothing about worlds: only what a pal wears is kept per world. The server keeps which worlds and themes you own and the last theme you used in each world. It takes the coins itself and refuses a world or a theme you don't own, so looking around never changes what is saved.
 
 ## Why it is like this
 - **The prompt is sent as JSON on stdin**, so it can never be read as a command-line flag.

@@ -13,7 +13,7 @@ const base = settings(await readFile(path.join(builtin, 'meadow.css'), 'utf8'));
 
 test('the default theme sets every colour the page uses', async () => {
   const css = await readFile(path.join(root, 'public/style.css'), 'utf8') + await readFile(path.join(root, 'public/sky.css'), 'utf8');
-  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim', 'gloom', 'starry']);   // set per pal, per group, per heart or by the clock
+  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim', 'gloom', 'starry', 'a', 'b', 'c']);   // set per theme in the shop, per pal, per group, per heart or by the clock
   for (const [, name] of css.matchAll(/var\(--([a-z0-9-]+)/g)) assert.ok(own.has(name) || name in base, `--${name} is missing from meadow.css`);
 });
 
@@ -47,7 +47,7 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
 
   await writeFile(path.join(mine, 'my theme.css'), '/* Theme: Mine */ :root { --accent: #123456; }');
   const added = await until((e) => e.themes.some((x) => x.id === 'my theme'));
-  assert.deepEqual(added.themes.find((x) => x.id === 'my theme'), { id: 'my theme', name: 'Mine', own: true, world: 'yard', scene: 'meadow', colors: ['', '', '#123456'] });
+  assert.deepEqual(added.themes.find((x) => x.id === 'my theme'), { id: 'my theme', name: 'Mine', own: true, world: 'yard', scene: 'meadow', colors: ['', '', '#123456'], price: 0 });
 
   assert.equal((await choose('my theme')).status, 200);
   const on = await until((e) => e.theme === 'my theme');
@@ -63,7 +63,7 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
 
   // a theme of yours for another world only has to list what it changes, and the portal goes back to the theme you had there
   const post = (p, body) => fetch(`${url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': 'test' }, body: JSON.stringify(body) });
-  await post('/api/world', { id: 'yard' }); await post('/api/save', { save: { coins: 300 } }); for (const id of ['robot', 'trail']) assert.equal((await post('/api/world', { id })).status, 200);
+  await post('/api/world', { id: 'yard' }); await post('/api/save', { save: { coins: 360 } }); for (const id of ['robot', 'trail']) assert.equal((await post('/api/world', { id })).status, 200);
   await choose('my theme');
   const go = (what) => fetch(`${url}/api/prefs`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': 'test' }, body: JSON.stringify(what) });
   await writeFile(path.join(mine, 'my robots.css'), '/* Theme: Robots */ :root { --world: robot; --accent: #00ff00; }');
@@ -73,7 +73,7 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
   await until((e) => e.themes.some((x) => x.id === 'old sea' && x.world === 'yard' && x.scene === 'beach'));
   assert.equal((await go({ world: 'robot' })).status, 200); await until((e) => e.theme === 'city');
   assert.match(await (await fetch(url)).text(), /<html lang="en" data-world="robot" data-scene="city">/, 'a reload starts in that world');
-  await go({ theme: 'lava' }); await go({ world: 'trail' }); await until((e) => e.theme === 'islands');
+  assert.equal((await go({ theme: 'lava' })).status, 403, 'it is in the shop'); assert.equal((await post('/api/theme', { id: 'lava' })).status, 200); await until((e) => e.theme === 'lava'); await go({ world: 'trail' }); await until((e) => e.theme === 'islands');
   await go({ world: 'robot' }); await until((e) => e.theme === 'lava' && e.version);
   assert.equal((await go({ world: 'moon' })).status, 404);
   await go({ weather: false }); await until((e) => e.weather === false);

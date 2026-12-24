@@ -6,6 +6,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Added
 - Four worlds: click the **Claude Pals** logo and a portal takes you to the Yard, the Robot Arcade, the Critter Trail or the calm Binary. Each has its own pals, houses, manager, shop, themes and signs for a pal on vacation. A new user picks a first world for free, after a look at each. The others cost 100, 200 and then 400 coins, and you can look around for 30 seconds before you buy. If you already use Claude Pals, the Yard is your free world.
+- Themes are sold in the shop: every world comes with one theme, and **🎨 Themes** in the Shop has the others for 60 coins each. Click one to look at it for 30 seconds before you buy. If you already use Claude Pals, you keep Autumn, Beach and Night. Theme files you make yourself stay free.
 - Weather: wind, clouds, rain or snow drift by, and some themes have their own, like petals, embers or meteors. It is made up, not your real forecast. Switch it off in the **🎨 Theme** menu.
 - New things in the Yard's shop: scarves, things for the back and buddies. The Yard itself is redrawn, and Night now has giant glowing mushrooms.
 - Click a pal and a wheel with everything you can do opens around it. Work comes first (Chat, Log, a side question, Stop, Card, Group, Sleep), and **🎈 Fun & more** has treats, dressing up, renaming its job, Terminal and Say bye. Every action keeps its own place: press on the pal, move towards the action and let go. The middle pets the pal.

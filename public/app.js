@@ -1,7 +1,7 @@
 import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
-import { setupThemes, applyTheme, tryWorld, settle } from './theme.js';
+import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
@@ -11,7 +11,7 @@ import { setupSky, setPlace } from './sky.js';
 import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
 import { SHOPS, YARD_HATS } from './items.js';
 import { setupWeather, placeWeather } from './weather.js';
-import { setupPortal, openPortal } from './portal.js';
+import { setupPortal, openPortal, lookAtTheme } from './portal.js';
 import { leave, comeBack, forget } from './away.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
@@ -626,11 +626,13 @@ const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => 
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupWorlds(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
-setupThemes({ choose: (theme) => pref({ theme }), weather: (on) => pref({ weather: on }), portal: openPortal, onError: (m) => toast(m) });
+setupThemes({ choose: (theme) => pref({ theme }), weather: (on) => pref({ weather: on }), portal: openPortal, shop: () => { shopTab = 'themes'; openShop(false); }, onError: (m) => toast(m) });
+const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
-  travel: (id) => api('/api/prefs', { world: id }), look: tryWorld, onError: (m) => toast(m), coins: () => save.coins,
-  get: async (id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save }); await api('/api/world', { id }); },   // (the server takes the coins, so it has to know how many you have)
+  travel: (id) => api('/api/prefs', { world: id }), look: tryTheme, onError: (m) => toast(m), coins: () => save.coins,
+  get: (id) => buy('/api/world', id),
 });
+document.addEventListener('themechange', () => { if (!$('shop').hidden && shopTab === 'themes') renderShop(); });
 // Somewhere else: the pals are drawn again by worlds.js, here is what else belongs to a world
 document.addEventListener('worldchange', () => {
   for (const p of pets.values()) {
@@ -1319,10 +1321,11 @@ const YARD_SECTIONS = [
   { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes'], ...gearTabs('yard').map(([t, name]) => [t, `${{ 'gear:neck': '🧣', 'gear:back': '🎒', 'gear:buddy': '🐥' }[t] || '✨'} ${name}`])] },
   TOOLS,
 ];
+const THEMES = { id: 'themes', label: '🎨 Themes', tabs: [['themes', '🎨 Themes']] };   // in every world: the other looks of that world
 const sectionsHere = new Map([['yard', YARD_SECTIONS]]);
 function shopSections() {
   const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id) }, ...(w.whole ? [] : [TOOLS])]);   // (a world with drawings of its own shows no tools)
-  return sectionsHere.get(w.id);
+  return shopOwned ? sectionsHere.get(w.id) : [...sectionsHere.get(w.id), THEMES];   // (Dress up is about the pal)
 }
 const sectionOf = (tab) => shopSections().find((sec) => sec.tabs.some(([t]) => t === tab)) || shopSections()[0];
 function renderShopNav() {
@@ -1333,6 +1336,7 @@ function renderShopNav() {
     onclick: () => { shopTab = sec.remembered || sec.tabs[0][0]; renderShop(); },
   })));
   cur.remembered = shopTab;
+  $('shoptabs').hidden = cur.tabs.length < 2;
   $('shoptabs').replaceChildren(...cur.tabs.map(([t, label]) => Object.assign(document.createElement('button'), {
     type: 'button', className: t === shopTab ? 'on' : '', textContent: label, onclick: () => { shopTab = t; renderShop(); },
   })));
@@ -1343,10 +1347,29 @@ function redress(p) {
   setGear(p.el, p.gear);
   const head = p.house?.querySelector('.house-pet'); if (head) { for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k]; setGear(head, p.gear); }
 }
+// The themes of this world: yours go on right away, the others you can look at first (portal.js has the clock and the button to buy)
+function renderThemeShop() {
+  const at = document.activeElement?.closest?.('#items .item')?.dataset.theme;
+  $('shop').setAttribute('aria-label', 'Shop'); $('shop').classList.remove('gear');
+  $('shop').querySelector('h3').textContent = plain(`🛍️ Shop · themes for ${world().name}`); renderShopNav();
+  $('items').replaceChildren(...themesHere().map((t) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: `item theme-item${t.on ? ' on' : ''}` }), art = Object.assign(document.createElement('span'), { className: 'th-art' }), name = Object.assign(document.createElement('span'), { className: 't', textContent: t.on && !t.price ? `${t.name} ✓` : t.name });
+    b.dataset.theme = t.id; ['--a', '--b', '--c'].forEach((v, i) => { if (t.colors[i]) art.style.setProperty(v, t.colors[i]); });
+    name.append(Object.assign(document.createElement('span'), { className: 'pr', textContent: t.price ? `👀 🪙${t.price}` : 'yours' }));
+    b.append(art, name);
+    b.onclick = () => {
+      if (portal.trying()) return toast('You are only having a look. Get this world to shop here');
+      if (t.price) { if (!t.on) lookAtTheme(t, () => buy('/api/theme', t.id)); } else { portal.goBack(); chooseTheme(t.id); }
+    };
+    return b;
+  }));
+  if (at) $('items').querySelector(`[data-theme="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
+}
 // Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
 function renderShop() {
   const pal = selected && !selected.kid ? selected : null;
   if (!sectionOf(shopTab).tabs.some(([t]) => t === shopTab)) shopTab = sectionOf(shopTab).tabs[0][0];   // (you came from another world)
+  if (shopTab === 'themes') return renderThemeShop();
   const w = world().id, slot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
   const face = FACE_KINDS.includes(shopTab), clothes = shopTab === 'clothes';
   const key = face ? shopTab : clothes ? 'outfit' : 'hat';
@@ -1754,7 +1777,11 @@ const handlers = {
     if (portal.update(ev) === ev.got) settle();
     portal.welcome(ev.got);
   },
-  theme(ev) { applyTheme(ev); },
+  themeGot(ev) {
+    save.coins = ev.coins; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} renderStats();
+    settle(); portal.gotTheme(themesHere().find((t) => t.id === ev.id)?.name || 'The theme');
+  },
+  theme(ev) { applyTheme(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { news.blocked(ev.why); },
   news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },

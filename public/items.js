@@ -156,5 +156,7 @@ export function cleanGear(gear) {
 }
 export const YARD_HATS = SHOPS.yard.slots.find((s) => s.id === 'hat').items;    // worn as a normal hat, instead of one of the others
 
+// What a theme costs. The first theme of a world comes with the world, and your own theme files are free.
+export const THEME_PRICE = 60;
 // What the next world costs when you have this many: the first one is free, then every one costs twice as much as the one before
 export const worldPrice = (have) => (have ? 100 * 2 ** (have - 1) : 0);

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORLDS as THEMES } from '../themes.mjs';
-import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice } from '../public/items.js';
+import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice, THEME_PRICE } from '../public/items.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // just enough of a page to load the drawings
@@ -68,7 +68,7 @@ async function app(t, state) {
 }
 
 test('what a pal wears and what you bought is kept', { timeout: 40_000 }, async (t) => {
-  const { post, hello, restart } = await app(t, (home) => ({ version: 1, save: { xp: 0, coins: 5, owned: ['none', 'chef'], gear: ['robot:top:siren', 'robot:top:fake'] }, theme: 'lava', looks: { trail: 'cave' }, worlds: ['robot', 'trail', 'mars'], weather: false, pets: [{ id: 'p1', name: 'Mochi', cwd: home, palette: 0, hat: 'chef', gear: { bin: { led: 'blue' } } }] }));
+  const { post, hello, restart } = await app(t, (home) => ({ version: 1, save: { xp: 0, coins: 5, owned: ['none', 'chef'], gear: ['robot:top:siren', 'robot:top:fake'] }, theme: 'lava', looks: { trail: 'cave' }, worlds: ['robot', 'trail', 'mars'], themes: ['lava', 'cave'], weather: false, pets: [{ id: 'p1', name: 'Mochi', cwd: home, palette: 0, hat: 'chef', gear: { bin: { led: 'blue' } } }] }));
   let h = await hello();
   assert.deepEqual(h.worlds, ['robot', 'trail']); assert.equal(h.price, 200);
   assert.deepEqual(h.save.gear, ['robot:top:siren']); assert.deepEqual(h.pets[0].gear, { bin: { led: 'blue' } }); assert.equal(h.pets[0].hat, 'chef');
@@ -99,4 +99,15 @@ test('the first world is free, and every next one costs more', { timeout: 40_000
 test('whoever was here before there were worlds keeps the Yard', { timeout: 40_000 }, async (t) => {
   const { hello } = await app(t, () => ({ version: 1, theme: 'night', pets: [] })), h = await hello();
   assert.deepEqual(h.worlds, ['yard']); assert.equal(h.look.theme, 'night'); assert.equal(h.price, 100);
+  assert.ok(h.look.themes.filter((x) => x.world === 'yard').every((x) => x.price === 0), 'and the themes there were');
+});
+
+test('a world comes with one theme, and the shop sells the others', { timeout: 40_000 }, async (t) => {
+  const { post, hello, restart } = await app(t), get = async (id) => (await post('/api/theme', { id })).status, wear = async (theme) => (await post('/api/prefs', { theme })).status;
+  await post('/api/world', { id: 'yard' }); const price = async (id) => (await hello()).look.themes.find((x) => x.id === id).price;
+  assert.equal(await price('meadow'), 0); assert.equal(await price('night'), THEME_PRICE); assert.equal(await wear('night'), 403); assert.equal(await get('night'), 402);
+  await post('/api/save', { save: { coins: THEME_PRICE + 5 } });
+  assert.equal(await get('lava'), 403, 'not without its world'); assert.equal(await get('nope'), 404); assert.equal(await get(null), 404); assert.equal(await get('meadow'), 409);
+  assert.equal(await get('night'), 200); assert.equal(await get('night'), 409); await restart();
+  const h = await hello(); assert.equal(h.look.theme, 'night'); assert.equal(h.save.coins, 5); assert.equal(await price('night'), 0); assert.equal(await price('beach'), THEME_PRICE);
 });

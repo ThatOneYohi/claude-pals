@@ -584,3 +584,10 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 /* what a world's shop sells is a small drawing */
 .item .e > svg { display: block; width: 46px; height: 42px; margin: 0 auto; }
 .shopsecs[hidden] { display: none; }
+/* a theme in the shop: a little hill, a sky and a sun in its colours */
+.shop [hidden] { display: none; }
+.th-art { display: block; position: relative; height: 54px; margin: 0 6px 6px; border-radius: 11px; overflow: hidden; border: 2px solid var(--line); background: var(--a, #ccc); }
+.th-art::before { content: ''; position: absolute; left: -15%; right: -15%; top: 60%; height: 100%; border-radius: 50%; background: var(--b, #999); }
+.th-art::after { content: ''; position: absolute; right: 12%; top: 16%; width: 15px; height: 15px; border-radius: 50%; background: var(--c, #fff); }
+[data-world="robot"] .th-art, [data-world="robot"] .th-art::before, [data-world="robot"] .th-art::after { border-radius: 0; }
+.theme-item:hover .th-art::after { transform: translateY(-3px); } .th-art::after { transition: transform .2s; }

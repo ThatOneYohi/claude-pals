@@ -1,5 +1,5 @@
 // The first world is free: until you have picked one, the window asks for your starter world. The others cost coins, more for each one you get.
-// A world that isn't yours can be looked at for a moment (theme.js shows it, the server isn't told).
+// A world or a theme that isn't yours can be looked at for a moment (theme.js shows it, the server isn't told).
 // The portal: the logo opens a window with every world, and picking one takes the page there.
 // The server remembers the choice (/api/prefs { world }) and answers with that world's theme; theme.js then swaps the page inside through().
 import { WORLDS, world, paint, calm } from './worlds.js';
@@ -7,7 +7,7 @@ import { LOOKS } from './pet.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const LOOK_MS = 30_000;                                                        // how long you may look at a world you don't have
-let trip = null, buttons = [], mine = null, price = 0, visit = null;          // mine: your worlds (null: the server hasn't said) · visit: { w, until, timer }
+let trip = null, buttons = [], mine = null, price = 0, visit = null;          // mine: your worlds (null: the server hasn't said) · visit: { kind: 'world' | 'theme', id, until, timer }
 const isMine = (w) => !mine || mine.includes(w.id);
 let opts = {};                                                 // trip: the hole you picked, until the page has changed
 
@@ -41,18 +41,25 @@ function tags() {
   });
 }
 const isAll = () => WORLDS.every(isMine);
-function goBack() { if (!visit) return; clearInterval(visit.timer); visit = null; $('tryBar').hidden = true; opts.look(null); }
+function stay() { if (!visit) return; clearInterval(visit.timer); visit = null; $('tryBar').hidden = true; }
+function goBack() { if (!visit) return; stay(); opts.look(null); }
 function lookAt(w, hole) {
-  if (visit) clearInterval(visit.timer);
-  const first = !mine.length, bar = $('tryBar'), left = document.createElement('small'), coins = opts.coins();
-  visit = { w, until: Date.now() + LOOK_MS }; trip = hole;
+  trip = hole;
   clearTimeout(slow); slow = setTimeout(() => { trip = null; }, 6000);
-  if (w === world()) through(() => {}); else opts.look(w);
-  const get = button('go', first ? '⭐ Start here' : coins >= price ? `Get it for 🪙${price}` : `🪙${price - coins} to go`, async () => { get.disabled = true; try { await opts.get(w.id); } catch (e) { get.disabled = false; opts.onError(e.message); } });
+  if (w === world()) through(() => {}); else opts.look(w.theme);
+  showBar({ kind: 'world', id: w.id, name: w.name, price, first: !mine.length && w.about, get: () => opts.get(w.id) });
+}
+// Have a look at a theme from the shop
+export function lookAtTheme(t, get) { opts.look(t.id); showBar({ kind: 'theme', id: t.id, name: t.name, price: t.price, get }); }
+function showBar({ kind, id, name: what, price, first, get: buy }) {        // first: the text for a first world, which is free and has no clock
+  if (visit) clearInterval(visit.timer);
+  const bar = $('tryBar'), left = document.createElement('small'), coins = opts.coins();
+  visit = { kind, id, until: Date.now() + LOOK_MS };
+  const get = button('go', first ? '⭐ Start here' : coins >= price ? `Get it for 🪙${price}` : `🪙${price - coins} to go`, async () => { get.disabled = true; try { await buy(); } catch (e) { get.disabled = false; opts.onError(e.message); } });
   get.disabled = !first && coins < price;
-  const name = document.createElement('b'); name.textContent = first ? w.name : `A look at ${w.name}`;
+  const name = document.createElement('b'); name.textContent = first ? what : `A look at ${what}`;
   bar.replaceChildren(name, left, get, button('chip', first ? 'See the others' : 'Go back', () => { goBack(); if (first) openPortal(); })); bar.hidden = false;
-  if (first) { left.textContent = w.about; return; }                           // (take your time with the first one)
+  if (first) { left.textContent = first; return; }                           // (take your time with the first one)
   const tick = () => { const s = Math.ceil((visit.until - Date.now()) / 1000); if (s <= 0) return goBack(); left.textContent = `${s} s`; bar.style.setProperty('--left', s * 1000 / LOOK_MS); };
   visit.timer = setInterval(tick, 500); tick();
 }
@@ -120,10 +127,11 @@ export function setupPortal(given) {                                        // t
   spiral(); here();
   document.addEventListener('themechange', spiral); document.addEventListener('worldchange', here);
   return {
-    trying: () => !!visit,
-    update(ev) { const at = visit?.w.id; mine = ev.worlds || null; price = ev.price || 0; tags(); if (at && mine?.includes(at)) { clearInterval(visit.timer); visit = null; $('tryBar').hidden = true; } return at; },
+    trying: () => visit?.kind === 'world',
+    update(ev) { const at = visit?.kind === 'world' ? visit.id : null; mine = ev.worlds || null; price = ev.price || 0; tags(); if (at && mine?.includes(at)) stay(); return at; },
     starter: () => { if (!asked && !visit) openPortal(); asked = true; },
     goBack,
+    gotTheme(name) { stay(); onError(`${name} is yours!`); party(); },
     welcome(id) { const w = WORLDS.find((x) => x.id === id); if (!w) return; if (gate.open) gate.close(); onError(mine.length === 1 ? `Welcome to ${w.name}!` : `${w.name} is yours!`); party(); },
   };
 }

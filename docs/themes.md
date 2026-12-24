@@ -1,6 +1,6 @@
 # Themes
 
-Click **🎨 Theme** to switch between the themes of the world you are in. To go to another world, click the logo. A theme is one `.css` file, so making your own takes no code:
+Click **🎨 Theme** to switch between the themes of the world you are in. To go to another world, click the logo. A world comes with its first theme, and the shop sells the others. Your own themes are free. A theme is one `.css` file, so making your own takes no code:
 
 1. Copy the first theme of a world to `~/.claude-pals/themes/my-theme.css`. It lists every setting of that world.
 2. Change the name in its first line, `/* Theme: My theme */`, and any colours you like. You can delete the lines you don't change, but keep `--world`.
