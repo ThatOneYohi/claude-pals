@@ -62,6 +62,7 @@ export function setupWeather() {
   setInterval(() => { if (!picked && on && weatherAt(Date.now(), sceneId(), south) !== weather) setWeather(null); }, 15_000);
 }
 
+function airTick(t) { airLoop = requestAnimationFrame(airTick); if (!document.hidden) airFrame(t); }
 function airFrame(t) {
   const dt = Math.min(.05, (t - airTime) / 1000), W = innerWidth, H = innerHeight, retro = world().id === 'robot', snap = (v) => (retro ? Math.round(v / 4) * 4 : v); airTime = t; cx.clearRect(0, 0, W, H); cx.lineCap = retro ? 'butt' : 'round';
   drops.forEach((b, i) => {

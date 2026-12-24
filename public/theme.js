@@ -59,7 +59,7 @@ function renderMenu() {
   }
   const more = el('div', { className: 'gm-row gm-new' }), sky = el('button', { type: 'button', className: 'gm-pick', textContent: `🌦️ Weather: ${look.weather ? 'on' : 'off'}`, title: 'Rain, wind and snow that come and go. It is made up, not your real weather' });
   sky.setAttribute('aria-pressed', String(look.weather)); sky.onclick = () => weather(!look.weather);
-  const away = el('button', { type: 'button', className: 'gm-pick', textContent: '🌀 Other worlds…' }); away.onclick = () => { toggle(false); portal(); };
+  const away = el('button', { type: 'button', className: 'gm-pick', textContent: '🌀 Worlds' }); away.onclick = () => { toggle(false); portal(); };
   more.append(away, sky); m.append(more);
   m.append(el('div', { className: 'th-help', textContent: `To add or change one, put a theme .css file in ${look.folder}. It shows up here by itself.` }));
 }

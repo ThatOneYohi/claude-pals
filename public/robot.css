@@ -11,6 +11,7 @@
 [data-world="robot"] :is(.chip, .seg, .seg button, .bar, .bar > i, .go, .status, .row #prompt, .logotip, .askcard, .panel, .gmenu, .item, .toast, .hudbtn, .newsign, .x, .shoptabs button, .shopsecs button, .ask-btns button, .ask-body, .q-opt, .q-other, .role, .vac, .pal-stop, .newdot, .entry, .suggest, .sg, .btwbubble, .update, .update button, .gate .close, .world .here) { border-radius: 0; }
 [data-world="robot"] .name { border-radius: 0; border: 0; outline: 4px solid var(--ink); box-shadow: inset 0 -3px 0 var(--edge2); padding: 5px 10px 6px; font: 12px/1.3 var(--pixel); }
 [data-world="robot"] .go { font: 14px var(--pixel); }
+[data-world="robot"] .go.now { font-size: 11px; padding: 0 12px; }
 [data-world="robot"] .status { font-size: 12px; font-weight: 700; background: var(--ink); }
 [data-world="robot"] .gate h2 { font: 24px/1.4 var(--pixel); }
 [data-world="robot"] .world b { font: 15px/1.7 var(--pixel); }

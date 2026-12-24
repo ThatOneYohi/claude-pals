@@ -251,14 +251,14 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   wrap.innerHTML = `
     ${kid ? '' : '<div class="bubble"></div>'}
     <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}"></div>
-    <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button><button type="button" class="pal-stop" hidden>✋ Stop</button>'}</div>
+    <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="pal-stop" hidden>✋ Stop</button><button type="button" class="vac" hidden><b></b><small></small></button>'}</div>
     ${kid ? '' : '<div class="kids"></div>'}`;
   const el = wrap.querySelector('.pet');
   paint(el, look, { gear, kid });
   wrap.querySelector('.name').textContent = name;
 
   const p = { id, name, role: '', gear, roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
-    kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), stopEl: wrap.querySelector('.pal-stop'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
+    nameBox: wrap.querySelector(':scope > .label'), kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), stopEl: wrap.querySelector('.pal-stop'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
   pets.set(id, p);
   (kid ? parent.kidsBox : $('yard')).appendChild(wrap);
   p.roleEl?.addEventListener('click', (e) => { e.stopPropagation(); editRole(p); });
@@ -492,7 +492,7 @@ function layoutFrames() {
     left: Math.min(...members.map((p) => p.wrap.offsetLeft - p.room)) - 7,
     right: Math.max(...members.map((p) => p.wrap.offsetLeft + p.wrap.offsetWidth + p.room)) + 7,
     feet: Math.max(...members.map((p) => p.wrap.offsetTop + p.el.offsetTop + p.el.offsetHeight)),
-    bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.wrap.offsetHeight)) + 6,
+    bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.nameBox.offsetTop + p.nameBox.scrollHeight)) + 6,
   }));
   if (!boxes.length) return;
   const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it

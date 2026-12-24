@@ -32,7 +32,7 @@
 [data-world="trail"] .logo .b { color: #ff8560; }
 /* some stand on a step, like a platform game */
 [data-world="trail"] .yard { align-items: flex-end; }
-.yard > .pet-wrap.onhill { margin-bottom: 52px; }
+[data-world="trail"] .yard > .pet-wrap.onhill { margin-bottom: 52px; }
 [data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9px; background: #44545e; }
 [data-world="trail"] .house-window::before { background: linear-gradient(#1f3f45, #1f3f45) 50% 0 / 1.5px 100% no-repeat, linear-gradient(#1f3f45, #1f3f45) 0 50% / 100% 1.5px no-repeat; }
 /* the critters */

@@ -40,9 +40,9 @@ button { cursor: pointer; }
 
 /* ---------- yard & pets ---------- */
 /* the pals never move with the dock: its bottom is fixed, and clears the dock with its folder row open */
-.yard { position: fixed; left: 0; right: 0; bottom: 212px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 16px; z-index: 2;
-  /* one row that scrolls sideways when there are more pals than fit; the top padding leaves room for bubbles, hats and helpers, and the strip below the pals is where the scrollbar sits */
-  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 212px); }
+.yard { position: fixed; left: 0; right: 0; bottom: 142px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 86px; z-index: 2;
+  /* one row that scrolls sideways when there are more pals than fit; the top padding leaves room for bubbles, hats and helpers, the bottom one for what stands under a name */
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 142px); }
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
 .yard > .pet-wrap { flex: none; margin: 0 var(--room, 0px); scroll-margin-inline: var(--room, 0px); }   /* --room: space for its helpers */
 .pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -52,6 +52,7 @@ button { cursor: pointer; }
 .pet { position: relative; }
 .pet-svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 3px 0 rgba(255,255,255,.35)); }
 .label { text-align: center; margin-top: 4px; }
+.pet-wrap > .label { height: 54px; }   /* always as tall as a name and a status: a job title or a button goes below it, so everybody's feet stay on the ground */
 .name { display: inline-block; background: var(--panel); border: 3px solid var(--panel); outline: 3px solid var(--ink); border-radius: 20px; padding: 1px 12px; font-weight: 700; font-size: 16px; }
 .status { margin-top: 5px; font-size: 13px; font-weight: 500; background: color-mix(in srgb, var(--panel) 88%, transparent); border-radius: 12px; padding: 2px 10px; display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pet-wrap.selected > .label .name { background: var(--accent); color: var(--on-accent); outline-color: var(--accent-dark); }
@@ -268,7 +269,7 @@ button { cursor: pointer; }
 
 @media (max-width: 640px) { .logo { font-size: 28px; } .bar { width: 70px; } .stats { padding: 6px 10px; gap: 6px; } }
 @media (max-width: 480px) { .logo { font-size: 20px; -webkit-text-stroke-width: 5px; white-space: nowrap; } .hud { left: 12px; right: 10px; gap: 6px; } .bar { width: 38px; } .stats { font-size: 14px; } }
-@media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; animation-iteration-count: 1 !important; } .cloud { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; } .cloud { animation: none !important; } }
 
 /* ---------- species touches & extra hats ---------- */
 .pet[data-hat="wizard"] .hat-wizard, .pet[data-hat="flowers"] .hat-flowers, .pet[data-hat="glasses"] .hat-glasses { display: block; }
@@ -435,7 +436,7 @@ button { cursor: pointer; }
 .now-kids:empty { display: none; }
 
 /* a pal's role: its job title, under the status */
-.role { margin-top: 4px; max-width: 200px; font: inherit; font-size: 11px; font-weight: 700; color: var(--ink); background: rgba(255,224,102,.95); border: 2px solid rgba(0,0,0,.15); border-radius: 12px; padding: 1px 9px; display: inline-block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.role { margin: 7px 2px 0; vertical-align: top; max-width: 200px; font: inherit; font-size: 11px; font-weight: 700; color: var(--ink); background: rgba(255,224,102,.95); border: 2px solid rgba(0,0,0,.15); border-radius: 12px; padding: 1px 9px; display: inline-block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
 .role[hidden] { display: none; }
 .role:hover { border-color: var(--ink); }
 .role-edit { margin-top: 4px; width: 190px; font: inherit; font-size: 11px; font-weight: 700; text-align: center; border: 2px solid var(--accent); border-radius: 12px; padding: 1px 6px; outline: none; }
