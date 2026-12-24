@@ -21,10 +21,11 @@ export function setupNews({ button, card, look, toast }) {
     const parts = [el('h4', '', "🎁 What's new"), list];
     if (news.more) parts.push(el('small', '', `…and ${news.more} more, see CHANGELOG.md`));
     parts.push(el('h5', '', pull ? 'How to update' : 'Almost there'));
-    if (pull) parts.push(el('div', '', 'In a terminal, in this folder:'), el('small', 'nw-dir', `📁 ${news.folder}`), command('git pull origin main'));
-    parts.push(el('div', '', pull ? 'Then restart Claude Pals:' : 'The new version is on your computer. Restart Claude Pals to use it:'));
+    if (!pull) parts.push(el('div', '', 'The new version is on your computer. Restart Claude Pals to use it.'));
+    if (pull || news.launcher) parts.push(el('div', '', 'In a terminal, in this folder:'), el('small', '', `📁 ${news.folder}`));
+    if (pull) parts.push(command('git pull origin main'), el('div', '', 'Then restart Claude Pals:'));
     if (news.launcher) parts.push(command('./launch.sh restart'));
-    else parts.push(el('div', '', 'press Ctrl+C in its terminal window, and start it again the way you always do.'));
+    else parts.push(el('div', '', 'Press Ctrl+C in its terminal window, and start it again the way you always do.'));
     parts.push(el('small', '', 'Wait until your pals are done: a restart stops what they are doing. Their chats are kept.'));
     card.replaceChildren(...parts);
   }
