@@ -71,7 +71,7 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - Open **See or change the prompt** to read exactly what the pal will be told. You can edit it, and change the model and effort.
 - Press **🤝 Hire** on the one you like. It hops into the yard and starts right away. Nobody is hired without you.
 - You can close the panel while it looks: a number on the hand tells you when it is done. Click the hand and **🤝 Hire** to get back to it.
-- **📏 Standards**, in the same menu, is where you write how you expect your pals to be, like "a developer is an expert in the tools the job needs". The manager reads it before every new search and works it into each pal's prompt, with the real tool names. Press **💾 Save** (or ⌘/Ctrl+Enter); it holds up to 4,000 characters. Empty it and save to switch it off.
+- **📏 Standards**, in the same menu, is where you write how you expect your pals to be, like "a developer is an expert in the tools the job needs". The manager reads it before every new search and works it into each pal's prompt, with the real tool names. Each card then lists **📏 From your standards**: what the manager says it took from them, and what it left out. Press **💾 Save** (or ⌘/Ctrl+Enter); it holds up to 4,000 characters. Empty it and save to switch it off.
 - The search itself uses a small amount of your Claude plan. The panel shows how much, at API prices.
 
 ## 🪪 Information card

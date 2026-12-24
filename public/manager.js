@@ -107,6 +107,10 @@ export function setupManager({ api, toast, folder, hired, menu }) {
     return [el('p', { className: 'mg-job', textContent: search.task }), el('ul', { className: 'mg-steps' }, ...(search.steps.length ? search.steps : ['🤔 Thinking about the job']).map((t) => el('li', { textContent: t }))),
       btn('chip danger', '✋ Stop', () => { draft = { task: search.task, folder: search.folder }; api('/api/manager/end', {}).catch((e) => toast(e.message)); })];
   }
+  // What the manager says it took from your standards. Nothing when you have none.
+  const applied = (lines) => lines && el('div', { className: 'mg-applied', title: "The manager's own summary. The full prompt is under “See or change the prompt”." },
+    el('b', { textContent: '📏 From your standards' }),
+    lines.length ? el('ul', {}, ...lines.map((t) => el('li', { textContent: t }))) : el('p', { textContent: 'Nothing in them fits this job.' }));
   function candidate(c, i) {
     const brief = el('textarea', { rows: 9, value: c.brief, maxLength: 12000 }), how = el('textarea', { rows: 5, value: c.instructions, maxLength: 6000 });
     const model = select('Model', Object.keys(PRICE), c.model), effort = select('Effort', ['low', 'medium', 'high', 'xhigh', 'max'], c.effort), tags = el('div', { className: 'mg-tags' });
@@ -118,7 +122,7 @@ export function setupManager({ api, toast, folder, hired, menu }) {
       draft = { task: '', folder: null }; show(false); hired(r);
     }));
     return el('article', { className: 'mg-card' }, i === 0 && search.candidates.length > 1 && el('span', { className: 'mg-best', textContent: '⭐ My pick' }), face(c, i), el('h4', { textContent: c.title }), tags,
-      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }),
+      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }), applied(c.applied),
       el('details', {}, el('summary', { textContent: 'See or change the prompt' }), el('label', { className: 'mg-field' }, 'The job', brief), el('label', { className: 'mg-field' }, 'How it works', how), el('div', { className: 'mg-pair' }, model, effort)), hire);
   }
   function readyView() {

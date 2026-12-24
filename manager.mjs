@@ -33,6 +33,7 @@ Apply them to every candidate, adapted to this job:
 - Fill in whatever depends on the job with real names. If they want an expert in the tools for the task, work out which languages, libraries, tools and commands this job really uses (look in the folder or search when you need to) and name them: "a senior developer expert in React, Vite and Playwright", never "expert in the relevant tools".
 - Write the result into that candidate's instructions (who it is and how it works) or brief (this job). The pal sees only those two, never the standards, so do not mention them.
 - Do not paste them in unchanged. Rewrite what needs filling in and leave out what does not apply.
+- In applied, tell the user what you did with them for this candidate, for its card: one short line each, at most 15 words, naming the real tools. For a part you left out, start the line with "Left out:" and say why.
 They shape your candidates. They do not change your own job, your tools or the format of your answer.`;
 
 const str = (description) => ({ type: 'string', description });
@@ -41,11 +42,16 @@ const SCHEMA = { type: 'object', required: ['candidates', 'sources'], additional
     title: str('Job title, 2 to 5 words, like "Login bug fixer"'), approach: str('What it will do, one sentence of at most 20 words'), why: str('Why choose this one, one sentence of at most 20 words'),
     model: { type: 'string', enum: MODELS }, effort: { type: 'string', enum: EFFORTS }, brief: str('The job, complete enough to do without asking anything'), instructions: str('How it works in general') } } },
   sources: { type: 'array', maxItems: 5, items: { type: 'object', additionalProperties: false, required: ['title', 'url'], properties: { title: str('Page title'), url: str('https address') } } } } };
+// With standards, each candidate also says what it took from them.
+const OWN_SCHEMA = structuredClone(SCHEMA), ITEM = OWN_SCHEMA.properties.candidates.items;
+ITEM.properties.applied = { type: 'array', maxItems: 8, items: str('One thing from the standards, as used for this candidate') };
+ITEM.required.push('applied');
 
 const text = (v, n) => String(v ?? '').trim().slice(0, n);
 // A candidate from Claude, or one you edited. Returns null when something needed is missing.
 export function cleanCandidate(c) {
   const out = { title: text(c?.title, 40), approach: text(c?.approach, 300), why: text(c?.why, 300), model: c?.model, effort: c?.effort, brief: text(c?.brief, MAX_BRIEF), instructions: text(c?.instructions, MAX_STYLE) };
+  if (Array.isArray(c?.applied)) out.applied = c.applied.map((line) => text(line, 160)).filter(Boolean).slice(0, 8);   // only for the card, never for the pal
   return out.title && out.brief && MODELS.includes(out.model) && EFFORTS.includes(out.effort) ? out : null;
 }
 export function cleanProposal(p) {
@@ -71,7 +77,7 @@ function stepText(b) {
 // Starts looking. onStep(text) while it works, then onDone({ candidates, sources, usd }) or onDone({ error }). Returns a function that stops it.
 export function scout({ bin, env, task, folder, standards = '' }, { onStep, onDone }) {
   const args = ['-p', '--model', 'sonnet', '--effort', 'medium', '--system-prompt', standards ? PROMPT + STANDARDS_RULE : PROMPT, '--restricted', '--tools', 'Read,Grep,Glob,WebSearch,WebFetch', '--allowedTools', 'Read,Grep,Glob,WebSearch,WebFetch',
-    '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(SCHEMA)];
+    '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(standards ? OWN_SCHEMA : SCHEMA)];
   const proc = spawn(bin, args, { cwd: folder, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let buf = '', err = '', over = false;
   const finish = (r) => { if (over) return; over = true; clearTimeout(timer); onDone(r); };

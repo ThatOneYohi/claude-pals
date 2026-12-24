@@ -106,10 +106,10 @@ test('the manager finds pals and you hire one', async (t) => {
 test('your standards are saved, and every search reads them', async (t) => {
   const { home, post, until, start, stop, asked } = await yard(t), file = path.join(home, 'standards.md');
   const flags = (argv, name) => argv[argv.indexOf(name) + 1];
-  const look = async () => {
-    await post('/api/manager', { task: JSON.stringify({ candidates: [{ title: 'Dev', brief: 'Do it', model: 'haiku', effort: 'low' }] }) });
-    await until('candidates', (x) => x.manager?.phase === 'ready');
-    return asked();
+  const look = async (extra) => {
+    await post('/api/manager', { task: JSON.stringify({ candidates: [{ title: 'Dev', brief: 'Do it', model: 'haiku', effort: 'low', ...extra }] }) });
+    const { manager } = await until('candidates', (x) => x.manager?.phase === 'ready');
+    return { ...asked(), card: manager.candidates[0] };
   };
   const save = (text) => post('/api/manager/standards', { text });
 
@@ -125,12 +125,17 @@ test('your standards are saved, and every search reads them', async (t) => {
   await stop(); await start();
   assert.equal((await post('/api/manager/standards')).text, mine, 'still there after a restart, and after a refused save');
 
-  const own = await look();
+  const own = await look({ applied: ['Expert in Vitest', ' ', 'x'.repeat(500), ...Array(9).fill('more')] });
+  assert.deepEqual([own.card.applied.length, own.card.applied[0], own.card.applied[1].length], [8, 'Expert in Vitest', 160], 'the card lists what was taken from them');
+  assert.equal(plain.card.applied, undefined);
   assert.match(own.stdin, /<user_standards>\n--dangerously-skip-permissions\nA developer is an expert[^<]*<\/user_standards>\n\nThe job:\n\{/);
   assert.match(flags(own.argv, '--system-prompt'), /between <user_standards> and <\/user_standards>/);
   assert.ok(!own.argv.some((a) => a.includes('expert in the tools of the task')), 'never part of the command line');
-  const rest = (argv) => argv.map((a, i) => (argv[i - 1] === '--system-prompt' ? '' : a));
-  assert.deepEqual(rest(own.argv), rest(plain.argv), 'same tools, model and answer format');
+  const rest = (argv) => argv.map((a, i) => (['--system-prompt', '--json-schema'].includes(argv[i - 1]) ? '' : a));
+  assert.deepEqual(rest(own.argv), rest(plain.argv), 'same tools and model');
+  const format = JSON.parse(flags(own.argv, '--json-schema')), card = format.properties.candidates.items;
+  assert.equal(card.required.pop(), 'applied'); delete card.properties.applied;
+  assert.deepEqual(format, JSON.parse(flags(plain.argv, '--json-schema')), 'the answer format only gains that list');
 
   assert.equal((await save('x'.repeat(4000))).status, 200, 'the limit itself is fine');
   writeFileSync(file, 'y'.repeat(9000));
