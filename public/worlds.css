@@ -23,7 +23,7 @@
 .logobtn:active > .txt { transform: scale(.94); }
 .logobtn:focus-visible { outline-offset: 0; }
 /* the world picker */
-.gate { border: 0; padding: 0; background: none; color: #fff; margin: auto; width: min(1240px, 100vw); max-width: none; max-height: 100vh; overflow: auto; text-align: center; font-family: var(--font); }
+.gate { border: 0; padding: 0; background: none; color: #fff; margin: auto; width: min(1240px, 100vw); max-width: none; max-height: 100vh; overflow: hidden auto; text-align: center; font-family: var(--font); }
 .gate::backdrop { background: radial-gradient(circle at 50% 50%, rgba(32,20,74,.86), rgba(14,9,36,.95)); }
 .gate h2 { font-size: 34px; margin: 8px 0 26px; }
 .gate-row { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; padding: 14px 20px 10px; }
