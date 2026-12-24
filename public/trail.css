@@ -1,0 +1,80 @@
+[data-scene="cave"] .p-zzz { fill: #d5f4ff; }
+/* groups */
+.mound { position: absolute; overflow: visible; }
+.lamp8 { filter: drop-shadow(0 0 6px var(--g)); transform-box: fill-box; transform-origin: 50% 0; animation: leadwave 2.4s calc(var(--i) * -.6s) ease-in-out infinite alternate; }
+[data-world="trail"] .gtag { background: #dca66c; border-color: #1f3f45; color: #3b2413; border-radius: 8px; box-shadow: inset 0 -5px 0 var(--g), 0 3px 0 rgba(0,0,0,.2); padding-bottom: 7px; }
+[data-world="trail"] .hgroup { border: 3px solid #1f3f45; box-shadow: inset 0 0 0 3px var(--g); }
+[data-world="trail"] .gone p { left: 14%; right: 14%; font-size: 16px; color: #4b2d1a; }
+[data-world="trail"] .kid .pet::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: -5px; height: 9px; border-radius: 6px; background: var(--t-grass); box-shadow: 0 6px 0 -2px var(--t-rock); }
+[data-world="trail"] .kid .label { margin-top: 8px; position: relative; }
+/* the other themes: only colours, plus one set of scenery each */
+.only, .falling { display: none; }
+[data-scene="space"] .only.space, [data-scene="lava"] .only.lava, [data-scene="green"] .only.green, [data-scene="snow"] .only.snow, [data-scene="cave"] .only.cave, :root:is([data-scene="blossom"], [data-scene="snow"]) .falling { display: block; }
+[data-scene="snow"] .trailw [data-set="trees"] { display: none; }
+[data-scene="cave"] .trailw :is([data-set="trees"], [data-set="isles"], .cloud) { display: none; }
+[data-scene="cave"] .critlight, [data-world="trail"][data-scene="cave"] .yard .pet-svg { filter: drop-shadow(0 0 6px rgba(120,240,255,.35)); }
+.falling i { position: absolute; top: -20px; width: var(--s); height: var(--s); background: #ff9dbf; border-radius: 70% 10% 70% 10%; animation: fall var(--t) var(--d) linear infinite; }
+[data-scene="snow"] .falling i { background: #fff; border-radius: 50%; }
+.pet:is([data-kind="teapuff"], [data-kind="glimjar"], [data-kind="conklin"]) { --fit: 1.3; }
+.pet[data-kind="sockodile"] { --fit: 1.1; --drop: 5px; }
+.pet[data-kind="nimbert"] { --fit: 1.15; }
+.pet[data-kind="boomoth"] { --drop: 9px; }
+.pet[data-style="critter"][data-back] :is(.wingL, .wingR) { display: none; }
+.trailw .isle { animation: isle 7s ease-in-out infinite; }
+.trailw .isle.b { animation-delay: -3s; }
+.trailw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 324px; background: var(--ground-tile) 0 0 / 240px 324px repeat-x, linear-gradient(transparent 60px, var(--soil) 60px); }
+[data-world="trail"] .dock { border: 4px solid var(--wood); box-shadow: 0 0 0 4px var(--wood2), 0 0 0 8px var(--wood), 0 14px 26px var(--shadow); border-radius: 22px; }
+[data-world="trail"] .stats { border-color: var(--wood); }
+[data-world="trail"] .logo { -webkit-text-stroke-color: #1f3f45; }
+[data-world="trail"] .logo .a { color: #ffd95e; }
+[data-world="trail"] .logo .b { color: #ff8560; }
+/* some stand on a step, like a platform game */
+[data-world="trail"] .yard { align-items: flex-end; }
+[data-world="trail"] .pet-wrap:nth-child(3n+2) { margin-bottom: 52px; }
+[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9px; background: #44545e; }
+[data-world="trail"] .house-window::before { background: linear-gradient(#1f3f45, #1f3f45) 50% 0 / 1.5px 100% no-repeat, linear-gradient(#1f3f45, #1f3f45) 0 50% / 100% 1.5px no-repeat; }
+/* the critters */
+.pet[data-style="critter"] { --body: var(--dress); --edge: color-mix(in srgb, var(--body) 38%, #2b1838); --limb: var(--body); --hi: color-mix(in srgb, var(--body) 45%, #fff); --lo: color-mix(in srgb, var(--body) 76%, #4a1f5c); }
+.pet[data-style="critter"] .cr .ol, .pet[data-style="critter"] .cr.ol { stroke: var(--edge); stroke-width: 4.4; }
+.c-body { fill: var(--body); }
+.c-hi { fill: var(--hi); }
+.c-lo { fill: var(--lo); }
+.c-limb { fill: var(--limb); }
+.c-edge { fill: var(--edge); }
+.c-line { fill: none; stroke: var(--edge); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.c-eye { fill: #2a1b38; }
+.pet[data-style="critter"] .pet-svg { filter: none; }
+.pet[data-kind="nimbert"] { --body: color-mix(in srgb, var(--dress) 26%, #fff); --limb: color-mix(in srgb, var(--dress) 26%, #fff); }
+.pet[data-kind="nimbert"][data-action="wait"] { --body: color-mix(in srgb, var(--dress) 20%, #cdd3e4); }
+.pet[data-kind="conklin"] { --body: color-mix(in srgb, var(--dress) 38%, #a8683a); --limb: #f7dcb4; }
+.pet[data-kind="glimjar"] { --body: #d6f3f7; --limb: #bfe6ee; --edge: #2c5c6e; }
+.pet[data-kind="boomoth"] { --body: #fff3dc; --limb: #fff3dc; --edge: color-mix(in srgb, var(--dress) 40%, #3a2030); }
+.pet[data-style="critter"][data-action="sleep"] .blink { transform: scaleY(.22); }
+.pet[data-style="critter"][data-action="sleep"] .blink circle { display: none; }
+.steam { animation: steam 2.8s ease-out infinite; opacity: 0; }
+.steam.b { animation-delay: 1.4s; }
+[data-action="run"] .steam { animation-duration: .9s; }
+[data-action="run"] .steam.b { animation-delay: .45s; }
+[data-action="sleep"] .steam { display: none; }
+.rain, .bow { display: none; }
+[data-action="run"] .rain { display: block; }
+[data-action="cheer"] .bow { display: block; }
+.rain path { animation: rain .8s linear infinite; }
+.rain path:nth-child(2n) { animation-delay: .4s; }
+.wingL { transform-origin: 74px 140px; animation: flapL 2.4s ease-in-out infinite; }
+.wingR { transform-origin: 126px 140px; animation: flapR 2.4s ease-in-out infinite; }
+:is([data-action="cheer"], [data-action="run"]) :is(.wingL, .wingR) { animation-duration: .4s; }
+[data-action="sleep"] :is(.wingL, .wingR) { animation: none; transform: scaleX(.62); }
+.fly { fill: #fff6a8; stroke: #f0b429; stroke-width: 2.5; animation: fly 3s ease-in-out infinite alternate; }
+.fly.b { animation-delay: -1.3s; animation-direction: alternate-reverse; }
+.fly.c { animation-delay: -2.1s; }
+[data-action="sleep"] .fly { animation: none; fill: #9fb3b5; stroke: #708a8f; transform: translateY(14px); }
+:is([data-action="run"], [data-action="cheer"]) .fly { animation-duration: .7s; }
+.glow { opacity: .75; }
+[data-action="sleep"] .glow { opacity: 0; }
+.puffmail { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; }
+@keyframes fall { to { transform: translate(var(--x), 105vh) rotate(500deg); } }
+@keyframes steam { 0% { opacity: 0; transform: translateY(8px); } 30% { opacity: .95; } 100% { opacity: 0; transform: translate(-6px, -34px); } }
+@keyframes rain { from { transform: translateY(-8px); opacity: 1; } to { transform: translateY(26px); opacity: 0; } }
+@keyframes flapL { 50% { transform: scaleX(.82) rotate(5deg); } }
+@keyframes flapR { 50% { transform: scaleX(.82) rotate(-5deg); } }

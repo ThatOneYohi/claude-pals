@@ -1,0 +1,54 @@
+.ylayer { position: absolute; left: -2vw; bottom: 0; width: 104vw; height: 620px; overflow: visible; }
+[data-scene="night"] :is(.day, .shore, .sky), [data-scene="beach"] :is(.day, .magic), :root:not([data-scene="night"], [data-scene="beach"]) :is(.magic, .shore) { display: none; }
+.mstars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mstars circle:nth-child(3n) { animation: core8 2.6s ease-in-out infinite alternate; }
+.mstars circle:nth-child(3n+1) { animation: core8 3.7s -1s ease-in-out infinite alternate; }
+.aurora { position: absolute; left: -15%; top: 4%; width: 130%; height: 46%; background: radial-gradient(60% 34% at 28% 50%, rgba(61,245,230,.42), transparent), radial-gradient(50% 30% at 66% 40%, rgba(255,79,216,.36), transparent), radial-gradient(40% 26% at 90% 60%, rgba(185,255,87,.24), transparent); transform: rotate(-7deg); animation: aurora 17s ease-in-out infinite alternate; }
+.aurora.b { top: 16%; transform: rotate(6deg) scaleX(-1); opacity: .7; animation: aurorab 23s ease-in-out infinite alternate; }
+.mmoon { position: absolute; left: 60%; top: 30px; width: 300px; }
+.mring { animation: vspin calc(26s + var(--i) * 14s) linear infinite; }
+.mring:nth-of-type(odd) { animation-direction: reverse; }
+.mcap { transform-box: fill-box; transform-origin: 50% 100%; animation: mbeat 3.3s ease-in-out infinite; }
+.mhalo { animation: mhalo 3.3s ease-in-out infinite; }
+.myc { stroke-opacity: .5; stroke-dasharray: 60 26; animation: myc 5s calc(var(--i) * -.7s) linear infinite; }
+.mrip { transform-box: fill-box; transform-origin: center; animation: mrip 4s calc(var(--i) * -2s) ease-out infinite; }
+[data-world="yard"][data-scene="night"] .yard .shadow { fill: #3df5e6; opacity: .28; }
+[data-world="yard"][data-scene="night"] .yard .pet-svg { filter: drop-shadow(0 0 7px rgba(150,240,255,.4)); }
+[data-scene="night"] .yfly .w { fill: #8ffcf2; stroke: #1b1650; }
+[data-scene="night"] .yfly.n1 .w { fill: #ff8fe6; }
+.ywave { animation: ywave 6s calc(var(--i) * -1.4s) ease-in-out infinite alternate; }
+.pk { fill: var(--fence); }
+.pk2 { fill: color-mix(in srgb, var(--fence) 78%, var(--sky-top)); }
+.rl { fill: none; stroke: color-mix(in srgb, var(--fence) 86%, var(--sky-top)); stroke-width: 8; }
+.yglow { position: absolute; left: 56%; top: -190px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, #fff9d8 0 13%, rgba(255,244,190,.5) 14%, rgba(255,246,205,.2) 45%, transparent); }
+.ycloud { position: absolute; animation: drift linear infinite; }
+.ycloud.a { top: 9%; animation-duration: 120s; animation-delay: -44s; }
+.ycloud.b { top: 21%; animation-duration: 170s; animation-delay: -120s; opacity: .85; }
+.ycloud.c { top: 4%; animation-duration: 145s; animation-delay: -102s; }
+.mill { animation: vspin 14s linear infinite; }
+.ysmoke { opacity: .7; animation: isle 5s ease-in-out infinite; }
+.yduck { animation: yduck 7s ease-in-out infinite; }
+.yfly { position: absolute; overflow: visible; }
+.yfly .w { fill: var(--accent-light); stroke: #4a3347; stroke-width: 2; transform-origin: 20px 20px; animation: ywing .28s ease-in-out infinite alternate; }
+.yfly.n1 .w { fill: var(--y-core); }
+.yfly.n0 { left: 34%; bottom: 420px; animation: yfly 16s ease-in-out infinite; }
+.yfly.n1 { left: 72%; bottom: 220px; animation: yfly 21s -8s ease-in-out infinite reverse; }
+/* a softer, warmer line on the pals, and a little more depth */
+[data-world="yard"] :is(.yard, .house) .ol { stroke: #4a3347; }
+[data-world="yard"] .yard .shadow { fill: color-mix(in srgb, var(--hill-front) 55%, #1d4a3a); opacity: .45; }
+[data-world="yard"] .yard .pet-svg { filter: drop-shadow(0 2px 0 rgba(255,255,255,.4)); }
+.flagl { transform-box: fill-box; transform-origin: 50% 0; animation: flagl 2.2s calc(var(--i) * -.35s) ease-in-out infinite alternate; }
+.yglow { display: none; }
+[data-shade] .scene :is(svg.layer, .ylayer, .floor, .cloud, .ycloud) { filter: brightness(calc(1 - var(--time-dim) * .55)); }
+:root:not([data-world="yard"]) .p-fresh > g { display: none; }
+@keyframes aurora { to { transform: rotate(-3deg) translate(6%, 7%) scaleY(1.35); } }
+@keyframes aurorab { to { transform: rotate(2deg) scaleX(-1) translate(5%, -6%) scaleY(1.3); } }
+@keyframes mbeat { 50% { transform: scale(1.045, .965); } }
+@keyframes mhalo { 50% { opacity: .55; } }
+@keyframes myc { to { stroke-dashoffset: -172; } }
+@keyframes mrip { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@keyframes ywave { to { transform: translateX(46px); } }
+@keyframes yduck { 50% { transform: translate(14px, 2px) rotate(3deg); } }
+@keyframes ywing { to { transform: scaleX(.35); } }
+@keyframes yfly { 20% { transform: translate(60px, -40px); } 45% { transform: translate(150px, 10px); } 70% { transform: translate(70px, 46px); } }
+@keyframes flagl { from { transform: skewX(-7deg); } to { transform: skewX(8deg); } }
