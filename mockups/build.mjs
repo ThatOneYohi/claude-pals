@@ -5,4 +5,4 @@ const js = ['face.js', 'pet.js', 'plane.js'].map((f) => text(`../public/${f}`).r
 // the app's own houses, shop and hand
 const cut = (f, re) => text(`../public/${f}`).match(re)[0];
 const town = `${cut('app.js', /^const HOUSES = \{[\s\S]*?^\};/m)}\n${cut('shopfront.js', /^const INK[\s\S]*?^<\/svg>`;/m)}\n${cut('manager.js', /^const HAND = `[\s\S]*?^<\/svg>.*`;/m)}`;
-writeFileSync(at('worlds.html'), text('worlds.src.html').replace('/*APP_CSS*/', () => text('../themes/meadow.css') + ['style', 'shopfront', 'manager'].map((f) => text(`../public/${f}.css`)).join('\n')).replace('/*APP_JS*/', () => `${js}\n${town}`));
+writeFileSync(at('worlds.html'), text('worlds.src.html').replace('/*APP_CSS*/', () => text('../themes/meadow.css') + ['night', 'beach', 'autumn'].map((n) => text(`../themes/${n}.css`).replace(':root', `body[data-world="yard"][data-theme="${n}"]`)).join('\n') + ['style', 'shopfront', 'manager'].map((f) => text(`../public/${f}.css`)).join('\n')).replace('/*APP_JS*/', () => `${js}\n${town}`));

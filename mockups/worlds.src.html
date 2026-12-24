@@ -70,6 +70,33 @@ body[data-world="yard"] .scene.yardw, body[data-world="robot"] .scene.robotw, bo
 ::view-transition-old(root) { animation: none; } ::view-transition-new(root) { animation: none; }
 @media (max-width: 900px) { .hole { width: 150px; height: 150px; } .hole .pet { width: 104px; margin-left: -52px; bottom: 12px; } .world { width: 190px; } .gate h2 { font-size: 26px; margin-bottom: 14px; } .stats { display: none; } }
 
+/* ================= world 1: The Yard, redrawn from the theme's own colours ================= */
+body { --y-leaf: color-mix(in srgb, var(--hill-front) 52%, #2f8f5b); --y-leaf2: color-mix(in srgb, var(--hill-front) 78%, #3da866); --y-leaf3: color-mix(in srgb, var(--hill-back) 70%, #fff); --y-wood: color-mix(in srgb, #9a6a45 78%, var(--sky-mid)); --y-shade: color-mix(in srgb, var(--hill-front) 60%, #1d5a48);
+  --y-mount: color-mix(in srgb, var(--sky-mid) 66%, #7c9fd0); --y-snow: color-mix(in srgb, var(--sky-low) 70%, #fff); --y-hill3: color-mix(in srgb, var(--hill-back) 38%, var(--sky-mid)); --y-hill2: color-mix(in srgb, var(--hill-back) 68%, color-mix(in srgb, var(--hill-front) 60%, #4fb3a0)); --y-far: color-mix(in srgb, var(--y-leaf) 58%, var(--sky-mid)); --y-far2: color-mix(in srgb, var(--y-leaf2) 60%, var(--sky-low));
+  --y-band: color-mix(in srgb, var(--hill-back) 82%, #fff); --y-band2: color-mix(in srgb, var(--hill-front) 80%, #3c7a45); --y-pond: color-mix(in srgb, var(--sky-top) 82%, #2f8fd0); --y-core: #ffd95e; --y-wall: color-mix(in srgb, #fff4e2 82%, var(--sky-mid)); --y-sail: color-mix(in srgb, #fff 86%, var(--sky-mid)); --y-tuft: color-mix(in srgb, var(--hill-front) 78%, #2c7a4a); --y-cloud2: color-mix(in srgb, var(--cloud) 72%, var(--sky-top)); }
+.ylayer { position: absolute; left: -2vw; bottom: 0; width: 104vw; height: 620px; overflow: visible; }
+body[data-theme="night"] :is(.day, .shore, .sky), body[data-theme="beach"] :is(.day, .magic), body:not([data-theme="night"], [data-theme="beach"]) :is(.magic, .shore) { display: none; }
+body[data-world="yard"][data-theme="night"] { --sky-top: #0b0a30; --sky-mid: #2c1668; --sky-low: #8a2f9c; --hill-front: #1b2f63; --scene-note: #e9dcff; --p1: #4a24a8; --p2: #3df5e6; --p3: #ff4fd8; }
+.mstars { position: absolute; inset: 0; width: 100%; height: 100%; } .mstars circle:nth-child(3n) { animation: core8 2.6s ease-in-out infinite alternate; } .mstars circle:nth-child(3n+1) { animation: core8 3.7s -1s ease-in-out infinite alternate; }
+.aurora { position: absolute; left: -15%; top: 4%; width: 130%; height: 46%; background: radial-gradient(60% 34% at 28% 50%, rgba(61,245,230,.42), transparent), radial-gradient(50% 30% at 66% 40%, rgba(255,79,216,.36), transparent), radial-gradient(40% 26% at 90% 60%, rgba(185,255,87,.24), transparent); transform: rotate(-7deg); animation: aurora 17s ease-in-out infinite alternate; } .aurora.b { top: 16%; transform: rotate(6deg) scaleX(-1); opacity: .7; animation: aurorab 23s ease-in-out infinite alternate; }
+@keyframes aurora { to { transform: rotate(-3deg) translate(6%, 7%) scaleY(1.35); } } @keyframes aurorab { to { transform: rotate(2deg) scaleX(-1) translate(5%, -6%) scaleY(1.3); } }
+.mmoon { position: absolute; left: 60%; top: 30px; width: 300px; } .mring { animation: vspin calc(26s + var(--i) * 14s) linear infinite; } .mring:nth-of-type(odd) { animation-direction: reverse; }
+.mcap { transform-box: fill-box; transform-origin: 50% 100%; animation: mbeat 3.3s ease-in-out infinite; } @keyframes mbeat { 50% { transform: scale(1.045, .965); } } .mhalo { animation: mhalo 3.3s ease-in-out infinite; } @keyframes mhalo { 50% { opacity: .55; } }
+.myc { stroke-opacity: .5; stroke-dasharray: 60 26; animation: myc 5s calc(var(--i) * -.7s) linear infinite; } @keyframes myc { to { stroke-dashoffset: -172; } } .mrip { transform-box: fill-box; transform-origin: center; animation: mrip 4s calc(var(--i) * -2s) ease-out infinite; } @keyframes mrip { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+.spore { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: var(--c); box-shadow: 0 0 8px 2px var(--c); animation: spore var(--t) var(--d) ease-in-out infinite; } @keyframes spore { 0% { transform: none; opacity: 0; } 20%, 70% { opacity: .95; } 100% { transform: translate(var(--x), -260px); opacity: 0; } }
+body[data-world="yard"][data-theme="night"] .yard .shadow { fill: #3df5e6; opacity: .28; } body[data-world="yard"][data-theme="night"] .yard .pet-svg { filter: drop-shadow(0 0 7px rgba(150,240,255,.4)); } body[data-theme="night"] .yfly .w { fill: #8ffcf2; stroke: #1b1650; } body[data-theme="night"] .yfly.n1 .w { fill: #ff8fe6; }
+.ywave { animation: ywave 6s calc(var(--i) * -1.4s) ease-in-out infinite alternate; } @keyframes ywave { to { transform: translateX(46px); } } .pk { fill: var(--fence); } .pk2 { fill: color-mix(in srgb, var(--fence) 78%, var(--sky-top)); } .rl { fill: none; stroke: color-mix(in srgb, var(--fence) 86%, var(--sky-top)); stroke-width: 8; }
+.yglow { position: absolute; left: 56%; top: -190px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, #fff9d8 0 13%, rgba(255,244,190,.5) 14%, rgba(255,246,205,.2) 45%, transparent); }
+.ycloud { position: absolute; animation: drift linear infinite; } .ycloud.a { top: 9%; animation-duration: 120s; animation-delay: -44s; } .ycloud.b { top: 21%; animation-duration: 170s; animation-delay: -120s; opacity: .85; } .ycloud.c { top: 4%; animation-duration: 145s; animation-delay: -102s; }
+.mill { animation: vspin 14s linear infinite; } .ysmoke { opacity: .7; animation: isle 5s ease-in-out infinite; } .yduck { animation: yduck 7s ease-in-out infinite; } @keyframes yduck { 50% { transform: translate(14px, 2px) rotate(3deg); } }
+.yfly { position: absolute; overflow: visible; } .yfly .w { fill: var(--accent-light); stroke: #4a3347; stroke-width: 2; transform-origin: 20px 20px; animation: ywing .28s ease-in-out infinite alternate; } .yfly.n1 .w { fill: var(--y-core); } @keyframes ywing { to { transform: scaleX(.35); } }
+.yfly.n0 { left: 34%; bottom: 420px; animation: yfly 16s ease-in-out infinite; } .yfly.n1 { left: 72%; bottom: 220px; animation: yfly 21s -8s ease-in-out infinite reverse; } @keyframes yfly { 20% { transform: translate(60px, -40px); } 45% { transform: translate(150px, 10px); } 70% { transform: translate(70px, 46px); } }
+/* a softer, warmer line on the pals, and a little more depth */
+body[data-world="yard"] :is(.yard, .house) .ol { stroke: #4a3347; } body[data-world="yard"] .yard .shadow { fill: color-mix(in srgb, var(--hill-front) 55%, #1d4a3a); opacity: .45; } body[data-world="yard"] .yard .pet-svg { filter: drop-shadow(0 2px 0 rgba(255,255,255,.4)); }
+.shut { display: none; } [data-action="sleep"] .shut { display: block; } [data-action="sleep"] .look:has(.shut) .blink { display: none; }
+.hidden-note .seg { margin-top: 6px; display: flex; width: fit-content; } body:not([data-world="yard"]) #themes { display: none; } .hidden-note #themes button { font-size: 12px; padding: 2px 10px; color: var(--text); } .hidden-note #themes button.on { color: var(--accent-text); }
+.i-coin { animation: icoin 1.6s ease-in infinite; } @keyframes icoin { 0%, 30% { transform: translateY(-14px); opacity: 0; } 45% { opacity: 1; } 80%, 100% { transform: translateY(10px); opacity: 0; } } .i-swim { transform-box: fill-box; transform-origin: center; animation: swim 5s ease-in-out infinite; } @keyframes swim { 0%, 45% { transform: translateX(-4px); } 50%, 95% { transform: translateX(4px) scaleX(-1); } }
+
 /* ================= world 2: Robot Arcade ================= */
 body[data-world="robot"] {
   color-scheme: dark; --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; --pixel: 'Press Start 2P', ui-monospace, Menlo, monospace;
@@ -211,8 +238,7 @@ body[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9
 </head>
 <body data-hat="none" data-world="yard">
 
-<div class="scene yardw"><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="hill back"></div><div class="hill front"></div>
-<span class="flower f1" style="left:6%;bottom:11vh"></span><span class="flower f2" style="left:14%;bottom:6vh"></span><span class="flower f3" style="left:83%;bottom:9vh"></span><span class="flower f4" style="left:93%;bottom:14vh"></span></div>
+<div class="scene yardw"></div>
 <div class="scene robotw" id="robotw"></div>
 <div class="scene trailw" id="trailw"></div>
 
@@ -220,7 +246,7 @@ body[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9
   <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-haspopup="dialog" aria-label="Claude Pals: open the portal to change worlds"><span class="vortex"></span><span class="peek" id="peek"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="tip">🌀 Travel to another world</span></button></h1>
   <div class="stats"><span class="stat">⭐ Lv <b>4</b></span><div class="bar xp"><i style="width:62%"></i></div><span class="stat">❤️</span><div class="bar joy"><i style="width:80%"></i></div><span class="stat">🪙 <b>128</b></span></div>
 </header>
-<div class="hidden-note">Hover the logo, then click it. Click a pal to change its state, a house to turn its lights on, or the shop to try things on.</div>
+<div class="hidden-note">Hover the logo, then click it. Click a pal to change its state, a house to turn its lights on, or the shop to try things on.<div class="seg" id="themes" aria-label="Theme"></div></div>
 
 <aside class="homes" id="homes" aria-label="Sleeping pals"></aside>
 <main class="yard" id="yard"></main>
@@ -341,7 +367,9 @@ function drawPet(pet, look, n, world, action) {
   pet.className = 'pet'; pet.innerHTML = petSVG(look, u); pet.dataset.action = action; pet.dataset.mood = 'ok'; pet.dataset.hat = 'none'; pet.dataset.outfit = look.boy ? 'tee' : 'dress'; pet.dataset.species = look.species;
   for (const [k, v] of Object.entries(lookVars(look))) pet.style.setProperty(k, v);
   pet.style.setProperty('--own', look.dress); delete pet.dataset.style; delete pet.dataset.kind;
-  if (world === 'yard') return;
+  if (world === 'yard') {   // closed eyes that look asleep, not squashed
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'shut'); g.append(...parse('<path d="M56 96Q70 108 84 96M116 96Q130 108 144 96" fill="none" stroke="#4a3347" stroke-width="4.6" stroke-linecap="round"/>')); pet.querySelector('.look').append(g); return;
+  }
   const kind = KINDS_C[n % KINDS_C.length], skin = world === 'robot' ? robot(look) : CRITTERS[kind](u);
   pet.dataset.style = world === 'robot' ? 'robot' : 'critter'; if (world === 'trail') pet.dataset.kind = kind;
   const all = pet.querySelector('.all'), head = pet.querySelector('.head'), q = (s) => all.querySelectorAll(s);
@@ -375,6 +403,80 @@ const seed = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const root = document.documentElement.style;
   root.setProperty('--ground-tile', uri(240, 324, `<rect y="30" width="240" height="294" fill="#c08a5e"/>${stones}<path d="M0 24H240V52Q225 76 210 54Q196 72 180 54Q164 80 146 54Q132 70 118 54Q100 78 84 54Q70 70 54 54Q38 78 22 54Q10 68 0 52Z" fill="#8a5a3c"/><path d="M0 24H240V44Q225 68 210 46Q196 64 180 46Q164 72 146 46Q132 62 118 46Q100 70 84 46Q70 62 54 46Q38 70 22 46Q10 60 0 44Z" fill="#5fbf5a"/><path d="M0 22H240V34H0Z" fill="#9be36f"/><g stroke="#5fbf5a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M40 24Q38 12 32 6M42 24Q44 12 50 8M170 24Q168 14 162 10M172 24Q174 12 178 6"/></g>`));
   root.setProperty('--step-tile', uri(210, 164, `<path d="M6 16H204V164H6Z" fill="#cf9a6a" stroke="#1f3f45" stroke-width="0"/><path d="M6 58H204M6 98H204M70 18V58M140 58V98M50 98V164M160 98V164" stroke="#a87450" stroke-width="5"/><path d="M0 12Q0 2 12 2H198Q210 2 210 12V24Q200 46 188 28Q176 44 162 28Q148 50 132 28Q118 44 104 28Q88 50 74 28Q60 42 48 28Q34 50 22 28Q8 42 0 24Z" fill="#5fbf5a"/><path d="M2 12Q2 3 12 3H198Q208 3 208 12Z" fill="#9be36f"/>`));
+}
+/* The Yard, redrawn. Every colour comes from the theme, so Night, Beach and Autumn repaint it by themselves. */
+{ const r = seed(29), S = (n) => n.toFixed(0), mix = (a, k, b) => `color-mix(in srgb, ${a} ${k}%, ${b})`, F = (c) => `style="fill:${c}"`;
+  const LEAF = 'var(--y-leaf)', LEAF2 = 'var(--y-leaf2)', LEAF3 = 'var(--y-leaf3)', WOOD = 'var(--y-wood)';
+  const tree = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cx="4" cy="2" rx="46" ry="8" ${F('var(--y-shade)')}/><path d="M-11 2Q-6-40-9-78H11Q8-40 14 2Z" ${F(WOOD)}/><path d="M2-60L26-86M-2-50L-24-76" style="stroke:var(--y-wood)" stroke-width="7" stroke-linecap="round"/><g ${F(LEAF)}><circle cx="-34" cy="-96" r="32"/><circle cx="34" cy="-98" r="34"/><circle cx="0" cy="-132" r="40"/><circle cx="0" cy="-92" r="32"/></g><g ${F(LEAF2)}><circle cx="-38" cy="-104" r="21"/><circle cx="26" cy="-110" r="22"/><circle cx="-8" cy="-144" r="26"/></g><g ${F(LEAF3)}><circle cx="-44" cy="-110" r="8"/><circle cx="18" cy="-120" r="8"/><circle cx="-16" cy="-154" r="10"/></g></g>`;
+  const round = (x, y, q) => `<path d="M${x} ${y}V${y - q * 1.2}" style="stroke:var(--y-wood)" stroke-width="${q * .22}"/><circle cx="${x}" cy="${y - q * 1.6}" r="${q}" ${F('var(--y-far)')}/><circle cx="${x - q * .28}" cy="${y - q * 1.85}" r="${q * .5}" ${F('var(--y-far2)')}/>`;
+  const petal = (x, y, k, c) => `<g transform="translate(${S(x)} ${S(y)}) scale(${k})"><path d="M0 0V16" style="stroke:var(--y-leaf)" stroke-width="3" stroke-linecap="round"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${(5 * Math.sin(a / 57.3)).toFixed(1)}" cy="${(-5 * Math.cos(a / 57.3)).toFixed(1)}" r="4" ${F(c)}/>`).join('')}<circle r="3" ${F('var(--y-core)')}/></g>`;
+  const tuft = (x, y, k = 1) => `<path d="M${x} ${y}q-2-9-8-13M${x + 3} ${y}q0-11 1-16M${x + 6} ${y}q3-8 9-11" style="stroke:var(--y-tuft)" stroke-width="${3 * k}" stroke-linecap="round" fill="none"/>`;
+  const FL = ['#fff', 'var(--accent-light)', 'var(--y-core)', 'color-mix(in srgb, var(--accent-2) 60%, #fff)'];
+  const bush = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><g ${F(LEAF)}><circle cx="-40" cy="-18" r="28"/><circle cx="0" cy="-32" r="36"/><circle cx="42" cy="-18" r="29"/><rect x="-66" y="-18" width="136" height="24" rx="12"/></g><g ${F(LEAF2)}><circle cx="-44" cy="-26" r="16"/><circle cx="-6" cy="-44" r="21"/><circle cx="38" cy="-27" r="16"/></g>${[[-46, -14], [-20, -38], [6, -18], [26, -40], [48, -14]].map(([a, b], i) => petal(a, b, .95, FL[i % 4]).replace(/<path[^>]*>/, '')).join('')}</g>`;
+  const cloud = (cls, k) => `<svg class="ycloud ${cls}" viewBox="0 0 220 100" width="${220 * k}" height="${100 * k}"><g ${F('var(--y-cloud2)')}><circle cx="52" cy="66" r="30"/><circle cx="102" cy="48" r="42"/><circle cx="156" cy="62" r="33"/><rect x="24" y="62" width="168" height="34" rx="17"/></g><g ${F('var(--cloud)')}><circle cx="50" cy="60" r="28"/><circle cx="100" cy="43" r="39"/><circle cx="152" cy="57" r="30"/><rect x="24" y="56" width="164" height="28" rx="14"/></g></svg>`;
+  const pickets = Array.from({ length: 45 }, (_, i) => { const x = i * 36 + 6, y = 206 + 14 * Math.sin(x / 260); return `<path d="M${x} ${S(y + 48)}V${S(y + 4)}L${x + 9} ${S(y - 7)}L${x + 18} ${S(y + 4)}V${S(y + 48)}Z" class="pk"/><path d="M${x + 13} ${S(y + 48)}V${S(y)}L${x + 18} ${S(y + 4)}V${S(y + 48)}Z" class="pk2"/>`; }).join('');
+  const rail = (dy) => 'M' + Array.from({ length: 41 }, (_, i) => `${i * 40} ${S(206 + dy + 14 * Math.sin(i * 40 / 260))}`).join('L');
+  let lawn = ''; for (let i = 0; i < 34; i++) lawn += tuft(Math.round(r() * 1580), Math.round(262 + r() * 330), .8 + r() * .4);
+  for (let i = 0; i < 40; i++) { const x = r() * 1600, y = 268 + r() * 320; lawn += petal(x, y, .55 + (y - 260) / 700, FL[i % 4]); }
+  const L = (d, inner) => `<svg class="ylayer move" data-d="${d}" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice">${inner}</svg>`;
+  document.querySelector('.yardw').innerHTML = `<div class="set sky"><div class="yglow"></div>${cloud('a', 1.05)}${cloud('b', .7)}${cloud('c', .85)}</div><div class="set day">
+    ${L(4, `<path d="M0 620V190L110 96L190 160L300 40L420 170L520 110L640 200L800 120L930 190L1080 60L1210 176L1330 104L1440 178L1600 90V620Z" ${F('var(--y-mount)')}/><path d="M300 40L345 88L318 84L300 98L282 82L262 82ZM1080 60L1122 100L1098 98L1080 112L1062 96L1040 98ZM110 96L140 122L120 120L108 130L86 118Z" ${F('var(--y-snow)')}/>`)}
+    ${L(9, `<path d="M0 620V190Q140 110 320 170T700 160T1060 170T1380 130T1600 170V620Z" ${F('var(--y-hill3)')}/>${[[60, 168, 13], [96, 158, 17], [420, 178, 15], [452, 182, 11], [760, 160, 16], [796, 162, 12], [1250, 152, 15], [1286, 148, 19], [1540, 160, 14]].map((a) => round(...a)).join('')}
+      <g transform="translate(960 168)"><path d="M-17 6L-11-52H11L17 6Z" ${F('var(--y-wall)')}/><path d="M-15-50Q0-74 15-50Z" ${F('var(--accent)')}/><path d="M-5 6V-9a5 5 0 0 1 10 0V6Z" ${F(WOOD)}/><g transform="translate(0 -50)"><g class="mill">${[0, 90, 180, 270].map((a) => `<path d="M-2 0V-42H9V-10L2 0Z" transform="rotate(${a})" ${F('var(--y-sail)')}/>`).join('')}<circle r="4" ${F(WOOD)}/></g></g></g>
+      <g transform="translate(560 172)"><path class="ysmoke" d="M15-42q-7-9 0-17t0-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><rect x="-24" y="-24" width="48" height="30" ${F('var(--y-wall)')}/><rect x="11" y="-46" width="8" height="16" ${F(WOOD)}/><path d="M-32-22L0-48L32-22Z" ${F('var(--accent-2)')}/><rect x="-15" y="-15" width="11" height="11" ${F('var(--y-core)')}/><rect x="4" y="-15" width="11" height="21" ${F(WOOD)}/></g>`)}
+    ${L(14, `<path d="M0 620V232Q220 160 460 218T900 214T1300 206T1600 232V620Z" ${F('var(--y-hill2)')}/>${tree(330, 246, .8)}${tree(1190, 240, .9)}${tree(690, 236, .55)}`)}
+    <svg class="ylayer" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice"><path d="${rail(12)}" class="rl"/><path d="${rail(32)}" class="rl"/>${pickets}
+      <path d="M0 620V${S(250)}${Array.from({ length: 41 }, (_, i) => `L${i * 40} ${S(248 + 14 * Math.sin(i * 40 / 260))}`).join('')}V620Z" ${F('var(--hill-back)')}/>
+      <path d="M0 300Q400 262 800 296T1600 280V330Q1200 316 800 344T0 350ZM0 420Q400 384 800 410T1600 398V470Q1200 442 800 474T0 484Z" ${F('var(--y-band)')}/>
+      ${bush(560, 262, .62)}${bush(1010, 276, .7)}${bush(30, 268, .8)}${tree(1500, 292, 1.35)}
+      <path d="M0 620V520Q300 452 700 500T1600 470V620Z" ${F('var(--hill-front)')}/><path d="M0 520Q300 452 700 500T1600 470V481Q1100 520 700 511T0 532Z" ${F('var(--hill-edge)')}/>
+      ${lawn}
+      <g transform="translate(250 545)"><ellipse rx="70" ry="25" ${F('var(--y-band2)')}/><ellipse cy="-2" rx="62" ry="20" ${F('var(--y-pond)')}/><path d="M-36-7q14-6 30-5M10 6q14 2 28-3" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="34" cy="-8" rx="11" ry="4.5" ${F(LEAF)}/><g class="yduck"><path d="M-22 0Q-20 9-6 9Q12 9 13-5Q5 0-3-3Q0-19-12-20Q-23-19-22-7Z" fill="#fff" stroke="#4a3347" stroke-width="2.6" stroke-linejoin="round"/><path d="M-22-11l-9 3l9 3Z" fill="#ff9d3d" stroke="#4a3347" stroke-width="2"/><circle cx="-15" cy="-12" r="1.8" fill="#4a3347"/></g></g>
+    </svg></div>
+    <span class="flower f1" style="left:12.5%;bottom:17vh"></span><span class="flower f2" style="left:20%;bottom:3vh"></span><span class="flower f3" style="left:79%;bottom:9vh"></span><span class="flower f4" style="left:85%;bottom:19vh"></span>
+    ${[0, 1].map((i) => `<svg class="yfly n${i}" viewBox="0 0 40 34" width="${30 - i * 6}"><g><path class="w" d="M20 18Q6-4 2 8Q0 20 20 20Q4 22 9 31Q17 32 20 20Z"/><path class="w r" d="M20 18Q34-4 38 8Q40 20 20 20Q36 22 31 31Q23 32 20 20Z"/><path d="M20 12V28" stroke="#4a3347" stroke-width="3" stroke-linecap="round"/></g></svg>`).join('')}`;
+}
+/* Night in the Yard: a glowing mushroom forest. Glows are plain gradients (no blur), so it stays light to draw. */
+{ const r = seed(77), GLOW = { c: '#3df5e6', m: '#ff4fd8', v: '#a56bff', l: '#b9ff57', o: '#ffa84a' }, DEEP = { c: '#0d6f8f', m: '#8c1c8f', v: '#4a24a8', l: '#2c8052', o: '#a83a5c' };
+  const defs = Object.entries(GLOW).map(([k, c]) => `<radialGradient id="mg-${k}"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset=".45" stop-color="${c}" stop-opacity=".18"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><linearGradient id="ms-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".5" stop-color="${DEEP[k]}"/><stop offset="1" stop-color="#1b1650"/></linearGradient>`).join('');
+  const CAPS = {   // each cap is drawn a few times, smaller and smaller, for the psychedelic rings
+    dome: ['M-72-108Q-70-192 0-196Q70-192 72-108Q0-90-72-108Z', 72, -106, 13],
+    bell: ['M-46-92Q-40-150-16-186Q0-214 16-186Q40-150 46-92Q0-78-46-92Z', 46, -90, 10],
+    flat: ['M-88-118Q-70-166 0-168Q70-166 88-118Q0-98-88-118Z', 88, -116, 13],
+  };
+  const shroom = (x, y, k, shape, a, b, tilt = 0) => { const [d, rx, cy, ry] = CAPS[shape], ring = [a, b, a, b, a], beat = (r() * -3).toFixed(2);
+    return `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${k})"><circle class="mhalo" style="animation-delay:${beat}s" cx="0" cy="-130" r="150" fill="url(#mg-${a})"/><path d="M-15 4Q-4-50-10-108H10Q6-50 16 4Q0 10-15 4Z" fill="url(#ms-${a})"/><path d="M-3-4Q3-50-1-100" fill="none" stroke="${GLOW[a]}" stroke-opacity=".65" stroke-width="2.4" stroke-linecap="round"/>
+      <g class="mcap" style="animation-delay:${beat}s"><ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="${GLOW[a]}"/>${[-.8, -.55, -.3, 0, .3, .55, .8].map((t) => `<path d="M${(t * rx * .25).toFixed(1)} ${cy - 2}L${(t * rx).toFixed(1)} ${(cy + ry * Math.sqrt(1 - t * t)).toFixed(1)}" stroke="${DEEP[a]}" stroke-width="2.4"/>`).join('')}
+        ${ring.map((c, i) => `<path d="${d}" transform="translate(0 ${cy - 8}) scale(${1 - i * .19}) translate(0 ${-cy + 8})" fill="${i % 2 ? GLOW[c] : DEEP[c]}" ${i % 2 ? 'fill-opacity=".8"' : ''}/>`).join('')}
+        <path d="${d}" fill="none" stroke="${GLOW[a]}" stroke-width="3"/>${[[-.55, -28, 6], [.5, -34, 7.5], [-.12, -20, 5], [.75, -16, 4]].map(([t, h, q]) => `<ellipse cx="${(t * rx).toFixed(1)}" cy="${cy + h}" rx="${q}" ry="${q * .8}" fill="#fff" fill-opacity=".92"/>`).join('')}</g></g>`; };
+  const curl = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 0Q-10-50 8-84Q24-112 44-98Q58-84 44-72Q30-66 28-80Q30-88 37-85" fill="none" stroke="${GLOW[c]}" stroke-width="5" stroke-linecap="round"/>`;
+  const root = (x, y, n, dir) => { let d = `M${x} ${y}`, out = ''; for (let i = 0; i < n; i++) { const nx = x + dir * (24 + r() * 40), ny = y + (r() - .35) * 34; d += `Q${(x + nx) / 2} ${(y + ny) / 2 + (r() - .5) * 26} ${nx.toFixed(0)} ${ny.toFixed(0)}`; if (r() < .6) out += `M${nx.toFixed(0)} ${ny.toFixed(0)}q${(dir * 18).toFixed(0)} ${(12 + r() * 20).toFixed(0)} ${(dir * 34).toFixed(0)} ${(18 + r() * 24).toFixed(0)}`; x = nx; y = ny; } return d + out; };
+  const L = (d, inner) => `<svg class="ylayer move" data-d="${d}" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice">${inner}</svg>`;
+  const mini = (x, y, k) => ['c', 'm', 'v', 'l', 'o'].map((c, i, a) => [c, a[(i + 2) % 5]])[Math.floor(r() * 5)].reduce((p, q) => shroom(x, y, k, ['dome', 'bell', 'flat'][Math.floor(r() * 3)], p, q, (r() - .5) * 18));
+  let stars = '', small = ''; for (let i = 0; i < 90; i++) stars += `<circle cx="${(r() * 1600).toFixed(0)}" cy="${(r() * 560).toFixed(0)}" r="${(.8 + r() * 1.8).toFixed(1)}" fill="${['#fff', '#bff8ff', '#ffc4f3'][i % 3]}"/>`;
+  for (const [x, y] of [[190, 330], [214, 338], [560, 306], [588, 312], [1000, 318], [1026, 312], [1270, 352], [1298, 344], [700, 408], [724, 414], [1040, 440], [360, 440], [386, 446], [1180, 470], [470, 474], [860, 460], [60, 470], [84, 478]]) small += mini(x, y, .16 + r() * .16);
+  document.querySelector('.yardw').insertAdjacentHTML('beforeend', `<div class="set magic"><svg class="mstars" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMid slice">${stars}</svg>
+    <div class="aurora"></div><div class="aurora b"></div>
+    <svg class="mmoon" viewBox="-160 -160 320 320"><defs>${defs}</defs><circle r="155" fill="url(#mg-v)"/>${[104, 86, 70].map((q, i) => `<circle class="mring" style="--i:${i}" r="${q}" fill="none" stroke="${[GLOW.v, GLOW.m, GLOW.c][i]}" stroke-width="${3 + i}" stroke-dasharray="${[14, 22, 34][i]} ${[10, 12, 9][i]}" stroke-linecap="round"/>`).join('')}<circle r="54" fill="#fdf3ff"/><circle cx="-16" cy="-12" r="11" fill="#e3cdf7"/><circle cx="18" cy="14" r="15" fill="#e3cdf7"/><circle cx="14" cy="-26" r="6" fill="#e3cdf7"/><circle cx="-20" cy="24" r="7" fill="#e3cdf7"/></svg>
+    ${L(5, `<g opacity=".42">${shroom(150, 260, 1.5, 'bell', 'v', 'c')}${shroom(480, 250, 1.75, 'flat', 'v', 'm')}${shroom(760, 250, 1.35, 'bell', 'c', 'v')}${shroom(1010, 250, 1.8, 'dome', 'v', 'c')}${shroom(1290, 250, 1.4, 'flat', 'm', 'v')}${shroom(1560, 260, 1.7, 'bell', 'c', 'v')}</g><path d="M0 620V236Q200 176 420 222T860 214T1260 212T1600 232V620Z" fill="#2a1f6e"/>`)}
+    ${L(13, `${shroom(262, 272, 1.55, 'dome', 'm', 'o', -4)}${shroom(645, 262, 1.62, 'bell', 'c', 'v', 3)}${shroom(850, 262, 1.2, 'flat', 'l', 'c', -3)}${shroom(1105, 268, 1.7, 'flat', 'm', 'v', 2)}${shroom(1450, 276, 1.95, 'dome', 'c', 'm', 4)}${curl(390, 262, 1.1, 'l')}${curl(985, 262, .9, 'c')}${curl(1290, 268, 1.2, 'o')}`)}
+    <svg class="ylayer" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="mground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5a73"/><stop offset=".3" stop-color="#1d3a68"/><stop offset="1" stop-color="#1a1547"/></linearGradient></defs>
+      <path d="M0 620V262Q220 236 460 256T900 250T1300 254T1600 264V620Z" fill="url(#mground)"/><path d="M0 262Q220 236 460 256T900 250T1300 254T1600 264" fill="none" stroke="#3df5e6" stroke-opacity=".7" stroke-width="4"/>
+      ${[[262, 276, 6, 1, 'm'], [240, 276, 4, -1, 'm'], [645, 268, 6, 1, 'c'], [630, 268, 5, -1, 'c'], [1105, 272, 6, 1, 'v'], [1090, 272, 6, -1, 'v'], [1440, 282, 7, -1, 'c'], [850, 268, 5, 1, 'l']].map(([x, y, n, d, c], i) => `<path class="myc" style="--i:${i}" d="${root(x, y + 6, n, d)}" fill="none" stroke="${GLOW[c]}" stroke-width="2.6" stroke-linecap="round"/>`).join('')}
+      ${small}
+      <g transform="translate(250 545)"><ellipse rx="96" ry="40" fill="url(#mg-c)"/><ellipse rx="66" ry="22" fill="#0e6f8f" stroke="#3df5e6" stroke-width="3"/>${[0, 1].map((i) => `<ellipse class="mrip" style="--i:${i}" rx="58" ry="18" fill="none" stroke="#8ffcf2" stroke-width="2"/>`).join('')}</g>
+    </svg>${Array.from({ length: 26 }, (_, i) => `<i class="spore" style="left:${(r() * 100).toFixed(1)}%;bottom:${(90 + r() * 330).toFixed(0)}px;--s:${(3 + r() * 5).toFixed(1)}px;--c:${Object.values(GLOW)[i % 5]};--t:${(7 + r() * 9).toFixed(1)}s;--d:-${(r() * 14).toFixed(1)}s;--x:${((r() - .5) * 90).toFixed(0)}px"></i>`).join('')}</div>`);
+}
+/* Beach in the Yard: water up to the horizon, palms and a boat. */
+{ const palm = (x, y, k, f = 1) => `<g transform="translate(${x} ${y}) scale(${k * f} ${k})"><path d="M-8 4Q-2-70 22-128L34-124Q14-66 12 4Z" fill="#b98552"/><path d="M-5-20l15 2M0-50l14 3M8-80l14 5M17-106l12 5" stroke="#94643a" stroke-width="4"/>${[[-62, -30, '#3f9f6a'], [70, -34, '#3f9f6a'], [-74, 14, '#5cbf7d'], [82, 10, '#5cbf7d'], [-30, -52, '#5cbf7d'], [40, -56, '#7dd694']].map(([a, b, c]) => `<path d="M28-126Q${28 + a * .5} ${-126 + b - 24} ${28 + a} ${-126 + b + 18}Q${28 + a * .45} ${-126 + b + 4} 28-126Z" fill="${c}"/>`).join('')}<circle cx="22" cy="-118" r="8" fill="#8a5a3c"/><circle cx="36" cy="-114" r="8" fill="#a06b46"/></g>`;
+  document.querySelector('.yardw').insertAdjacentHTML('beforeend', `<div class="set shore"><svg class="ylayer" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice">
+    <rect x="-20" y="118" width="1640" height="180" fill="var(--sea)"/><rect x="-20" y="118" width="1640" height="34" fill="#fff" opacity=".22"/><path d="M1010 120Q1050 78 1110 88Q1160 62 1220 120Z" fill="#8fcfa0"/>
+    ${[160, 188, 218].map((y, i) => `<path class="ywave" style="--i:${i}" d="M-80 ${y}${'q20-9 40 0t40 0'.repeat(22)}" fill="none" stroke="#fff" stroke-opacity="${.35 + i * .13}" stroke-width="${3 + i}"/>`).join('')}
+    <g class="yduck"><g transform="translate(590 150) scale(1.2)"><path d="M4-6V-74L48-14Z" fill="#fff"/><path d="M-2-6V-62L-34-14Z" fill="var(--accent)"/><path d="M-42-4H54L40 16H-28Z" fill="#b9683a"/></g></g>
+    <path d="M0 620V262Q200 236 460 262T900 256T1300 252T1600 268V620Z" fill="#fff" opacity=".85" transform="translate(0 -9)"/><path d="M0 620V262Q200 236 460 262T900 256T1300 252T1600 268V620Z" fill="var(--hill-back)"/>
+    <path d="M0 330Q400 292 800 326T1600 310V360Q1200 346 800 374T0 380ZM0 620V520Q300 452 700 500T1600 470V620Z" fill="var(--hill-front)" opacity=".55"/>
+    ${palm(300, 284, 1.45)}${palm(1476, 300, 1.7, -1)}${palm(1010, 276, .95)}
+    <g transform="translate(660 300)"><path d="M0 0L14-120" stroke="#fff" stroke-width="7"/><path d="M-56-88Q-34-146 18-140Q72-130 78-72Q50-90 32-76Q14-94-8-82Q-30-100-56-88Z" fill="var(--accent)"/><path d="M18-140Q-6-120-8-82Q14-94 32-76Q36-116 18-140Z" fill="#fff"/></g></svg></div>`);
 }
 addEventListener('pointermove', (e) => { if (calm.matches) return; const k = e.clientX / innerWidth - .5; document.querySelectorAll('.move').forEach((l) => { l.style.translate = `${-k * l.dataset.d}px 0`; }); });
 
@@ -552,29 +654,104 @@ const SHOPS = {
     { id: 'paint', name: 'Colours', color: '--own', items: [['berry', 'Berry', 20, '#e5486b'], ['moss', 'Moss', 20, '#6fb857'], ['sky', 'Sky', 20, '#62bdf2'], ['plum', 'Plum', 25, '#8d63c9'], ['sunset', 'Sunset', 30, '#ff9148'], ['night', 'Night', 40, '#56629e']] },
   ] },
 };
-const YARD_SLOTS = [{ id: 'hat', name: 'Hats' }, { id: 'outfit', name: 'Clothes' }, { id: 'laptop', name: 'Laptops' }];
+/* ---------- more things to buy ---------- */
+const add = (world, slot, items) => SHOPS[world].slots.find((s) => s.id === slot).items.push(...items);
+const dot = (x, y, r, c, x2 = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${x2}/>`, eyes2 = (x, y, d = 5, r = 2) => dot(x - d, y, r, E, 'stroke="none"') + dot(x + d, y, r, E, 'stroke="none"');
+add('robot', 'top', [
+  ['bulb', 'Bright idea', 25, `<g class="i-core">${pic(['.YYY.', 'YYWYY', 'YYYWY', '.YYY.', '.SSS.', '..S..'], 100, 46, 8)}</g>`],
+  ['mohawk', 'Cable mohawk', 30, pic(['...G...', '.G.GG.G', '.GGGGGG', 'GGGGGGG', 'CCCCCCC'], 100, 45, 8)],
+  ['party8', 'Party cone', 15, pic(['...Y...', '..PPP..', '..BBB..', '.PPPPP.', 'BBBBBBB'], 100, 44, 8)],
+  ['wiz8', 'Pixel wizard', 40, pic(['....BB.', '...BBB.', '..BYBB.', '..BBBB.', '.BBBYBB', 'DDDDDDDDD'.slice(0, 7)], 100, 46, 9)],
+  ['duck8', 'Rubber duck', 45, pic(['.YYY...', '.YKYOO.', '.YYY...', 'YYYYYYY', 'YYYYYYY', '.YYYYY.'], 100, 44, 8)] ]);
+add('robot', 'chest', [
+  ['smile', 'Smiley', 15, pic(['.YYYY.', 'YKYYKY', 'YYYYYY', 'YKYYKY', 'YYKKYY', '.YYYY.'], 100, 191, 6)],
+  ['bow8', 'Pixel bow tie', 20, pic(['RR...RR', 'RRRYRRR', 'RRRYRRR', 'RR...RR'], 100, 174, 7)],
+  ['slot', 'Coin slot', 30, `<path d="${px(80, 154, 40, 40, 5)}" fill="#ff5d73" stroke="${K}" stroke-width="4"/><rect x="96" y="160" width="8" height="18" fill="${K}"/><g class="i-coin"><rect x="97.5" y="150" width="5" height="16" fill="#ffc53d"/></g><rect x="87" y="183" width="26" height="6" fill="#ffc53d"/>`] ]);
+add('robot', 'back', [
+  ['cape8', 'Pixel cape', 35, `<path d="M58 140H142V154H154V176H166V212H150V204H134V212H118V204H100H82V212H66V204H50V212H34V176H46V154H58Z" fill="#7b4bd1" stroke="${K}" stroke-width="4"/><path d="M42 180h10v24H42zM148 180h10v24h-10z" fill="#a983f0"/>`],
+  ['cell', 'Giant battery', 40, `<rect x="152" y="112" width="20" height="10" fill="#a9bddb" stroke="${K}" stroke-width="4"/><path d="${px(142, 120, 42, 78, 6)}" fill="#46568f" stroke="${K}" stroke-width="4"/>${[0, 1, 2, 3].map((i) => `<rect class="cell" style="--i:${3 - i}" x="153" y="${130 + i * 16}" width="22" height="11"/>`).join('')}`],
+  ['solar', 'Solar panels', 50, mirror(`<rect x="36" y="160" width="26" height="8" fill="#a9bddb" stroke="${K}" stroke-width="3.5"/><path d="${px(-14, 134, 54, 60, 5)}" fill="#2f6fd0" stroke="${K}" stroke-width="4"/><path d="M4 137V191M22 137V191M-11 154H37M-11 174H37" stroke="#8fe8ff" stroke-width="3"/>`)] ]);
+SHOPS.robot.slots.splice(3, 0, { id: 'buddy', name: 'Buddies', at: 'buddy', items: [
+  ['pup', 'Bit the pup', 40, `<g>${pic(['D....D..', 'SSSSSS..', 'SCSSCS.S', 'SSKKSSSS', '.SSSSSS.', '.S.S.S.S'], 180, 228, 6)}</g>`],
+  ['drone', 'Buzz the drone', 40, `<g class="i-fly">${pic(['WWW..WWW', '.S....S.', '.SSSSSS.', '.SCSSCS.', '..SSSS..', '...RR...'], 16, 58, 6)}</g>`],
+  ['ufo', 'Tiny saucer', 50, `<g class="i-fly">${pic(['...CCC...', '..CWCCC..', '.PPPPPPP.', 'PYPPYPPYP', '..PPPPP..'], 16, 52, 6)}</g>`],
+  ['mini', 'Mini me', 60, pic(['..R..R..', '.WWWWWW.', '.WKKKKW.', '.WGKKGW.', '.WWWWWW.', 'S.BBBB.S', '..B..B..'], 182, 228, 6)] ] });
+add('robot', 'gadget', [
+  ['pad', 'Game pad', 25, `<path d="M62 160H138V166H144V192H130V186H70V192H56V166H62Z" fill="#eef4ff" stroke="${K}" stroke-width="4"/><path d="M72 166h7v7h7v7h-7v7h-7v-7h-7v-7h7z" fill="${K}" transform="translate(3 -3)"/><rect x="112" y="171" width="9" height="9" fill="#ff5d73"/><rect x="125" y="166" width="9" height="9" fill="#5cc8ff"/><rect x="95" y="174" width="12" height="4" fill="#46568f"/>`],
+  ['keys', 'Synth', 35, `<path d="${px(54, 158, 92, 34, 5)}" fill="#ff8fc0" stroke="${K}" stroke-width="4"/><rect x="61" y="172" width="78" height="16" fill="#fff"/>${[70, 80, 95, 105, 115, 129].map((x) => `<rect x="${x}" y="172" width="5" height="10" fill="${K}"/>`).join('')}<path d="M64 164h8M78 164h8M92 164h8" stroke="#ffc53d" stroke-width="5"/>`] ]);
+add('robot', 'led', [['aqua', 'Aqua', 15, '#5ff0d0'], ['coral', 'Coral', 15, '#ff9d86']]); add('robot', 'paint', [['lilac', 'Lilac', 20, '#cdb4ff'], ['cherry', 'Cherry', 30, '#e8596e'], ['snow', 'Snow', 25, '#f6f9ff']]);
+
+const strap = (c, h) => `<path d="M52 146Q100 168 148 146" fill="none" stroke-width="13"/><path d="M52 146Q100 168 148 146" fill="none" stroke="${c}" stroke-width="7"/>${h}`;
+add('trail', 'top', [
+  ['berryh', 'Strawberry cap', 20, soft('<path d="M54 46Q54 16 100 8Q146 16 146 46Q100 62 54 46Z" fill="#f0525f"/><path d="M72 34l2 5M92 26l1 5M112 30l1 5M130 38l-1 5M84 45l1 4M106 44l1 4" stroke="#ffe9a8" stroke-width="4"/><path d="M100 14L74 22Q80 8 90 6Q88-4 100-8Q112-4 110 6Q120 8 126 22Z" fill="#6fbf5a"/>')],
+  ['straw', 'Straw hat', 20, soft('<ellipse cx="100" cy="46" rx="76" ry="14" fill="#f3cf77"/><path d="M62 44Q60 8 100 8Q140 8 138 44Q100 56 62 44Z" fill="#f3cf77"/><path d="M62 34Q100 48 138 34L138 44Q100 56 62 44Z" fill="#12939a"/><path d="M76 16Q100 24 124 16M68 26Q100 36 132 26" fill="none" stroke-width="2.4" opacity=".4"/>') + soft(leaf(128, 38, -60, .8))],
+  ['shellh', 'Spiral shell', 30, soft('<path d="M62 48Q56 4 100 2Q144 4 142 40Q142 54 128 54H70Q62 54 62 48Z" fill="#ffb38a"/><path d="M100 30q0-10 11-10q15 2 13 17q-4 14-22 14q-25-3-23-24q4-20 25-20" fill="none" stroke-width="5"/>')],
+  ['hive', 'Honey hive', 40, soft('<path d="M58 50Q58 38 66 36Q62 24 74 20Q72 8 86 6Q100-6 114 6Q128 8 126 20Q138 24 134 36Q142 38 142 50Q100 62 58 50Z" fill="#ffc94d"/><path d="M66 36Q100 46 134 36M74 20Q100 30 126 20" fill="none" stroke-width="3"/><path d="M92 56V44a8 8 0 0 1 16 0v12Z" fill="#7a4a2b"/>')],
+  ['tulip', 'Tulip bonnet', 30, soft('<path d="M54 52Q48 18 66 4Q78 12 84 20Q88 2 100-8Q112 2 116 20Q122 12 134 4Q152 18 146 52Q100 64 54 52Z" fill="#ff8fb5"/><path d="M84 20Q82 40 88 56M116 20Q118 40 112 56" fill="none" stroke-width="3" opacity=".6"/>')] ]);
+add('trail', 'neck', [
+  ['tie', 'Moss bow tie', 15, soft('<path d="M100 160L70 144Q62 160 70 178Z" fill="#6fb857"/><path d="M100 160L130 144Q138 160 130 178Z" fill="#6fb857"/>' + dot(100, 160, 8, '#a5e08a'))],
+  ['medal', 'Trail medal', 35, soft(strap('#f0604f', `<path d="M90 158L84 176H116L110 158Z" fill="#fff"/>${dot(100, 182, 15, '#ffd95e')}<path d="M100 173l3 6 6 1-5 4 1 7-5-3-5 3 1-7-5-4 6-1z" fill="#fff" stroke-width="2"/>`))],
+  ['bandana', 'Dotted bandana', 20, soft('<path d="M50 144Q100 162 150 144Q142 160 122 168L100 196L78 168Q58 160 50 144Z" fill="#5b8bd9"/><path d="M80 160h.1M100 164h.1M120 160h.1M91 175h.1M109 175h.1" stroke="#fff" stroke-width="6"/>')] ]);
+add('trail', 'back', [
+  ['brolly', 'Leaf umbrella', 35, soft('<path d="M164 196V84" stroke-width="10"/><path d="M164 196V84" stroke="#b07a48" stroke-width="4"/><path d="M108 92Q112 48 164 44Q216 48 220 92Q206 82 192 92Q178 82 164 92Q150 82 136 92Q122 82 108 92Z" fill="#7ccf68"/><path d="M164 46V90M164 46Q138 60 136 90M164 46Q190 60 192 90" fill="none" stroke="#3f8f49" stroke-width="2.6"/>')],
+  ['kite', 'Diamond kite', 40, `<g class="i-fly">${soft('<path d="M8 96Q30 130 60 150" fill="none" stroke-width="2.6"/><path d="M4 10L34 46L6 94L-22 48Z" fill="#ff8f6b"/><path d="M4 10V94M-22 48L34 46" stroke-width="2.6"/><path d="M4 10L34 46H4Z" fill="#ffd95e" stroke-width="2.6"/>')}</g>`],
+  ['fairy', 'Petal wings', 50, `<g class="i-wing">${mirror(soft('<path d="M78 146Q26 60-10 90Q-20 128 78 156Z" fill="#ffb3cd"/><path d="M78 156Q10 140-4 178Q10 206 80 170Z" fill="#ffd3e2"/><path d="M66 140Q34 104 10 100M66 162Q32 162 14 178" fill="none" stroke="#e5709a" stroke-width="3"/>'))}</g>`] ]);
+add('trail', 'buddy', [
+  ['bee', 'Hum the bee', 40, `<g class="i-fly">${soft('<ellipse cx="14" cy="18" rx="8" ry="12" fill="#dff6ff" transform="rotate(-25 14 18)"/><ellipse cx="30" cy="18" rx="8" ry="12" fill="#dff6ff" transform="rotate(25 30 18)"/><ellipse cx="22" cy="36" rx="20" ry="14" fill="#ffd04d"/><path d="M20 23V49M30 25V47" stroke-width="6"/>' + dot(9, 34, 2.2, E, 'stroke="none"'))}</g>`],
+  ['duck', 'Puddle the duckling', 45, soft('<path d="M156 206Q160 226 180 226Q204 226 204 206Q196 212 188 206Q192 186 176 184Q160 186 162 202Z" fill="#ffe066"/><path d="M164 196L150 200L163 205Z" fill="#ff9148"/><path d="M180 212q8 4 14-2" fill="none" stroke-width="3"/>' + dot(171, 195, 2.4, E, 'stroke="none"'))],
+  ['frog', 'Plop the frog', 45, soft(`${dot(170, 194, 8, '#8fd66f')}${dot(194, 194, 8, '#8fd66f')}<path d="M156 226Q152 198 182 197Q212 198 208 226Z" fill="#8fd66f"/><path d="M172 211q10 7 20 0" fill="none" stroke-width="3"/>${dot(170, 194, 2.6, E, 'stroke="none"')}${dot(194, 194, 2.6, E, 'stroke="none"')}`)] ]);
+add('trail', 'gadget', [
+  ['pie', 'Berry pie', 25, soft('<path d="M62 168H138L128 194H72Z" fill="#a9b7c4"/><path d="M58 168Q60 146 100 146Q140 146 142 168Q134 174 126 168Q117 175 108 168Q100 175 92 168Q83 175 74 168Q66 174 58 168Z" fill="#e9b05e"/><path d="M80 154l8 7M98 151l5 9M116 154l-3 7" stroke="#a83a55" stroke-width="4.5"/>')],
+  ['lute', 'Little drum', 30, soft('<path d="M64 156V186Q100 200 136 186V156Z" fill="#f0604f"/><path d="M64 160L80 190L100 164L120 190L136 160" fill="none" stroke="#ffe9a8" stroke-width="3.4"/><ellipse cx="100" cy="156" rx="36" ry="9" fill="#fff6dc"/>')] ]);
+add('trail', 'paint', [['mint', 'Mint', 20, '#66d3b0'], ['peach', 'Peach', 20, '#ffb08a'], ['lemon', 'Lemon', 25, '#f7cf46'], ['bubble', 'Bubblegum', 30, '#ff8fc8']]);
+
+// The Yard gets new things too: extra hats, and three new kinds
+SHOPS.yard = { title: 'The Yard shop', slots: [
+  { id: 'hat', name: 'Hats', at: 'head', items: [
+    ['chef', 'Chef hat', 25, soft('<path d="M68 46V30Q46 26 52 8Q60-8 78-2Q86-18 104-16Q122-16 126-2Q146-6 150 10Q152 26 132 30V46Q100 56 68 46Z" fill="#fff"/><path d="M68 34Q100 44 132 34M86 6V24M112 4V22" fill="none" stroke-width="2.6" opacity=".5"/>')],
+    ['cowboy', 'Cowboy hat', 30, soft('<path d="M24 34Q34 56 100 54Q166 56 176 34Q150 46 136 42Q136 6 118 4Q108 4 100 12Q92 4 82 4Q64 6 64 42Q50 46 24 34Z" fill="#b9793f"/><path d="M64 34Q100 48 136 34V43Q100 55 64 43Z" fill="#e5486b"/><path d="M100 36l2.6 5.4 6 .6-4.4 4" fill="#ffd95e" stroke-width="2"/>')],
+    ['froggy', 'Frog hood', 35, soft(`${dot(72, 22, 16, '#8fd66f')}${dot(128, 22, 16, '#8fd66f')}<path d="M44 62Q48 22 100 20Q152 22 156 62Q128 44 100 44Q72 44 44 62Z" fill="#8fd66f"/>${dot(72, 20, 8, '#fff', 'stroke-width="2.6"')}${dot(128, 20, 8, '#fff', 'stroke-width="2.6"')}${dot(73, 21, 3.4, E, 'stroke="none"')}${dot(127, 21, 3.4, E, 'stroke="none"')}<path d="M90 33q10 6 20 0" fill="none" stroke-width="3"/>`)],
+    ['cake', 'Birthday cake', 45, soft('<path d="M60 22H140V48Q100 58 60 48Z" fill="#ffe2b8"/><path d="M58 24Q58 8 100 8Q142 8 142 24V32Q134 40 126 32Q118 42 110 32Q100 42 90 32Q82 42 74 32Q66 40 58 32Z" fill="#ff9ec4"/><path d="M80 9V-8M100 7V-10M120 9V-8" stroke="#5cbcf5" stroke-width="7"/><path d="M80-14v-3M100-16v-3M120-14v-3" stroke="#ffb21e" stroke-width="7"/>')],
+    ['pirate', 'Pirate hat', 45, soft('<path d="M36 48Q44 14 70 18Q84-6 100-6Q116-6 130 18Q156 14 164 48Q132 34 100 36Q68 34 36 48Z" fill="#3a3350"/><path d="M40 47Q68 34 100 36Q132 34 160 47" fill="none" stroke="#ffd04d" stroke-width="4"/><path d="M90 24a10 10 0 1 1 20 0l-3 6H93Z" fill="#fff" stroke-width="2.4"/><path d="M96 21h.1M104 21h.1" stroke-width="5"/>')] ] },
+  { id: 'neck', name: 'Neck', at: 'neck', isNew: true, items: [
+    ['wool', 'Striped scarf', 15, soft('<path d="M110 152L128 196L108 200L96 156Z" fill="#5cbcf5"/><path d="M106 172l14-4M110 186l14-4" stroke="#fff" stroke-width="5"/><path d="M58 138Q100 162 142 138L146 154Q100 178 54 154Z" fill="#5cbcf5"/><path d="M74 148l-3 13M92 154l-1 14M110 154l1 14M127 148l3 13" stroke="#fff" stroke-width="5"/>')],
+    ['bowtie', 'Bow tie', 15, soft('<path d="M100 154L74 140Q66 154 74 170Z" fill="#ff5f8f"/><path d="M100 154L126 140Q134 154 126 170Z" fill="#ff5f8f"/>' + dot(100, 154, 7, '#ff9dbb'))],
+    ['pearls', 'Pearl necklace', 30, soft([[66, 146], [76, 153], [88, 158], [100, 160], [112, 158], [124, 153], [134, 146]].map(([x, y]) => dot(x, y, 6.6, '#fffaf0', 'stroke-width="2.6"')).join(''))],
+    ['gold', 'Gold medal', 50, soft('<path d="M76 142L94 172H106L124 142" fill="none" stroke-width="12"/><path d="M76 142L94 172H106L124 142" fill="none" stroke="#5c7cfa" stroke-width="6"/>' + dot(100, 180, 15, '#ffd04d') + '<path d="M97 175l4-3v16" fill="none" stroke-width="3.6"/>')] ] },
+  { id: 'back', name: 'Back', at: 'back', isNew: true, items: [
+    ['bag', 'School bag', 25, soft('<path d="M36 128Q36 116 52 116H148Q164 116 164 128V196Q164 208 150 208H50Q36 208 36 196Z" fill="#ff7a6b"/><path d="M36 150H52M148 150H164M84 116q0-14 16-14t16 14" fill="none"/>')],
+    ['angel', 'Angel wings', 45, `<g class="i-wing">${mirror(soft('<path d="M72 146Q50 92 4 92Q-12 98-2 112Q-14 118 0 130Q-6 140 10 146Q8 158 24 160Q30 176 74 166Z" fill="#fff"/><path d="M-2 112Q24 108 40 122M0 130Q24 126 42 138M10 146Q28 144 46 152" fill="none" stroke-width="2.6" opacity=".55"/>'))}</g>`],
+    ['flutter', 'Butterfly wings', 45, `<g class="i-wing">${mirror(soft('<path d="M76 148Q34 74-4 88Q-18 134 76 160Z" fill="#a983f0"/><path d="M76 160Q14 152 6 188Q26 214 80 172Z" fill="#ff9ec4"/>' + dot(20, 112, 9, '#ffe066', 'stroke-width="2.6"') + dot(32, 186, 6, '#fff', 'stroke-width="2.6"')))}</g>`],
+    ['balloons', 'Balloons', 40, `<g class="i-fly">${soft('<path d="M150 170Q170 120 168 66M150 170Q196 130 198 90M150 170Q150 110 140 40" fill="none" stroke-width="2.6"/><ellipse cx="140" cy="16" rx="19" ry="24" fill="#5cbcf5"/><ellipse cx="172" cy="40" rx="19" ry="24" fill="#ff7a9f"/><ellipse cx="202" cy="66" rx="19" ry="24" fill="#ffd04d"/><path d="M132 6q3-6 8-6M164 30q3-6 8-6M194 56q3-6 8-6" fill="none" stroke="#fff" stroke-width="4"/>')}</g>`] ] },
+  { id: 'buddy', name: 'Buddies', at: 'buddy', isNew: true, items: [
+    ['chick', 'Peep the chick', 40, soft(`<path d="M178 192q-3-9 4-13" fill="none"/>${dot(182, 209, 18, '#ffe066')}<path d="M178 211h9l-4.5 6Z" fill="#ff9148" stroke-width="2.6"/><path d="M165 211q-7 2-6 9M199 211q7 2 6 9" fill="none"/>${eyes2(182, 205, 7, 2.4)}`)],
+    ['kitty', 'Bean the kitten', 50, soft(`<path d="M202 222q14-6 8-22" fill="none" stroke-width="10"/><path d="M202 222q14-6 8-22" fill="none" stroke="#b9b4c6" stroke-width="4"/><path d="M157 212Q155 194 162 182L173 190H191L202 182Q209 194 207 212Q205 228 182 228Q159 228 157 212Z" fill="#c9c3d8"/><path d="M170 218q12 9 24 0" fill="none" stroke="#fff" stroke-width="5" opacity=".0"/>${eyes2(182, 205, 8, 2.6)}<path d="M178 212q2 3 4 0q2 3 4 0" fill="none" stroke-width="2.6"/>`)],
+    ['bowl', 'Goldie in a bowl', 45, soft('<path d="M164 190H200Q214 204 206 220Q202 228 192 228H172Q162 228 158 220Q150 204 164 190Z" fill="#dff6ff"/><path d="M156 204Q182 210 208 204Q210 214 206 220Q202 228 192 228H172Q162 228 158 220Q154 212 156 204Z" fill="#8fd3f5" stroke="none"/><g class="i-swim"><path d="M190 216l9-6v12Z" fill="#ff9148" stroke-width="2.4"/><ellipse cx="182" cy="216" rx="10" ry="6.5" fill="#ff9148" stroke-width="2.4"/></g><path d="M164 190H200" stroke-width="5"/>')],
+    ['flit', 'Flit the butterfly', 40, `<g class="i-fly">${soft('<path d="M22 34Q8 10-4 20Q-8 34 22 38Q-2 40 4 54Q16 58 22 38Z" fill="#7fb4ff"/><path d="M22 34Q36 10 48 20Q52 34 22 38Q46 40 40 54Q28 58 22 38Z" fill="#7fb4ff"/><path d="M22 26V52" stroke-width="6"/><path d="M22 26q-4-8-9-9M22 26q4-8 9-9" fill="none" stroke-width="2.4"/>')}</g>`] ] },
+] };
+SHOPS.yard.slots.splice(1, 0, { id: 'outfit', name: 'Clothes', items: [] }); SHOPS.yard.slots.push({ id: 'laptop', name: 'Laptops', items: [] });
 const wearOf = (p) => ((p.wear ||= { yard: { hat: 'none', outfit: 'own', laptop: 'default' }, robot: {}, trail: {} })[world]);
 // Items are drawn on after the body, so a world only needs a list and these few places to hang things.
 function wearItems(p) {
   const pet = p.pet, all = pet.querySelector('.all'), w = wearOf(p); all.querySelectorAll('.item').forEach((e) => e.remove());
   const hang = (html, at, slot) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', `item at-${slot.at}`); g.append(...parse(html)); at(g); };
   ['ledc', 'metal', 'own'].forEach((v) => pet.style.removeProperty(`--${v}`)); pet.style.setProperty('--own', p.look.dress);
-  const own = all.querySelector(':scope > .cr'), PLACE = { head: (g) => pet.querySelector('.head').append(g), back: (g) => all.prepend(g), chest: (g) => own.after(g), neck: (g) => own.after(g), buddy: (g) => all.append(g), gadget: (g) => pet.querySelector('.p-run').append(g) };
+  const own = all.querySelector(':scope > .cr') || all.querySelector(':scope > .of-cape-clasp'), PLACE = { head: (g) => pet.querySelector('.head').append(g), back: (g) => all.prepend(g), chest: (g) => own.after(g), neck: (g) => own.after(g), buddy: (g) => all.append(g), gadget: (g) => pet.querySelector('.p-run').append(g) };
   for (const slot of SHOPS[world].slots) { const it = slot.items.find((i) => i[0] === w[slot.id]); if (!it) continue; if (slot.color) pet.style.setProperty(slot.color, it[3]); else hang(it[3], PLACE[slot.at], slot); }
   pet.toggleAttribute('data-chest', !!w.chest); pet.toggleAttribute('data-gadget', !!w.gadget); pet.toggleAttribute('data-back', !!w.back);
 }
 function dress(p) {
   const w = wearOf(p);
-  if (world === 'yard') { p.pet.dataset.hat = w.hat; p.pet.dataset.outfit = w.outfit === 'own' ? (p.look.boy ? 'tee' : 'dress') : w.outfit; p.pet.dataset.laptop = w.laptop; return; }
+  if (world === 'yard') { wearItems(p); p.pet.dataset.hat = WARDROBE.hat.some(([id]) => id === w.hat) ? w.hat : 'none'; p.pet.dataset.outfit = w.outfit === 'own' ? (p.look.boy ? 'tee' : 'dress') : w.outfit; p.pet.dataset.laptop = w.laptop; return; }
   p.pet.dataset.hat = 'none'; p.pet.dataset.outfit = 'none'; wearItems(p);
 }
 const tabOf = {};
 function tray() {
   const t = $('tray'); if (t.hidden) return;
-  const yard = world === 'yard', slots = yard ? YARD_SLOTS : SHOPS[world].slots, slot = slots.find((s) => s.id === tabOf[world]) || slots[0], w = wearOf(selected);
-  t.innerHTML = `<h3>${yard ? 'The Yard shop' : SHOPS[world].title}</h3><p>For ${selected.name}. Click another pal to dress it.</p><div class="tabs"></div><div class="g"></div>`;
-  for (const s of slots) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: s.name, className: s === slot ? 'on' : '' }); b.dataset.tab = s.id; b.onclick = () => { tabOf[world] = s.id; tray(); $('tray').querySelector(`[data-tab="${s.id}"]`).focus(); }; t.querySelector('.tabs').append(b); }
-  const list = yard ? WARDROBE[slot.id].map(([id, e, name]) => ({ id, name, html: `<span>${e}</span>` })) : [{ id: undefined, name: 'Nothing', html: '<span>🚫</span>' }, ...slot.items.map(([id, name, price, d]) => ({ id, name, price, html: slot.color ? `<i style="background:${d}"></i>` : `<svg>${d}</svg>` }))];
+  const yard = world === 'yard', slots = SHOPS[world].slots, slot = slots.find((s) => s.id === tabOf[world]) || slots[0], w = wearOf(selected);
+  t.innerHTML = `<h3>${SHOPS[world].title}</h3><p>For ${selected.name}. Click another pal to dress it.</p><div class="tabs"></div><div class="g"></div>`;
+  for (const s of slots) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: s.name + (s.isNew ? ' ✨' : ''), className: s === slot ? 'on' : '' }); b.dataset.tab = s.id; b.onclick = () => { tabOf[world] = s.id; tray(); $('tray').querySelector(`[data-tab="${s.id}"]`).focus(); }; t.querySelector('.tabs').append(b); }
+  const list = [...(WARDROBE[slot.id] && yard ? WARDROBE[slot.id].map(([id, e, name]) => ({ id, name, html: `<span>${e}</span>` })) : [{ id: undefined, name: 'Nothing', html: '<span>🚫</span>' }]), ...slot.items.map(([id, name, price, d]) => ({ id, name, price, html: slot.color ? `<i style="background:${d}"></i>` : `<svg>${d}</svg>` }))];
   for (const it of list) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: w[slot.id] === it.id ? 'on' : '', innerHTML: `${it.html}<small>${it.name}</small>${it.price ? `<em>🪙 ${it.price}</em>` : ''}` }); b.dataset.item = `${slot.id}:${it.id}`;
     b.onclick = () => { w[slot.id] = it.id; dress(selected); if (['gadget', 'laptop'].includes(slot.id)) setState(selected, 'run'); tray(); $('tray').querySelector(`[data-item="${slot.id}:${it.id}"]`).focus(); selected.pet.animate([{ transform: 'none' }, { transform: 'translateY(-16px)' }, { transform: 'none' }], { duration: calm.matches ? 0 : 340, easing: 'ease-out' }); };
@@ -663,7 +840,7 @@ $('gate').onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
 
 const q = new URLSearchParams(location.hash.slice(1));
 if (q.has('sheet')) {   // every item of a world on different pals, to check how things fit
-  world = q.get('sheet'); document.body.dataset.world = world; const list = SHOPS[world].slots.flatMap((s) => s.items.map((it) => [s.id, it[0]])), kinds = world === 'robot' ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+  world = q.get('sheet'); document.body.dataset.world = world; const list = SHOPS[world].slots.flatMap((s) => s.items.map((it) => [s.id, it[0]])), kinds = world !== 'trail' ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
   document.body.innerHTML = `<div style="position:fixed;inset:0;background:#cfe3ea;display:grid;grid-template-columns:repeat(${list.length},1fr);gap:14px 6px;padding:24px 10px" id="g"></div>`;
   for (const n of kinds) for (const [slot, id] of list) { const e = document.createElement('div'); $('g').append(e); drawPet(e, PALS[n].look, n, world, slot === 'gadget' ? 'run' : 'idle'); wearItems({ pet: e, look: PALS[n].look, wear: { [world]: { [slot]: id } } }); }
   throw 'sheet';
@@ -671,7 +848,9 @@ if (q.has('sheet')) {   // every item of a world on different pals, to check how
 enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); show(q.get('state') in SHOW ? q.get('state') : 'mixed'); mark();
 // some pals already wear something, so the shops are easy to notice
 const START = [[{ top: 'propeller', chest: 'bars' }, { top: 'acorn', back: 'pack', gadget: 'map' }], [{ led: 'pink', back: 'wings' }, { neck: 'scarf' }], [{ paint: 'gold', chest: 'core' }, { top: 'bloom', buddy: 'lady' }], [{ top: 'siren', back: 'jet' }, { neck: 'bell', back: 'leafw' }], [{}, { buddy: 'snail' }], [{ top: 'pot', back: 'key' }, { top: 'nest' }]];
-PALS.forEach((p, i) => { wearOf(p); p.wear.robot = START[i][0]; p.wear.trail = START[i][1]; dress(p); });
+PALS.forEach((p, i) => { wearOf(p); p.wear.robot = START[i][0]; p.wear.trail = START[i][1]; Object.assign(p.wear.yard, [{ hat: 'chef' }, { back: 'flutter' }, { neck: 'pearls', buddy: 'chick' }, { neck: 'wool' }, {}, { hat: 'cowboy', buddy: 'kitty' }][i]); dress(p); });
+for (const t of ['meadow', 'night', 'beach', 'autumn']) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t[0].toUpperCase() + t.slice(1), className: t === (q.get('theme') || 'meadow') ? 'on' : '' }); b.onclick = () => { document.body.dataset.theme = t; [...$('themes').children].forEach((c) => c.classList.toggle('on', c === b)); spiral(); }; $('themes').append(b); }
+if (q.has('theme')) document.body.dataset.theme = q.get('theme');
 if (q.has('tab')) { tabOf[world] = q.get('tab'); openTray(true); }
 if (q.has('portal')) open(); if (q.has('hover')) $('logo').focus({ focusVisible: true }); if (q.has('message')) message(PALS[0], PALS[5]);
 </script>
