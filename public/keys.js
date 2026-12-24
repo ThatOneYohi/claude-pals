@@ -37,7 +37,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   const side = () => [$('logpanel'), $('shop'), $('managerPanel')].filter(seen);
   const closeSide = (at) => {                                                  // the one you are in, else any
     const open = side(), p = open.find((x) => x.contains(at)) || open[0]; if (!p) return false;
-    if (p === $('managerPanel')) manager.close(); else { p.hidden = true; toPal(); }
+    if (p === $('managerPanel')) manager.close(); else { const at = p === $('shop') && p.getAttribute('aria-label') === 'Shop' && [$('shopfront'), $('shopBtn')].find(seen); p.hidden = true; goTo(at) || toPal(); }   // (Dress up goes back to the pal)
     return true;
   };
 
@@ -68,6 +68,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     const inText = a.tagName === 'INPUT' || a.tagName === 'TEXTAREA', m = menu();
     const leavesText = () => !flat && (a.tagName === 'INPUT' || (up ? a.selectionStart === 0 : a.selectionEnd === a.value.length));
     if (m) { if (inText && flat) return false; goTo(m.el.contains(a) ? near(a, all(m.el), key) : all(m.el)[0]); return true; }
+    if (seen($('shop')) && (a === document.body || a.id === 'shopfront' || a.id === 'shopBtn')) return goTo($('items').querySelector('.item.on, .item'));   // you opened it with the mouse
     const panel = a.closest('.panel');
     if (panel) {
       if (down && lists(a)) return false;
@@ -112,11 +113,14 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || wheel.isOpen() || body.classList.contains('touring')) return;
     const a = document.activeElement, typing = isTyping(a), p = palOf(a), mine = () => { useKeys(); e.preventDefault(); e.stopImmediatePropagation(); hint(); };
-    if (e.key === 'Tab') { if (!e.shiftKey && p && side().length) { goTo(all(side()[0], '#entries, .item.on, .item')[0] || all(side()[0])[0]); return mine(); } useKeys(); return; }
+    if (e.key === 'Tab') {
+      if (a === prompt && $('suggest').hidden && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { wide.set(!wide.on()); return mine(); }   // (Shift+Tab still leaves the box)
+      if (!e.shiftKey && p && side().length) { goTo(all(side()[0], '#entries, .item.on, .item')[0] || all(side()[0])[0]); return mine(); }
+      useKeys(); return;
+    }
     if (e.metaKey || e.ctrlKey) return;
     if (/^Arrow/.test(e.key)) {
-      if (e.shiftKey) return;
-      if (e.altKey) { if (a !== prompt || !/Up|Down/.test(e.key)) return; wide.set(e.key === 'ArrowUp'); return mine(); }
+      if (e.shiftKey || e.altKey) return;
       if (arrow(e, a, e.key)) mine();
       return;
     }
@@ -155,13 +159,13 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     }, four = ['←', '↑', '→', '↓'];
     if (!pals().length) return say();
     if (wheel.isOpen()) return say([four, 'aim'], [['⏎'], 'do it'], [['a…'], 'just type'], [['esc'], 'close']);
-    if (wide.on()) return say([['⏎'], 'send'], [['esc'], 'make it small']);
+    if (wide.on()) return say([['⏎'], 'send'], [['tab'], 'make it small']);
     if (!kb()) return say([['↑'], 'to the pals']);
     if (menu()) return say([['↑', '↓'], 'choose'], [['⏎'], 'do it'], [['esc'], 'close']);
     if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
     if (a.closest('.panel')) return say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'close']);
     if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
-    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['alt', '↑'], 'bigger']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], isNew() ? 'folder' : 'Manager, Shop']);
+    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['tab'], 'bigger']) : say([['tab'], 'bigger'], [['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], isNew() ? 'folder' : 'Manager, Shop']);
     say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
   }
   for (const ev of ['keyup', 'input', 'pointerup']) document.addEventListener(ev, () => hint());
@@ -171,7 +175,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     [[['←', '↑', '→', '↓'], 'Go to what is there'], [['⏎'], 'Open it or do it'], [['esc'], 'Close, back to the pal'], [['a…'], 'Just type: it goes to the pal you picked']],
     'On a pal', [[['⏎'], 'Its wheel'], [['space'], 'A quick look at its Log'], [['1', '–', '9'], 'Jump to that pal'], [['↑'], 'Its question, if it asks one'], [['↓'], 'Its Stop or Give vacation button, then the message box']],
     'In the wheel', [[['1', '–', '8'], 'Do that action right away'], [['0'], 'Pet it']],
-    'In the message box', [[['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'], [['↓'], 'Folder, Manager and Shop'], [['alt', '⏎'], 'A new line'], [['shift', '⏎'], 'Send it to a new pal'], [['ctrl', '⏎'], 'Send now'], [['alt', '↑'], 'Bigger writing view'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
+    'In the message box', [[['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'], [['↓'], 'Folder, Manager and Shop'], [['alt', '⏎'], 'A new line'], [['shift', '⏎'], 'Send it to a new pal'], [['ctrl', '⏎'], 'Send now'], [['tab'], 'Bigger writing view, and small again'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
   ];
   function help(open = card.hidden) {
     const inside = card.contains(document.activeElement); card.hidden = !open;
