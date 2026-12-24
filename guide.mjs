@@ -19,7 +19,7 @@ export const TOUR = [
   { at: '#infoBtn', text: "**🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click, and it comes back refreshed." },
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
   { text: "Pals can **help each other**: tell one to ask another by name, and a **paper plane** flies over. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
-  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire.' },
+  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. Under **📏 Standards** you write how you expect your pals to work.' },
   { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
@@ -69,11 +69,12 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
 
 ## 👉 The manager
-- Not sure who should do a job? Click the **pointing hand** in the bottom left corner (in a small window: the **👉 Manager** button), or type \`/manager\` and the job.
+- Not sure who should do a job? Click the **pointing hand** in the bottom left corner (in a small window: the **👉 Manager** button) and pick **🤝 Hire**, or type \`/manager\` and the job.
 - It looks at the job and the folder, checks online how experts do this kind of work, and proposes **one to three pals**. Each one says what it would do, why, and which **model** and effort it uses. More 💸 means a more expensive model.
 - Open **See or change the prompt** to read exactly what the pal will be told. You can edit it, and change the model and effort.
 - Press **🤝 Hire** on the one you like. It hops into the yard and starts right away. Nobody is hired without you.
-- You can close the panel while it looks: a number on the hand tells you when it is done.
+- You can close the panel while it looks: a number on the hand tells you when it is done. Click the hand and **🤝 Hire** to get back to it.
+- **📏 Standards**, in the same menu, is where you write how you expect your pals to behave, sorted by **subject**. **👥 everyone** is for all pals. Add your own, like \`dev\` ("check sources against the standards from X") or \`qa\` ("follow the methodologies in Y"). The manager reads them before every new search and gives each candidate the ones that match its work, with the real tool names. Each card then lists **📏 From your standards**: what the manager says it took, and what it left out. Press **💾 Save** (or ⌘/Ctrl+Enter) for each subject. You get up to 12 subjects of your own, 4,000 characters each.
 - The search itself uses a small amount of your Claude plan. The panel shows how much, at API prices.
 
 ## 🪪 Information card

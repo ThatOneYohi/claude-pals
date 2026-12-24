@@ -47,7 +47,7 @@
 <main class="yard" id="yard"></main>
 <button class="shopfront" id="shopfront" type="button" aria-label="Shop" aria-controls="shop"></button>
 
-<button class="manager" id="manager" type="button" aria-label="Manager: find the right pal for a job" aria-controls="managerPanel" aria-expanded="false"></button>
+<button class="manager" id="manager" type="button" aria-label="Manager: hire a pal or set your standards" aria-haspopup="menu" aria-controls="managerPanel" aria-expanded="false"></button>
 <section class="panel managerpanel" id="managerPanel" aria-label="Manager" hidden></section>
 
 <section class="panel shop" id="shop" hidden>
@@ -78,7 +78,7 @@
       <button id="modeContinue" class="on" type="button">Ask <span id="selName">…</span></button>
       <button id="modeNew" type="button">✨ New pal</button>
     </div>
-    <button class="chip" id="managerBtn" type="button" title="Give the manager a job: it finds the right pals for it">👉 Manager</button>
+    <button class="chip" id="managerBtn" type="button" aria-haspopup="menu" title="Hire a pal for a job, or set your standards">👉 Manager</button>
     <span class="grow" id="where"></span>
     <button class="chip" id="notifyBtn" type="button">🔕 Alerts off</button>
     <button class="chip" id="treat" type="button" title="Costs 5 coins">🍰 Treat</button>

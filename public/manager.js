@@ -1,4 +1,5 @@
 // The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply. You hire one.
+// You can also write down your standards, by subject (dev, qa…), which it works into the pals they are about.
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { money } from './info.js';
 
@@ -16,6 +17,19 @@ const HAND = `<svg viewBox="0 0 200 178" aria-hidden="true">
   <g class="mg-sign" stroke="${INK}" stroke-width="3"><rect x="22" y="140" width="132" height="35" rx="13" fill="#fff8ea"/><text x="88" y="165" text-anchor="middle" stroke="none">Manager</text></g>
 </svg><span class="mg-badge" hidden></span>`;
 
+const EXAMPLES = {
+  everyone: `For every pal, whatever its job. For example:
+Name the tools the job needs: not just "you're a senior developer", but "a senior developer expert in …".
+Check your work before saying it is done.`,
+  dev: `For example:
+You're a senior developer expert in … (name the tools this job needs).
+Check sources against the standards from …`,
+  qa: `For example:
+Follow the methodologies in …`,
+};
+const STD_KEY = 'claudePals.standards';
+const subjectName = (n) => n.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 24).trim();
+
 const PRICE = { haiku: '💸', sonnet: '💸💸', opus: '💸💸💸', fable: '💸💸💸💸' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -29,13 +43,102 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, folder, hired }) {
+export function setupManager({ api, toast, folder, hired, menu }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
-  let search = null, draft = { task: '', folder: null };
+  let search = null, draft = { task: '', folder: null }, view = 'hire', opener = hand;
+  // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
+  // Those drafts are kept in the browser, so a reconnect or reload can't lose them.
+  const std = { saved: null, drafts: new Map(), subject: 'everyone', max: 0, most: 0, error: '', saving: false, sure: '', sync() {} };
+  try { std.drafts = new Map(JSON.parse(localStorage.getItem(STD_KEY) || '[]')); } catch {}
+  const keep = (name, text) => {
+    if (text === null) std.drafts.delete(name); else std.drafts.set(name, text);
+    try { if (std.drafts.size) localStorage.setItem(STD_KEY, JSON.stringify([...std.drafts])); else localStorage.removeItem(STD_KEY); } catch {}
+  };
+  const subjects = () => [...new Set(['everyone', ...(std.saved?.keys() ?? []), ...std.drafts.keys()])];
   hand.innerHTML = HAND;
   const badge = hand.querySelector('.mg-badge');
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
-  const show = (open) => { panel.hidden = !open; hand.setAttribute('aria-expanded', String(open)); if (open) { draw(); panel.querySelector('textarea')?.focus(); } };
+  const mark = (inMenu = false) => hand.setAttribute('aria-expanded', String(inMenu || !panel.hidden));
+  const show = (open, what = 'hire') => {
+    view = what; panel.hidden = !open; mark();
+    if (!open) return;
+    draw(); panel.querySelector('textarea')?.focus();
+    if (view === 'standards') load();
+  };
+
+  function received(r) {                                                       // what the server has now
+    Object.assign(std, { saved: new Map(r.subjects.map((s) => [s.name, s.text])), max: r.max, most: r.maxSubjects, error: '' });
+    for (const [name, text] of std.drafts) if (std.saved.get(name) === text) keep(name, null);
+    if (!subjects().includes(std.subject)) std.subject = 'everyone';
+  }
+  async function load() {
+    try { received(await api('/api/manager/standards', {})); }
+    catch (e) { std.error = `Could not load your standards: ${e.message}. Close this and open it again to retry.`; }
+    std.sync();
+  }
+  async function change(body, done) {                                          // saves or removes one subject
+    std.saving = true; std.sync();
+    try {
+      const r = await api('/api/manager/standards', body);
+      done(); received(r);
+    } catch (e) { toast(e.message); }
+    std.saving = false; std.sync();
+  }
+  function save() {
+    const name = std.subject, sent = std.drafts.get(name);
+    if (sent === undefined || std.saving || !std.max || sent.length > std.max) return;
+    change({ subject: name, text: sent }, () => {
+      if (std.drafts.get(name) === sent) keep(name, null);                     // (you may have typed on while it saved)
+      toast(sent.trim() ? '📏 Saved. New searches follow your standards.' : `🧹 Saved. Nothing is added for ${name}.`);
+    });
+  }
+  function standardsView() {
+    const tabs = el('div', { className: 'mg-subjects' }), about = el('small');
+    const name = el('input', { type: 'text', maxLength: 24, placeholder: 'New subject, like dev or qa', ariaLabel: 'New subject' });
+    const box = el('textarea', { className: 'mg-standards', rows: 9 });
+    const error = el('p', { className: 'mg-error' }), count = el('small'), state = el('small', { role: 'status' });
+    const open = (subject) => { Object.assign(std, { subject, sure: '' }); std.sync(); box.focus(); };
+    const add = () => {
+      const n = subjectName(name.value);
+      if (!n) return name.focus();
+      if (!subjects().includes(n)) {
+        if (std.most && subjects().length > std.most) return toast(`That is plenty of subjects (${std.most} at most).`);
+        keep(n, '');
+      }
+      name.value = ''; open(n);
+    };
+    const keepIt = btn('go', '💾 Save', () => { box.focus(); save(); });
+    const undo = btn('chip', '↩︎ Undo changes', () => { keep(std.subject, null); open(std.subject); });
+    const drop = btn('chip', '', () => {                                       // two clicks, so a subject is never lost by accident
+      const n = std.subject, gone = () => { keep(n, null); std.sure = ''; std.subject = 'everyone'; };
+      if (std.sure !== n) { std.sure = n; return std.sync(); }
+      box.focus();
+      if (std.saved?.has(n)) change({ subject: n, remove: true }, gone); else { gone(); std.sync(); }
+    });
+    std.sync = () => {
+      const n = std.subject, changed = std.drafts.has(n), loaded = std.saved !== null, text = std.drafts.get(n) ?? std.saved?.get(n) ?? '';
+      tabs.replaceChildren(...subjects().map((s) => btn(s === n ? 'chip on' : 'chip', `${s === 'everyone' ? '👥 ' : ''}${s}${std.drafts.has(s) ? ' •' : ''}`, () => open(s), { ariaPressed: String(s === n) })));
+      about.textContent = n === 'everyone' ? 'Every pal gets these.' : `Only for pals hired to do ${n} work.`;
+      if (box.value !== text) box.value = text;
+      box.placeholder = EXAMPLES[n] ?? `What do you expect from a ${n} pal?`; box.ariaLabel = `Standards for ${n}`;
+      box.readOnly = !changed && !loaded;                                       // (not before we know what is saved)
+      if (std.max) box.maxLength = std.max;
+      error.hidden = !std.error; error.textContent = std.error;
+      count.textContent = std.max ? `${box.value.length.toLocaleString('en')} / ${std.max.toLocaleString('en')} characters` : '';
+      state.textContent = changed ? '✏️ Not saved yet' : !loaded ? '⏳ Loading…' : text ? '✅ Saved. New searches follow this.' : 'Empty: nothing is added.';
+      keepIt.disabled = !changed || std.saving || !std.max || box.value.length > std.max;
+      undo.hidden = !changed || (n !== 'everyone' && !std.saved?.has(n));
+      drop.hidden = n === 'everyone'; drop.disabled = std.saving || !loaded;
+      drop.textContent = std.sure === n ? `Sure? Delete ${n}` : '🗑️ Delete subject'; drop.classList.toggle('danger', std.sure === n);
+    };
+    box.oninput = () => { std.sure = ''; keep(std.subject, box.value === std.saved?.get(std.subject) ? null : box.value); std.sync(); };
+    box.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } };
+    name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
+    std.sync();
+    return [el('p', { textContent: 'How should the pals I bring you behave? Pick a subject. I read these before every search and work them into the pals they are about.' }), error,
+      tabs, el('div', { className: 'mg-add' }, name, btn('chip', '➕ Add', add)), about, box,
+      el('div', { className: 'mg-foot' }, state, count), el('div', { className: 'mg-foot' }, keepIt, undo, drop)];
+  }
 
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
@@ -49,6 +152,10 @@ export function setupManager({ api, toast, folder, hired }) {
     return [el('p', { className: 'mg-job', textContent: search.task }), el('ul', { className: 'mg-steps' }, ...(search.steps.length ? search.steps : ['🤔 Thinking about the job']).map((t) => el('li', { textContent: t }))),
       btn('chip danger', '✋ Stop', () => { draft = { task: search.task, folder: search.folder }; api('/api/manager/end', {}).catch((e) => toast(e.message)); })];
   }
+  // What the manager says it took from your standards. Nothing when you have none.
+  const applied = (lines) => lines && el('div', { className: 'mg-applied', title: "The manager's own summary. The full prompt is under “See or change the prompt”." },
+    el('b', { textContent: '📏 From your standards' }),
+    lines.length ? el('ul', {}, ...lines.map((t) => el('li', { textContent: t }))) : el('p', { textContent: 'Nothing in them fits this job.' }));
   function candidate(c, i) {
     const brief = el('textarea', { rows: 9, value: c.brief, maxLength: 12000 }), how = el('textarea', { rows: 5, value: c.instructions, maxLength: 6000 });
     const model = select('Model', Object.keys(PRICE), c.model), effort = select('Effort', ['low', 'medium', 'high', 'xhigh', 'max'], c.effort), tags = el('div', { className: 'mg-tags' });
@@ -60,7 +167,7 @@ export function setupManager({ api, toast, folder, hired }) {
       draft = { task: '', folder: null }; show(false); hired(r);
     }));
     return el('article', { className: 'mg-card' }, i === 0 && search.candidates.length > 1 && el('span', { className: 'mg-best', textContent: '⭐ My pick' }), face(c, i), el('h4', { textContent: c.title }), tags,
-      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }),
+      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }), applied(c.applied),
       el('details', {}, el('summary', { textContent: 'See or change the prompt' }), el('label', { className: 'mg-field' }, 'The job', brief), el('label', { className: 'mg-field' }, 'How it works', how), el('div', { className: 'mg-pair' }, model, effort)), hire);
   }
   function readyView() {
@@ -70,19 +177,29 @@ export function setupManager({ api, toast, folder, hired }) {
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
       el('div', { className: 'mg-foot' }, again, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
+  const head = (title) => el('div', { className: 'mg-head' }, el('h3', { textContent: title }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' }));
   function draw() {
+    if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
-    panel.replaceChildren(el('div', { className: 'mg-head' }, el('h3', { textContent: { ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: '👉 Who do we hire?' }[phase] }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' })), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
+    panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
   }
   panel.addEventListener('keydown', (e) => {                                   // keys typed here must never answer a permission card
-    if (e.key === 'Escape') show(false);
+    if (e.key === 'Escape') { show(false); opener.focus({ preventScroll: true }); }
     if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
   });
-  hand.onclick = () => show(panel.hidden);
-  document.getElementById('managerBtn').onclick = hand.onclick;
+  // Clicking the hand (or the Manager button) offers its two things. With the panel open, it closes it.
+  function choose(e) {
+    opener = e.currentTarget;
+    if (!panel.hidden) return show(false);
+    const hire = { busy: 'Still looking: see how it goes', ready: `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
+    mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.drafts.size ? 'You have unsaved changes' : 'What I expect of pals', () => show(true, 'standards')]], () => mark()));
+  }
+  hand.onclick = choose;
+  document.getElementById('managerBtn').onclick = choose;
   return {
     open: () => show(true),
+    unsaved: () => std.drafts.size > 0,
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;
       if (JSON.stringify(s ?? null) === old) return;                           // (a reconnect: keep what you are typing)
@@ -90,8 +207,8 @@ export function setupManager({ api, toast, folder, hired }) {
       if (search?.phase === 'error') draft = { task: search.task, folder: search.folder };
       hand.dataset.state = search?.phase || '';
       badge.hidden = search?.phase !== 'ready'; badge.textContent = search?.candidates?.length || '';
-      if (search?.phase === 'ready' && was === 'busy' && panel.hidden) toast('👉 The manager found someone. Click the hand!');
-      if (!panel.hidden) draw();
+      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast('👉 The manager found someone. Click the hand!');
+      if (!panel.hidden && view === 'hire') draw();                            // (the standards editor is left alone while you type)
     },
   };
 }
