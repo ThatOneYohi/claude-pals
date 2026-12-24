@@ -1,4 +1,5 @@
 // Builds the self-contained mockups: node design/pal-actions/src/build.mjs
+// A finished design: it was built from the app as it was before there were worlds, and no longer builds from today's files. The built pages still work.
 // It copies the real pal art and styles out of public/ and themes/, so the mockups look like the app. No dependencies.
 import { readFileSync as read, writeFileSync } from 'node:fs';
 import path from 'node:path';

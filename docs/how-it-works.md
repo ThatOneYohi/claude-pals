@@ -17,7 +17,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
 - `update.mjs`: asks git if there is a newer version on GitHub, and gets it when you press Update now.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign, `wheel.js` draws the action wheel around a pal or the manager, `keys.js` does everything with the keyboard. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `weather.js` makes up the weather, `shopfront.js` opens the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign, `wheel.js` draws the action wheel around a pal or the manager, `keys.js` does everything with the keyboard, `portal.js` is the portal behind the logo, `away.js` puts up the sign of a pal on vacation. `worlds.js` draws whatever world you are in, from one drawing file per world (`world-yard.js`, `world-robot.js`, `world-trail.js`, `world-bin.js`), and `items.js` lists what each world sells and what a world costs. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task
@@ -53,6 +53,9 @@ Claude reports the tokens and cost of the whole session with every result, also 
 
 ## How a pal burns out
 Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.
+
+## How worlds work
+A world is a set of drawings (`public/world-….js`), a style sheet and a shop list in `items.js`. A theme file says which world it is for with `--world`, so the choice of a theme is also the choice of a world, and the page can switch without a reload. Pals, chats, groups and coins know nothing about worlds: only what a pal wears is kept per world. The server keeps which worlds you own and the last theme you used in each. It takes the coins itself and refuses a world you don't own, so looking around never changes what is saved.
 
 ## Why it is like this
 - **The prompt is sent as JSON on stdin**, so it can never be read as a command-line flag.

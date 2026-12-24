@@ -20,8 +20,8 @@ import trail from './world-trail.js';
 import bin from './world-bin.js';
 
 export const WORLDS = [yard, robot, trail, bin];
-const root = document.documentElement, byId = (id) => WORLDS.find((w) => w.id === id) || yard;
-export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const page = globalThis.document, root = page?.documentElement || { dataset: {} }, byId = (id) => WORLDS.find((w) => w.id === id) || yard;
+export const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false };   // (the tests load this file without a page)
 let now = byId(root.dataset.world), scene = root.dataset.scene || now.scene;
 export const world = () => now, sceneId = () => scene;
 export const plain = (text) => (now.plain ? text.replace(/^[^\p{L}\p{N}*]+/u, '').replace(/\s*\p{Extended_Pictographic}\uFE0F?$/u, '') : text);   // no emoji in a world without them
@@ -70,7 +70,7 @@ export { YARD_HATS };
 export const houseArt = (look) => now.house(look, now.kind?.(Math.max(0, LOOKS.indexOf(look))));
 
 // ---------- the page ----------
-const box = Object.assign(document.createElement('div'), { className: 'scene' }); box.setAttribute('aria-hidden', 'true');
+const box = page && Object.assign(page.createElement('div'), { className: 'scene', ariaHidden: 'true' });
 function build() {
   box.className = `scene ${now.id}w`; box.replaceChildren(); now.build(box);
   document.getElementById('shopfront').innerHTML = now.shop;

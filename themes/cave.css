@@ -23,7 +23,7 @@
   --t-rock: #34467a;
   --soil: #26355f;   /* …and the ground */
   --ground-tile: var(--ground-cave);   /* the ground: morning, blossom, snow or cave */
-  --scene-text: #dff6ff;   /* "Your yard is empty!" */
+  --scene-text: #dff6ff;   /* "Nobody is here yet!" */
 
   /* main colours */
   --accent: #e46bc0;   /* the Go! button, the selected pal */

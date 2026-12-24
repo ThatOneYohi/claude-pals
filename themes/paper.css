@@ -19,7 +19,7 @@
   /* scenery */
   --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
   --sky-cycle: 14%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
-  --scene-text: #5f6269;   /* "Your yard is empty!" */
+  --scene-text: #5f6269;   /* "Nobody is here yet!" */
 
   /* main colours */
   --accent: #2f5bff;   /* the Go! button, the selected pal */

@@ -29,7 +29,7 @@
   --f3: #2a3568;
   --f4: #232d5c;   /* …and its tiles */
   --f5: #39467f;
-  --scene-text: #ffffff;   /* "Your yard is empty!" */
+  --scene-text: #ffffff;   /* "Nobody is here yet!" */
 
   /* main colours */
   --accent: #ff5d73;   /* the Go! button, the selected pal */

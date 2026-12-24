@@ -26,7 +26,7 @@
   --hill-front: #86d65a;
   --hill-edge: #9be36d;   /* the light rim on the front hill */
   --fence: #ffffff;   /* transparent = no fence */
-  --scene-text: #ffffff;   /* "Your yard is empty!" */
+  --scene-text: #ffffff;   /* "Nobody is here yet!" */
   --decor-1: '🌼';   /* the five little things on the grass: any emoji */
   --decor-2: '🌷';
   --decor-3: '🌸';

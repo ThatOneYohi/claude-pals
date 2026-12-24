@@ -23,7 +23,8 @@ export const TOUR = [
   { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
-  { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
+  { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy.' },
+  { at: '#themeMenu', text: '**🎨 Theme** gives your world other colours, and the sky follows the time of day. You can switch the **weather** off there, or add your own theme.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
   { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
@@ -144,21 +145,30 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 ## 🗂️ Groups
 - **🗂️ Group** in a pal's wheel puts it in a group (make one, rename it, change its colour, delete it).
 - **🗂️ Groups** around the manager's hand lists all of them. Click a name there to write to everyone in it.
-- Grouped pals stand together inside a dashed frame with the group's name on top. When they sleep, their houses sit together in a dashed rectangle with the name.
+- Grouped pals stand together in a frame that fits the world, with the group's name on it. When they sleep, their houses sit together in a rectangle with the name.
 - **📣 Write to everyone:** select a pal in a group (or a squad) and pick **📣** with the group's name, next to **Ask**. Your message goes to each of them: who is free starts on it, who is working reads it after the current step. Every one of them uses tokens to read it. Commands like \`/compact\` still go to one pal at a time.
 
 ## 🎩 Shop, coins and treats
 - Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins, in the wheel under **🎈 Fun & more**) and petting cheer up your pals.
 - Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a **🎩** button at the top instead.
 - **🎩 Dress up** in a pal's wheel shows only what you already have.
-- It has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
+- **Every world has its own shop** with its own things to wear, and a pal has one outfit per world. What you bought waits there until you come back.
+- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**. Binary sells only its own.
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
+
+## 🌀 Worlds
+- Click the **Claude Pals** logo: a portal opens to the four worlds. **🐶 The Yard** has cats, dogs, bunnies and bears. **🤖 Robot Arcade** is an old video game. **🌱 Critter Trail** is a path with little creatures. **⬜ Binary** shows only faces, for a calm screen.
+- Your **first world is free**. When you are new you pick it yourself, and you can look at each one first.
+- The other worlds cost 🪙 coins: the first 100, the next 200, the last 400. **Have a look** shows a world for 30 seconds before you decide. What you bought stays yours.
+- Your pals, their work, your coins and your groups are the same in every world. Only the look changes: the pals, their houses, the manager's hand, the shop and how messages fly over.
+- A pal that is on vacation leaves the screen, with a sign in its place that says where it went. In every world it goes somewhere else.
+- With the keyboard: go up to the logo and press Enter, then use the arrows or Tab. Esc closes the portal.
 
 ## 🎨 Themes
 - The **🎨** button at the top changes how the whole page looks.
 - The **sky follows your computer's clock**: sunrise, day, sunset and night, with a sun and a moon. Sunrise and sunset change with the seasons, for the main city of your time zone (or your \`PET_LOCATION\`, see below). In the Night theme it is always night.
 - A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
-- To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
+- To start one, copy the first theme of a world from the \`themes\` folder of the app: \`meadow.css\`, \`city.css\`, \`islands.css\` or \`paper.css\`. It lists every setting.
 
 ## 🎁 Updates
 - When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.

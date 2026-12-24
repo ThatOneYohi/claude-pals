@@ -16,7 +16,7 @@
 
   /* scenery */
   --sky-cycle: 10%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
-  --scene-text: #9aa0ab;   /* "Your yard is empty!" */
+  --scene-text: #9aa0ab;   /* "Nobody is here yet!" */
 
   /* main colours */
   --accent: #7da2ff;   /* the Go! button, the selected pal */
