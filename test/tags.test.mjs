@@ -47,6 +47,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   const msg = JSON.parse(l); if (msg.type !== 'user') return;
   const result = 'got: ' + msg.message.content;
   out({ type: 'user', isReplay: true, message: msg.message });
+  if (msg.message.content === 'wait') return;                                     // busy until the next message
   out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } }); out({ type: 'result', is_error: false, result, num_turns: 1 });
 });
 `;
@@ -76,4 +77,20 @@ test('the note goes to Claude, the Log keeps what you typed', async (t) => {
   const side = await answer(b.petId, 'third');
   assert.match(side, /is a pal/); assert.doesNotMatch(side, /message_pal/);
   assert.deepEqual((await log(b.petId)).filter((e) => e.kind === 'you').map((e) => e.text), [`first @${a.name}`, 'second @front end', `/btw third @${a.name}`]);
+
+  // one message to everyone in the group
+  const all = (body) => post('/api/group/message', { id: g.id, ...body }), c = await post('/api/task', { prompt: 'outsider' });
+  await post('/api/pet-group', { petId: b.petId, groupId: g.id });
+  await post('/api/task', { petId: b.petId, prompt: 'wait' });
+  assert.deepEqual((await all({ prompt: 'new plan' })).sent, [a.petId, b.petId]);
+  for (const [me, other] of [[a, b], [b, a]]) {                                  // one was free, the other busy
+    const got = await answer(me.petId, 'got: new plan');
+    assert.ok(got.includes(`everyone in the group "Front end"`) && got.includes(`${me.name} (you)`) && got.includes(other.name) && got.includes("don't pass it on"));
+    assert.deepEqual((await log(me.petId)).filter((e) => e.group).map((e) => [e.kind, e.text, e.group]), [['you', 'new plan', 'Front end']], 'the Log says who it went to');
+  }
+  assert.ok(!(await log(c.petId)).some((e) => e.text.includes('new plan')), 'nobody else gets it');
+  assert.match((await all({ prompt: '/compact' })).error, /one pal at a time/);
+  assert.match((await all({ prompt: ' ' })).error, /Say something/);
+  assert.match((await post('/api/group/message', { id: 'gone', prompt: 'hi' })).error, /nobody/);
+  assert.deepEqual((await log(a.petId)).filter((e) => e.group).length, 1, 'a refused message reaches nobody');
 });

@@ -178,6 +178,8 @@ button { cursor: pointer; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 20px; padding: 3px; }
 .seg button { border: 0; background: transparent; border-radius: 16px; padding: 3px 12px; font-weight: 600; font-size: 14px; }
 .seg button.on { background: var(--panel); box-shadow: 0 2px 0 rgba(0,0,0,.12); color: var(--accent-2); }
+.seg #modeGroup { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seg #modeGroup[hidden] { display: none; }
+.seg #modeGroup.on { box-shadow: 0 0 0 2px var(--g), 0 2px 0 2px rgba(0,0,0,.12); color: var(--text); }
 .seg button:disabled { opacity: .4; cursor: default; }
 .dock-top .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .chip { border: 0; background: var(--chip); border-radius: 18px; padding: 4px 12px; font-weight: 600; font-size: 14px; }
@@ -259,6 +261,7 @@ button { cursor: pointer; }
 .entry.err { background: var(--bad); }
 .entry.mail { max-width: 90%; border: 2px dashed var(--line); }
 .entry.mail.in { align-self: flex-end; }
+.entry .toall { display: block; font-size: 12px; }
 .entry.mail b { display: block; font-size: 12px; }
 .plane { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 15; filter: drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
 .plane svg { display: block; }
