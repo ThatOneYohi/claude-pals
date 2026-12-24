@@ -3,7 +3,6 @@
   --fur: #fff1dc; --dress: #ff82b8; --hair: #f3c98b;
   --ground: max(46vh, 410px);   /* the top of the back hill: always high enough for the pals' feet (see .yard) */
 }
-@media (max-width: 560px) { :root { --ground: max(46vh, 490px); } }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -50,7 +49,6 @@ button { cursor: pointer; }
 .yard { position: fixed; left: 0; right: 0; bottom: 212px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 16px; z-index: 2;
   /* one row that scrolls sideways when there are more pals than fit; the top padding leaves room for bubbles, hats and helpers, and the strip below the pals is where the scrollbar sits */
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 212px); }
-@media (max-width: 560px) { .yard { bottom: 290px; max-height: calc(100vh - 290px); } }   /* the dock's buttons wrap onto more lines */
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
 .yard > .pet-wrap { flex: none; margin: 0 var(--room, 0px); scroll-margin-inline: var(--room, 0px); }   /* --room: space for its helpers */
 .pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -187,13 +185,8 @@ button { cursor: pointer; }
 .chip.danger { background: var(--bad); }
 .chip[hidden] { display: none; }
 .row { display: flex; align-items: flex-end; gap: 10px; }
-/* the strip along the top edge of the dock: drag it to make the message box bigger (public/app.js) */
-.grip { position: absolute; top: -6px; left: 28px; right: 28px; height: 16px; border: 0; padding: 0; background: none; cursor: ns-resize; touch-action: none; }
-.grip::before { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: var(--line); }
-.grip:hover::before, .grip:focus-visible::before { background: var(--accent-2); }
-/* grows with the text up to 40vh; .sized: the height you dragged it to */
+/* grows with the text up to 40vh; the wide writing view is in wheel.css */
 #prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40vh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: var(--panel); }
-#prompt.sized { max-height: max(49px, calc(100vh - 420px)); }
 #prompt:focus { border-color: var(--accent-2); }
 .go { min-height: 46px; border: 0; border-radius: 22px; padding: 0 24px; font-weight: 700; font-size: 17px; color: var(--on-accent); background: linear-gradient(var(--accent-light), var(--accent)); box-shadow: 0 5px 0 var(--accent-dark); }
 .go:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
@@ -206,7 +199,7 @@ button { cursor: pointer; }
 .pet-wrap.asking .bubble { display: none; }
 .askdock { position: fixed; top: 84px; right: 18px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 250px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; z-index: 9; padding: 4px; pointer-events: none; }
 .askdock > * { pointer-events: auto; }
-@media (max-width: 900px) { .askdock { right: 50%; transform: translateX(50%); } }
+@media (max-width: 900px) { .askdock { top: 108px; right: 50%; transform: translateX(50%); } .panel.log { top: 108px; } }   /* (the header has two rows there) */
 .askcard { cursor: default; user-select: text; background: var(--panel); border: 3px solid var(--ink); border-left-width: 9px; border-left-color: #ffc94d; border-radius: 22px; padding: 10px 12px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.14), 0 14px 30px var(--shadow); animation: cardin .35s cubic-bezier(.3,1.6,.5,1) both; transform-origin: top right; }
 @keyframes cardin { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .ask-title { font-weight: 700; font-size: 15px; line-height: 1.25; margin-bottom: 6px; }
@@ -280,6 +273,7 @@ button { cursor: pointer; }
 .empty small { display: block; font-size: 15px; font-weight: 500; opacity: .95; }
 
 @media (max-width: 640px) { .logo { font-size: 28px; } .bar { width: 70px; } .stats { padding: 6px 10px; gap: 6px; } }
+@media (max-width: 480px) { .logo { font-size: 20px; -webkit-text-stroke-width: 5px; white-space: nowrap; } .hud { left: 12px; right: 10px; gap: 6px; } .bar { width: 38px; } .stats { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; animation-iteration-count: 1 !important; } .cloud { animation: none !important; } }
 
 /* ---------- species touches & extra hats ---------- */
@@ -323,7 +317,7 @@ button { cursor: pointer; }
 .go.now { background: linear-gradient(#ffd45f, #ffb21e); box-shadow: 0 5px 0 #d48a00; color: var(--ink); padding: 0 16px; font-size: 15px; white-space: nowrap; }
 .go.now:active { box-shadow: 0 2px 0 #d48a00; }
 .hint { margin-top: 6px; font-size: 12px; color: var(--text-dim); }
-.chip.on { background: var(--good); }
+.chip.on, .hudbtn.on { background: var(--good); }
 
 /* ---------- multiple-choice question card ---------- */
 .qcard { max-height: min(70vh, 560px); overflow-y: auto; }
@@ -351,7 +345,7 @@ button { cursor: pointer; }
 
 /* ---------- Markdown in a pal's messages ---------- */
 .loghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.loghead h3 { margin: 0; }
+.loghead h3 { margin: 0; flex: 1; min-width: 0; }
 .log { transition: width .2s; }
 .log.wide { width: min(860px, calc(100vw - 36px)); }
 .entry.md { white-space: normal; line-height: 1.4; }
@@ -457,7 +451,7 @@ button { cursor: pointer; }
 .homes:empty { display: none; }
 .homes > .house { flex: none; }
 .pet-wrap.homed { display: none; }
-.house { position: relative; width: 130px; height: 140px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; font: inherit; }
+.house { position: relative; text-align: center; width: 130px; height: 140px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; font: inherit; }
 .house:hover :is(.house-svg, .house-window) { transform: translateY(-3px); }
 .house-svg { position: absolute; left: 15px; top: 0; width: 100px; height: 78px; display: block; transition: transform .15s; filter: drop-shadow(0 3px 0 rgba(0,0,0,.12)); overflow: visible; }
 .house-window { position: absolute; left: 69px; top: 40px; width: 27px; height: 21px; box-sizing: border-box; overflow: hidden; border: 2.5px solid #23202e; border-radius: 4px; background: #3b3350; transition: transform .15s, background .4s, box-shadow .4s; pointer-events: none; }
@@ -586,7 +580,7 @@ body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right
 
 /* ---------- information card ---------- */
 .infocard { gap: 4px; padding: 14px 16px; max-height: calc(100vh - 90px); transition: left .25s, top .25s; }
-@media (max-width: 900px) { .infocard { left: 50%; top: 80px; transform: translateX(-50%); } }
+@media (max-width: 900px) { .infocard { left: 50%; top: 112px; transform: translateX(-50%); } }
 .infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
 .ic-role { font-size: 13px; font-weight: 600; }
 .ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }

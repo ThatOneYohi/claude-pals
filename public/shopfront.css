@@ -44,7 +44,7 @@
   .dock { left: 12px; transform: none; width: min(780px, calc(100vw - 190px)); }
   .homes { bottom: 216px; max-height: calc(100vh - 284px); }
 }
-/* small windows have no room at all: there the menu has a Shop button */
+/* small windows have no room at all: there the header has a Shop button */
 @media (max-width: 900px) {
   :root { --shop-top: 0px; }
   .shopfront { display: none; } #shopBtn { display: revert; }

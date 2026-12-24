@@ -5,19 +5,24 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Click a pal and a wheel with everything you can do opens around it. Work comes first (Chat, Log, a side question, Stop, Card, Group, Sleep), and **🎈 Fun & more** has treats, dressing up, renaming its job, Terminal and Say bye. Every action keeps its own place: press on the pal, move towards the action and let go. The middle pets the pal.
+- You can do everything with the keyboard. Arrows go to what is on the screen, Enter opens it, Esc closes it, numbers pick an action in the wheel, and typing always lands in the message box. Press **?** on a pal or the **⌨️** button at the top to see all the keys.
+- A big writing view: the round **⤢** button in the message box (or Alt+↑) gives you room for a long message. Esc or a click outside makes it small again, and your text stays.
+- A red **✋ Stop** button under every pal that is working, also when another pal is selected.
+- The manager has a list of the folders you used before, like New pal: click **▾** next to its folder box.
 - Squads: when a job has big separate parts, the manager proposes two or three pals that work at the same time, and you hire them with one click. They share one plan, may message each other, and the lead puts the parts together. Prefer it cheaper? **🧍 One pal instead** is one click too. A line above the cards says why it is one pal or a squad.
-- Write to a whole group or squad at once: click one of its pals and pick **📣** next to **Ask**. Who is free starts right away, who is working reads it after the current step.
+- Write to a whole group or squad at once: select one of its pals and pick **📣** next to **Ask**, or click its name under **🗂️ Groups** around the manager's hand. Who is free starts right away, who is working reads it after the current step.
 - Tag a pal or a group: type **@** in the message box and pick a name from the small list above it. The pal you write to then knows who you mean: the job and folder of a pal, or who is in a group.
 - A **🎁 Update available** sign next to the logo when there is a new version. Click it to see what changed, or let the guide pal tell you the short version. **⬆️ Update now** gets it and restarts Claude Pals, as long as nobody is working. It checks GitHub at the start and every 6 hours; [`PALS_NO_UPDATE_CHECK`](docs/settings.md) turns that off.
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
-- Working from home: when a pal in its house gets a message from another pal, the lights go on in its windows, with a **WFH** sign, and you see its shadow while it works from there. Click the house and choose **📣 Call to the yard** to bring it out.
+- Working from home: when a pal in its house gets a message from another pal, the lights go on in its windows, with a **WFH** sign, and you see its shadow while it works from there. Click the house and choose **📣 Call** to bring it out.
 - The `/explain` tour now also shows the manager, the information card, and pals helping each other.
-- Standards for the manager: click the hand and choose **📏 Standards** to write how you expect your pals to behave, for everyone or by subject (like `dev` or `qa`). Every new search follows the ones that match each pal's work, and its card lists what it took from them. The same menu has **🤝 Hire**.
+- Standards for the manager: click the hand and choose **📏 Standards** to write how you expect your pals to behave, for everyone or by subject (like `dev` or `qa`). Every new search follows the ones that match each pal's work, and its card lists what it took from them. **🤝 Hire** is right next to it.
 - An information card per pal (**🪪 Card**): how full its memory is, and its salary, the tokens it used and what they would cost at API prices.
 - Pals can message each other. Ask one to check something with another ("ask Biscuit what the API returns"), and they throw paper planes across the yard. You approve the first message between two pals, both Logs show everything, and they pause after 10 messages until you say something.
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
-- The message box shows your whole text: it grows while you type, and you can drag the top edge of the bottom menu upwards for more room. Option+Enter (Alt+Enter) starts a new line.
+- The message box shows your whole text: it grows while you type. Option+Enter (Alt+Enter) starts a new line.
 - Unread messages: a blue number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).
@@ -30,13 +35,14 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Changed
 - The cards that ask for your OK stand next to their pal instead of in the top right corner.
-- The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The button in the bottom menu only shows when the window is too small for the building.
+- The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The **🎩** button at the top only shows when the window is too small for the building.
 - Helpers stand around their pal instead of in a column, and the pal gets more room so they don't cover its neighbours.
 - The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.
 - The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
 - In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.
-- Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
-- The Group button at the bottom no longer repeats the group's name, which is already above the pals.
+- Clicking a pal no longer opens its Log by itself: pick **📜 Log** in its wheel, or click the blue number to go straight there. A napping pal keeps sleeping until you choose **☀️ Wake up**.
+- The buttons under the message box are gone. What you do with one pal is in its wheel, and Alerts and Theme are round buttons in the top right corner.
+- The Log and the Shop have a **✕** to close them.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 

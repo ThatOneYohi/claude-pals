@@ -11,19 +11,20 @@ export const TOUR = [
   { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder (**▾** lists the ones you used before), and its look is a surprise. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
   { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
   { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
-  { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and **✋ Stop** ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
-  { at: '#logpanel', text: 'Click a pal to open its **📜 Log**: the whole conversation. A pal with **news** holds up a **blue flag** until you read it. My full guide is in here too.', demo: 'log' },
+  { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and the red **✋ Stop** under a working pal ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
+  { at: '#wideBtn', text: 'A lot to say? This little button opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
+  { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
+  { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **blue flag** until you read it: click the **blue number** to go there right away. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
-  { at: '#termBtn', ifShown: true, text: "**⌨️ Terminal** opens a normal Claude in your Terminal, in this pal's folder. Handy for things that need a real terminal, like logging in to MCP servers." },
-  { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour. Click one of them and pick **📣** at the bottom to write to the whole group at once.' },
-  { at: '#infoBtn', text: "**🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click, and it comes back refreshed." },
-  { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
-  { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
-  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Under **📏 Standards** you write how you expect your pals to work.' },
-  { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
-  { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
+  { at: '#wheel', text: "**🗂️ Group** keeps pals that belong together side by side, and **📣** at the bottom writes to all of them. **🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click on the button under it.", demo: 'wheel' },
+  { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first.", demo: 'more' },
+  { text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house for the pal's wheel, to read its Log or wake it up. Zzz… oh! I'm awake!", demo: 'nap' },
+  { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house and pick **📣 Call** to get it to the yard." },
+  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
+  { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
   { at: '#themeMenu', text: '**🎨 Theme** changes the whole page, and the sky follows the time of day. You can add your own theme as well.', demo: 'theme' },
+  { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
   { at: '#notifyBtn', text: 'Turn on **alerts** and you get a ping when a pal needs you or is done, even when you are looking at something else. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
@@ -37,12 +38,31 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 ## 🐶 Pals and tasks
 - Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
 - In **New pal** mode you can pick the **folder** the pal works in (**▾** lists the folders you used before, **×** takes one off the list), and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
-- Click a pal to select it and open its **📜 Log**: the whole conversation, with answers shown as Markdown.
-- When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. A **New** line marks where the unread messages start.
+- Click a pal to select it and open its **wheel**, with everything you can do with it (see below). **📜 Log** is the whole conversation, with answers shown as Markdown.
+- When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
-- The message box grows while you type. Want more room? **Drag the top edge** of the menu upwards, or click it to switch between big and small. **Option+Enter** (Alt+Enter) starts a new line.
+- The message box grows while you type. Want more room? The round **⤢** button in it (or Alt+↑) opens a **big writing view**. Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
 - Paste or drop a screenshot into the box to send a picture along with your message.
+
+## 🎡 The wheel
+Click a pal, or its house, and its wheel opens around it. Clockwise from the top:
+- **💬 Chat** puts you in the message box, writing to this pal. You can also just start typing.
+- **📜 Log** opens the conversation. A blue number shows unread messages.
+- **💭 Side question** starts a \`/btw\` question for you.
+- **✋ Stop** ends what it is doing. There is also a red **✋ Stop** under every working pal, so you don't need the wheel for it.
+- **🪪 Card**, **🗂️ Group** and **😴 Sleep** (or **☀️ Wake up**, or **📣 Call** when it works from home) are explained below.
+- **🎈 Fun & more** turns to the second page: **🍰 Treat**, **🎩 Dress up**, **🏷️ Rename job**, **⌨️ Terminal**, **👋 Say bye** and the way back.
+
+The middle of the wheel **pets** the pal. Every action keeps its own place, so your hand learns it: **press on the pal, move towards the action and let go** (with a mouse). What you can't use now is grey, and tells you why when you click it.
+
+## ⌨️ Everything with the keyboard
+You never need the mouse. Press **?** on a pal, or the **⌨️** button at the top, to see all the keys.
+- **Arrows** go to what is there on the screen: up from the message box are the pals, above them the cards and the buttons at the top, and below the message box the Manager and the Shop. **Enter** opens what you are on, **Esc** closes it.
+- **On a pal:** Enter opens its wheel, Space gives a quick look at its Log, and **1** to **9** jump to another pal. ↓ goes to its Stop or vacation button.
+- **In the wheel:** the arrows aim, or press the number of an action to do it right away. **0** pets the pal.
+- **Letters always go to the message box**, to the pal you are on.
+- **In an empty message box:** ← and → switch between Ask, 📣 and New pal.
 
 ## 👀 What a pal is doing
 A pal acts out its work, and the status line under its name says what it is up to:
@@ -54,22 +74,22 @@ A pal acts out its work, and the status line under its name says what it is up t
 - 💭 thinking, ⏳ waiting for something, 🙋 needs your OK, 🎉 all done, 😵 ran into a problem, 💤 napping
 
 The small pals around a working pal are its **helpers** (sub-agents). Click one to see what it is doing.
-The tag under the name is the pal's **role**: it gets a short title from its first job. Click the tag to rename it.
+The tag under the name is the pal's **role**: it gets a short title from its first job. Click the tag to rename it, or pick **🏷️ Rename job** in the wheel.
 
 ## 🙋 When a pal needs you
 - Before it does something risky, a card with **Allow** / **No** pops up. **Always allow** remembers the choice for safe commands, so it stops asking.
 - By default pals use Claude's **auto mode**, the same as your terminal: safe things just run and only what Claude blocks comes to you. Set \`PET_MODE=ask\` in \`~/.claude-pals/config\` if you want the strict version (\`edits\` and \`readonly\` also exist).
 - When a pal asks you a question, answer it right on the card.
-- Desktop alerts (🔔 **Alerts** button, macOS) tell you when a pal needs you or is done.
+- Desktop alerts (the **🔔** button at the top, macOS) tell you when a pal needs you or is done.
 
 ## ⌨️ While a pal works
 - You can keep typing: the message is **queued** and sent after the current step.
 - **⚡ Send now** (or Ctrl+Enter) interrupts the pal and sends it right away.
-- **✋ Stop** stops the task. Its conversation stays.
-- **⌨️ Terminal** opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
+- **✋ Stop**, under the pal or in its wheel, stops the task. Its conversation stays.
+- **⌨️ Terminal** (in the wheel, under **🎈 Fun & more**, macOS) opens a normal Claude in Terminal in that pal's folder (for logging in to MCP servers, for example).
 
 ## 👉 The manager
-- Not sure who should do a job? Click the **pointing hand** in the bottom left corner (in a small window: the **👉 Manager** button) and pick **🤝 Hire**, or type \`/manager\` and the job.
+- Not sure who should do a job? Click the **pointing hand** in the bottom left corner (in a small window: the **👉** button at the top) and pick **🤝 Hire**, or type \`/manager\` and the job. The **▾** next to the folder lists the ones you used before.
 - It looks at the job and the folder, checks online how experts do this kind of work, and proposes **one to three pals**. Each one says what it would do, why, and which **model** and effort it uses. More 💸 means a more expensive model.
 - Open **See or change the prompt** to read exactly what the pal will be told. You can edit it, and change the model and effort.
 - Press **🤝 Hire** on the one you like. It hops into the yard and starts right away. Nobody is hired without you.
@@ -77,12 +97,12 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **🤝 Hire the squad** hires everyone at once, into a group of their own. They all get the same shared plan (open **🗺️ See or change the shared plan** to edit it) and only their own part of the job. In a git project each one is told to work on its own copy and branch. The **🚩 Lead** puts the parts together at the end and reports to you.
 - Hiring a squad is also your OK that its members message each other. After 10 messages between two of them they pause until you say something, like all pals.
 - A squad uses several times the tokens of one pal. **🧍 One pal instead** gives the whole job to one pal. Switching is free, and you can go back. If you want a squad, say so in the job: you get one if the job can be split.
-- You can close the panel while it looks: a number on the hand tells you when it is done. Click the hand and **🤝 Hire** to get back to it.
-- **📏 Standards**, in the same menu, is where you write how you expect your pals to behave, sorted by **subject**. **👥 everyone** is for all pals. Add your own, like \`dev\` ("check sources against the standards from X") or \`qa\` ("follow the methodologies in Y"). The manager reads them before every new search and gives each candidate the ones that match its work, with the real tool names. Each card then lists **📏 From your standards**: what the manager says it took, and what it left out. Press **💾 Save** (or ⌘/Ctrl+Enter) for each subject. You get up to 12 subjects of your own, 4,000 characters each.
+- You can close the panel while it looks: a number on the hand tells you when it is done. Click the hand and **See who I found** to get back to it.
+- **📏 Standards**, also around the hand, is where you write how you expect your pals to behave, sorted by **subject**. **👥 everyone** is for all pals. Add your own, like \`dev\` ("check sources against the standards from X") or \`qa\` ("follow the methodologies in Y"). The manager reads them before every new search and gives each candidate the ones that match its work, with the real tool names. Each card then lists **📏 From your standards**: what the manager says it took, and what it left out. Press **💾 Save** (or ⌘/Ctrl+Enter) for each subject. You get up to 12 subjects of your own, 4,000 characters each.
 - The search itself uses a small amount of your Claude plan. The panel shows how much, at API prices.
 
 ## 🪪 Information card
-- Select a pal and click **🪪 Card**: a card next to it shows its **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
+- Pick **🪪 Card** in a pal's wheel: a card next to it shows its **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
 - It also shows the model, how many jobs it did and since when it is here. Leave the card open and click another pal to compare.
 - Side questions (\`/btw\`) and helpers count too. Job titles and \`/summarize\` do not.
 
@@ -113,26 +133,28 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 🏠 Sleeping, houses and saying bye
 - A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
-- **😴 Sleep** sends a pal to its house right now.
-- **Click a napping pal or its house** for a small menu: **View logs** (it keeps napping; a blue number means unread messages), **Wake up** to continue the work, or **Say bye** (click twice). Sending it a message wakes it up too.
-- **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call to the yard** to bring it out, also in the middle of its work.
-- A **mailbox** at the house means there are messages you haven't read.
-- **👋 Say bye** (click twice) ends the session and removes the pal for good.
+- **😴 Sleep** in its wheel sends a pal to its house right now.
+- Click a napping pal or its house for its wheel: read the **📜 Log** (it keeps napping) or **☀️ Wake up** to continue the work. Sending it a message wakes it up too.
+- **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call** to bring it out, also in the middle of its work.
+- A **mailbox** at the house means there are messages you haven't read. Click it to read them.
+- **👋 Say bye** (the last one in the wheel, under **🎈 Fun & more**) ends the session and removes the pal for good. It asks first.
 - Pals and their chats are saved, so they are still here after a restart.
 
 ## 🗂️ Groups
-- **🗂️ Group** puts the selected pal in a group (make one, rename it, change its colour, delete it).
+- **🗂️ Group** in a pal's wheel puts it in a group (make one, rename it, change its colour, delete it).
+- **🗂️ Groups** around the manager's hand lists all of them. Click a name there to write to everyone in it.
 - Grouped pals stand together inside a dashed frame with the group's name on top. When they sleep, their houses sit together in a dashed rectangle with the name.
-- **📣 Write to everyone:** click a pal in a group (or a squad) and pick **📣** with the group's name, next to **Ask**. Your message goes to each of them: who is free starts on it, who is working reads it after the current step. Every one of them uses tokens to read it. Commands like \`/compact\` still go to one pal at a time.
+- **📣 Write to everyone:** select a pal in a group (or a squad) and pick **📣** with the group's name, next to **Ask**. Your message goes to each of them: who is free starts on it, who is working reads it after the current step. Every one of them uses tokens to read it. Commands like \`/compact\` still go to one pal at a time.
 
 ## 🎩 Shop, coins and treats
-- Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins) cheers up your pals.
-- Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a Shop button in the bottom menu instead.
+- Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins, in the wheel under **🎈 Fun & more**) and petting cheer up your pals.
+- Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a **🎩** button at the top instead.
+- **🎩 Dress up** in a pal's wheel shows only what you already have.
 - It has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats and outfits) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights).
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
 
 ## 🎨 Themes
-- The **🎨 Theme** button changes how the whole page looks.
+- The **🎨** button at the top changes how the whole page looks.
 - The **sky follows your computer's clock**: sunrise, day, sunset and night, with a sun and a moon. Sunrise and sunset change with the seasons, for the main city of your time zone (or your \`PET_LOCATION\`, see below). In the Night theme it is always night.
 - A theme is one \`.css\` file. Put your own in \`~/.claude-pals/themes\` and it shows up in the menu by itself. Replace or edit the file and the page changes right away.
 - To start one, copy \`themes/meadow.css\` from the app's folder: it lists every setting.
