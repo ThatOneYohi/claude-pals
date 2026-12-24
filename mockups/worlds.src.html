@@ -156,6 +156,20 @@ body[data-world="robot"] .pet-wrap[data-s="ask"] .pet::before { animation: call8
 .wire .line { fill: none; stroke: #39ff6a; stroke-width: 5; stroke-dasharray: 14 10; animation: march .5s linear infinite; filter: drop-shadow(0 0 5px #39ff6a); }
 @keyframes march { to { stroke-dashoffset: -24; } }
 
+/* compacting: the pal is gone, its sign stays */
+.pet-wrap.out > .pet { visibility: hidden; } .gone { position: absolute; left: 0; right: 0; top: 74px; animation: signup .45s .25s cubic-bezier(.3,1.6,.5,1) both; transform-origin: 50% 96%; } .gone svg { display: block; width: 100%; overflow: visible; }
+.gone p { position: absolute; left: 9%; right: 9%; top: 35%; height: 33%; margin: 0; display: flex; flex-direction: column; justify-content: center; text-align: center; color: #4a2f18; font-size: 17px; line-height: 1.12; } .gone small { font-size: 12px; opacity: .8; margin-top: 3px; }
+@keyframes signup { from { transform: scale(.2, 0); opacity: 0; } } .pet-wrap:hover .gone svg { transform: rotate(-1.5deg); transform-origin: 50% 96%; }
+body[data-world="robot"] .gone p { color: #39ff6a; font-size: 13.5px; top: 37%; height: 26%; line-height: 1.2; text-shadow: 0 0 6px rgba(57,255,106,.5); } body[data-world="robot"] .gone small { color: #ffc53d; font-size: 11px; text-shadow: none; opacity: 1; }
+body[data-world="trail"] .gone p { left: 13%; right: 13%; color: #4b2d1a; }
+.pet-wrap[data-s="away"] { --pad: #46568f; } .pet-wrap[data-s="fresh"] { --pad: #7ff0ff; } body[data-world="robot"] .out .gone { bottom: auto; }
+.ghost { position: fixed; z-index: 3; pointer-events: none; } .ghost .jet { position: absolute; left: 27%; width: 46%; top: 95%; animation: call8 .16s steps(1) infinite; } .ghost .case { position: absolute; right: -6%; bottom: 2%; width: 32%; }
+body:not([data-world="yard"]) .p-fresh > g { display: none; }
+/* agents */
+.kids { margin-top: -26px; } .kid.leaving { animation: leave .45s ease-in both; } .kid:focus-visible { outline: 3px dashed var(--accent-2); border-radius: 14px; }
+body[data-world="robot"] .kid .label .name { font: 700 10px/1.4 var(--font); padding: 1px 5px; outline-width: 3px; box-shadow: none; } body[data-world="robot"] .kid .label { margin-top: 7px; } body[data-world="robot"] .pet-wrap .kid .pet::before { height: 6px; bottom: -2px; background: #7ff0ff; box-shadow: 0 0 0 2px #0b1030, 0 6px 10px 2px rgba(127,240,255,.45); animation: none; }
+body[data-world="trail"] .kid .pet::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: -5px; height: 9px; border-radius: 6px; background: var(--t-grass); box-shadow: 0 6px 0 -2px var(--t-rock); } body[data-world="trail"] .kid .label { margin-top: 8px; position: relative; }
+
 /* the other themes: only colours, plus one set of scenery each */
 .only, .falling { display: none; } .only .layer { bottom: 0; } .robotw .only .layer { bottom: -20px; }
 body[data-theme="space"] .only.space, body[data-theme="lava"] .only.lava, body[data-theme="green"] .only.green, body[data-theme="snow"] .only.snow, body[data-theme="cave"] .only.cave, body:is([data-theme="blossom"], [data-theme="snow"]) .falling { display: block; }
@@ -168,7 +182,7 @@ body[data-world="robot"][data-theme="green"] { --b1: #020d06; --b2: #03120a; --b
 body[data-world="trail"][data-theme="blossom"] { --sky-top: #a9c8f5; --sky-mid: #f3d3ea; --sky-low: #ffeef0; --t-rock: #a9748a; --t-rock2: #935f78; --t-grass: #f0a3c2; --t-leaf: #f58fb6; --t-leafb: #ffaccb; --t-leaf2: #ffd9e6; --t-far: #c9bfe6; --t-far2: #e6dcf4; --t-hill: #f5c3d5; --soil: #a9748a; --wood: #8a4a68; --wood2: #ffd3e1; --ground-tile: var(--ground-blossom); --step-tile: var(--step-blossom); --panel: #fff8fb; --panel-soft: #ffeef4; --chip: #ffdfe9; --chip-hover: #ffcbdc; --line: #f0b3c9; --selected: #ffe3ec; --accent: #d9487f; --accent-light: #ef6f9f; --accent-dark: #9e2a58; --accent-text: #b8305f; --accent-2: #7a5fc4; --scene-note: #4e3560; --p1: #c9558c; --p2: #ffd3e1; --p3: #a98be0; }
 body[data-world="trail"][data-theme="snow"] { --sky-top: #7fb2e6; --sky-mid: #c4def7; --sky-low: #f4f8ff; --t-rock: #8ea3c6; --t-rock2: #788db3; --t-grass: #fff; --t-leaf: #7fb5c4; --t-leafb: #7fb5c4; --t-leaf2: #fff; --t-far: #b3cbe8; --t-far2: #fff; --t-hill: #dcebfa; --soil: #8ea3c6; --wood: #4a6594; --wood2: #e6f2ff; --ground-tile: var(--ground-snow); --step-tile: var(--step-snow); --panel: #fbfdff; --panel-soft: #eef5fd; --chip: #dce9f8; --chip-hover: #c8dcf3; --line: #b3cbe8; --accent: #e2504f; --accent-light: #f47a72; --accent-dark: #a62f35; --accent-text: #b8343a; --accent-2: #2b78c4; --scene-note: #1d3f66; --p1: #2b78c4; --p2: #dff1ff; --p3: #8fd3f5; }
 body[data-theme="snow"] .trailw [data-set="trees"] { display: none; }
-body[data-world="trail"][data-theme="cave"] { color-scheme: dark; --sky-top: #101a3c; --sky-mid: #1d3a6b; --sky-low: #2f6f8f; --t-far: #1a2f58; --t-far2: #24406f; --soil: #26355f; --wood: #17214a; --wood2: #4fc9d4; --ground-tile: var(--ground-cave); --step-tile: var(--step-cave); --text: #e8f6ff; --text-dim: #a5bfd9; --link: #8fe6ff; --ink: #0f1734; --panel: #22305c; --panel-soft: #2b3b6e; --chip: #35487f; --chip-hover: #435a99; --line: #5673b8; --selected: #45407f; --shadow: rgba(0,0,0,.45); --accent: #e46bc0; --accent-light: #f58fd4; --accent-dark: #9a3a80; --accent-text: #ff9fdc; --on-accent: #2a0a22; --accent-2: #5fe0d8; --scene-note: #dff6ff; --p1: #2b3b8f; --p2: #5fe0d8; --p3: #e46bc0; }
+body[data-world="trail"][data-theme="cave"] { color-scheme: dark; --sky-top: #101a3c; --sky-mid: #1d3a6b; --sky-low: #2f6f8f; --t-far: #1a2f58; --t-far2: #24406f; --t-grass: #3fb3b8; --t-rock: #34467a; --soil: #26355f; --wood: #17214a; --wood2: #4fc9d4; --ground-tile: var(--ground-cave); --step-tile: var(--step-cave); --text: #e8f6ff; --text-dim: #a5bfd9; --link: #8fe6ff; --ink: #0f1734; --panel: #22305c; --panel-soft: #2b3b6e; --chip: #35487f; --chip-hover: #435a99; --line: #5673b8; --selected: #45407f; --shadow: rgba(0,0,0,.45); --accent: #e46bc0; --accent-light: #f58fd4; --accent-dark: #9a3a80; --accent-text: #ff9fdc; --on-accent: #2a0a22; --accent-2: #5fe0d8; --scene-note: #dff6ff; --p1: #2b3b8f; --p2: #5fe0d8; --p3: #e46bc0; }
 body[data-theme="cave"] .trailw :is([data-set="trees"], [data-set="isles"], .cloud) { display: none; } body[data-theme="cave"] .critlight, body[data-world="trail"][data-theme="cave"] .yard .pet-svg { filter: drop-shadow(0 0 6px rgba(120,240,255,.35)); }
 .falling i { position: absolute; top: -20px; width: var(--s); height: var(--s); background: #ff9dbf; border-radius: 70% 10% 70% 10%; animation: fall var(--t) var(--d) linear infinite; } body[data-theme="snow"] .falling i { background: #fff; border-radius: 50%; } @keyframes fall { to { transform: translate(var(--x), 105vh) rotate(500deg); } }
 
@@ -275,10 +289,10 @@ body[data-world="trail"] .house-window { border-color: #1f3f45; border-radius: 9
 <dialog class="gate" id="gate" aria-labelledby="gateh"><h2 id="gateh">Where to?</h2><div class="gate-row" id="worlds"></div><button class="close" type="button" id="gclose">Stay here</button></dialog>
 
 <footer class="dock">
-  <div class="dock-top"><span class="mocktag">Show pals:</span>
+  <div class="dock-top">
     <div class="seg" id="states"></div>
-    <span class="grow"></span><button class="chip" id="send" type="button">✉️ Send a message</button></div>
-  <form class="row" id="form" autocomplete="off"><input id="prompt" aria-label="Task" placeholder="Give the selected pal a task"><button class="go" type="submit">Go!</button></form>
+    </div>
+  <form class="row" id="form" autocomplete="off"><input id="prompt" aria-label="Task" placeholder="Give the selected pal a task"><button class="chip" id="send" type="button">✉️ Send a message</button><button class="go" type="submit">Go!</button></form>
 </footer>
 
 <script type="module">
@@ -501,24 +515,38 @@ const seed = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 addEventListener('pointermove', (e) => { if (calm.matches) return; const k = e.clientX / innerWidth - .5; document.querySelectorAll('.move').forEach((l) => { l.style.translate = `${-k * l.dataset.d}px 0`; }); });
 
 /* ================= the pals on show ================= */
-const STATUS = { idle: '🐾 Ready', run: '⌨️ Working', ask: '🙋 Needs your OK', wait: '⏳ Waiting on Pip', cheer: '🎉 All done!', sleep: '💤 Sleeping' }, ORDER = Object.keys(STATUS);
+const STATUS = { idle: '🐾 Ready', run: '⌨️ Working', ask: '🙋 Needs your OK', wait: '⏳ Waiting on Pip', cheer: '🎉 All done!', sleep: '💤 Sleeping', away: '🧳 Compacting', fresh: '✨ All refreshed!' }, ORDER = Object.keys(STATUS);
 const MIX = ['run', 'ask', 'wait', 'cheer', 'sleep', 'idle'];
-const PALS = [['Biscuit', 1], ['Pip', 0], ['Mochi', 2], ['Rusty', 11], ['Juno', 12], ['Fern', 14]].map(([name, look], i) => ({ name, look: LOOKS[look], n: i, state: MIX[i] }));
+const PALS = [['Biscuit', 1], ['Pip', 0], ['Mochi', 2], ['Rusty', 11], ['Juno', 12], ['Fern', 14]].map(([name, look], i) => ({ name, look: LOOKS[look], n: i, state: MIX[i], kids: [] }));
 let world = 'yard', selected = PALS[0];
 for (const p of PALS) {
-  p.el = Object.assign(document.createElement('div'), { className: 'pet-wrap', tabIndex: 0, innerHTML: `<div class="bubble"></div><div class="pet"></div><div class="label"><span class="name"></span><br><span class="status"></span></div>` });
+  p.el = Object.assign(document.createElement('div'), { className: 'pet-wrap', tabIndex: 0, innerHTML: `<div class="bubble"></div><div class="pet"></div><div class="label"><span class="name"></span><br><span class="status"></span></div><div class="kids"></div>` });
   p.el.setAttribute('role', 'button'); p.el.querySelector('.name').textContent = p.name; p.pet = p.el.querySelector('.pet');
   const next = () => { selected = p; if (!$('tray').hidden) { mark(); tray(); return; } setState(p, ORDER[(ORDER.indexOf(p.state) + 1) % ORDER.length]); mark(); };
   p.el.onclick = next; p.el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } };
   $('yard').append(p.el);
 }
-function setState(p, s) { p.state = s; p.pet.dataset.action = s; p.el.dataset.s = s; p.el.querySelector('.status').textContent = STATUS[s]; }
+function setState(p, s, quick) {
+  const was = p.state; if (s !== 'wait' && p.kids.length) dropKids(p);
+  if (s === 'away' && (was !== 'away' || !p.el.classList.contains('out'))) leave(p, quick);
+  p.pet.toggleAttribute('data-fresh', s === 'fresh'); p.state = s; p.pet.dataset.action = s; p.el.dataset.s = s; p.el.querySelector('.status').textContent = p.kids.length ? helpersText(p) : STATUS[s];
+  if (was === 'away' && s !== 'away') comeBack(p);
+}
 const mark = () => PALS.forEach((p) => p.el.classList.toggle('selected', p === selected));
 function say(p, text) { const b = p.el.querySelector('.bubble'); b.textContent = text; b.classList.add('show'); clearTimeout(p.t); p.t = setTimeout(() => b.classList.remove('show'), 2200); }
-const SHOW = { mixed: 'Mixed', run: 'Working', ask: 'Needs you', wait: 'Waiting', cheer: 'Done', sleep: 'Sleeping' };
-function show(s) { PALS.forEach((p, i) => setState(p, s === 'mixed' ? MIX[i] : s)); document.querySelectorAll('#states button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); }
+const SHOW = { mixed: 'Mixed', run: 'Working', ask: 'Needs you', wait: 'Waiting', cheer: 'Done', sleep: 'Sleeping', away: 'Compacting', agents: 'Agents' }, TEAM = { 0: 4, 1: 2, 3: 6 };
+let shown = 0;
+function show(s, quick) {
+  const turn = ++shown, later = (f, ms) => (quick ? f() : setTimeout(() => { if (turn === shown) f(); }, ms));
+  PALS.forEach((p, i) => {
+    p.el.hidden = s === 'agents' && !TEAM[i];
+    if (s === 'away' && i !== 1 && i !== 4) return later(() => setState(p, 'away', quick), i * 260);   // two stay, so you see both
+    if (s === 'agents' && TEAM[i]) { dropKids(p); setState(p, 'wait'); for (let k = 0; k < TEAM[i]; k++) later(() => { if (p.state !== 'wait') return; addKid(p, k); p.el.querySelector('.status').textContent = helpersText(p); }, 200 + k * 220); return; }
+    if (s !== 'agents' && p.kids.length) dropKids(p);
+    setState(p, s in STATUS && s !== 'away' ? s : MIX[i]);
+  }); document.querySelectorAll('#states button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); }
 for (const [s, t] of Object.entries(SHOW)) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.dataset.s = s; b.onclick = () => show(s); $('states').append(b); }
-$('form').onsubmit = (e) => { e.preventDefault(); const p = selected; $('prompt').value = ''; setState(p, 'run'); say(p, 'On it!'); setTimeout(() => { setState(p, 'cheer'); say(p, 'All done!'); }, 3200); };
+$('form').onsubmit = (e) => { e.preventDefault(); const p = selected; $('prompt').value = ''; if (p.state === 'away') { p.el.querySelector('.status').textContent = '📬 Reads it when back'; return; } setState(p, 'run'); say(p, 'On it!'); setTimeout(() => { setState(p, 'cheer'); say(p, 'All done!'); }, 3200); };
 
 /* ================= houses, the shop and the manager's hand ================= */
 // Same boxes, same window and door spots and same class names as the app's own drawings, so hover, lights and "WFH" keep working.
@@ -782,6 +810,82 @@ const openTray = (on) => { $('tray').hidden = !on; $('shopfront').setAttribute('
 $('shopfront').onclick = () => openTray($('tray').hidden);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('tray').hidden && !$('gate').open) { openTray(false); $('shopfront').focus(); } });
 
+/* ================= compacting: the pal leaves, its sign keeps the spot ================= */
+// A line fits its world; every theme adds one or two of its own.
+const GONE = {
+  yard: ['Off on vacation', 'Gone fishing', 'Out for a walk', 'Getting ice cream', 'Chasing butterflies', 'Having a picnic'],
+  robot: ['Gone for an oil change', 'Gone to get waxed', 'Charging batteries', 'Getting new bolts', 'In for a tune-up', 'Clearing my cache', 'Getting a firmware update'],
+  trail: ['Gone hunting', 'Gone grinding', 'Off on a side quest', 'Fighting a boss', 'Restocking potions', 'Selling my loot', 'Looking for a party'],
+  meadow: ['Flying a kite'], night: ['Dancing with mushrooms', 'Counting stars'], beach: ['Gone surfing', 'Building a sandcastle'], autumn: ['Jumping in leaves', 'Picking apples'],
+  city: ['Stuck in sky traffic'], space: ['Out on a moonwalk', 'Refuelling the rocket'], lava: ['Storming the castle', 'Cooling my circuits'], green: ['Rebooting, hold on', 'Following the cursor'],
+  morning: ['Climbing the islands'], blossom: ['Collecting petals'], snow: ['Building a snowman', 'Gone sledding'], cave: ['Mining crystals', 'Exploring a dungeon'],
+};
+const K2 = '#2a2233', nail = (x, y) => `<circle cx="${x}" cy="${y}" r="3.4" fill="${K2}" opacity=".55"/>`;
+const SIGNPOST = {
+  yard: () => `<ellipse cx="100" cy="230" rx="58" ry="8" fill="#000" opacity=".14"/><path d="M91 150V229H109V150Z" fill="#c08a55" stroke="${K2}" stroke-width="4" stroke-linejoin="round"/><rect x="8" y="62" width="184" height="96" rx="16" fill="#e9b872" stroke="${K2}" stroke-width="4"/><path d="M22 82H58M140 142H178M24 140H46" stroke="#c99550" stroke-width="4" stroke-linecap="round"/>${nail(20, 74)}${nail(180, 74)}
+    <path d="M134 201v-6q0-5 5-5h12q5 0 5 5v6" fill="none" stroke="${K2}" stroke-width="4"/><rect x="118" y="200" width="54" height="31" rx="7" fill="#ff7a6b" stroke="${K2}" stroke-width="4"/><path d="M130 201v29M160 201v29" stroke="${K2}" stroke-opacity=".35" stroke-width="4"/><circle cx="145" cy="215" r="5.5" fill="#ffd94d" stroke="${K2}" stroke-width="2"/>
+    <path d="M62 230Q60 212 64 202" fill="none" stroke="#4f9a4a" stroke-width="5" stroke-linecap="round"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${64 + 8 * Math.sin(a / 57.3)}" cy="${196 - 8 * Math.cos(a / 57.3)}" r="6" fill="#fff" stroke="${K2}" stroke-width="2"/>`).join('')}<circle cx="64" cy="196" r="5" fill="#ffd04d"/>`,
+  robot: () => `<g shape-rendering="crispEdges"><rect x="90" y="156" width="20" height="66" fill="#a9bddb" stroke="${K}" stroke-width="4"/><path d="${px(58, 216, 84, 16, 4)}" fill="#5f76b5" stroke="${K}" stroke-width="4"/><rect class="caret" x="88" y="38" width="24" height="20" fill="#ffc53d" stroke="${K}" stroke-width="4"/>
+    <path d="${px(6, 58, 188, 104, 8)}" fill="#a9bddb" stroke="${K}" stroke-width="4"/><path d="${px(16, 68, 168, 72, 4)}" fill="#07140f"/>${Array.from({ length: 11 }, (_, i) => `<rect x="${16 + i * 16}" y="146" width="8" height="8" fill="${K}"/><rect x="${24 + i * 16}" y="146" width="${i === 10 ? 0 : 8}" height="8" fill="#ffc53d"/>`).join('')}</g>
+    ${pic(['....SS...', '....S.S..', 'W..RRRR..', '.WRRRRRR.', '..RRYYRR.', '..RRYYRR.', '..RRRRRR.'], 158, 196, 5)}`,
+  trail: (dir) => `<ellipse cx="100" cy="230" rx="54" ry="8" fill="#000" opacity=".16"/><path d="M90 60Q88 150 86 229H112Q108 140 110 60Z" fill="#94643a" stroke="${B}" stroke-width="4" stroke-linejoin="round"/><path d="M99 176Q97 200 98 222" stroke="${B}" stroke-width="3" opacity=".4" fill="none"/>
+    <g ${dir < 0 ? 'transform="translate(200 0) scale(-1 1)"' : ''}><path d="M8 72Q6 64 14 64L166 60L196 108L168 156L16 158Q6 158 9 148L16 128L6 112L14 94Z" fill="#dca66c" stroke="${B}" stroke-width="4" stroke-linejoin="round"/><path d="M22 76L60 75M136 144L160 143M24 146L44 146" stroke="#b9824f" stroke-width="4" stroke-linecap="round"/><path d="M168 98l10 10-10 10" fill="none" stroke="${B}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></g>
+    <path d="M100 60Q84 40 100 26Q122 34 104 60Z" fill="#5cbf79" stroke="${B}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M141 230Q144 214 140 208H160Q156 216 159 230Z" fill="#fff3d9" stroke="${B}" stroke-width="3.5"/><path d="M126 210Q128 186 150 186Q172 186 174 210Q150 218 126 210Z" fill="#ff7a6b" stroke="${B}" stroke-width="3.5"/><circle cx="141" cy="200" r="4" fill="#fff"/><circle cx="158" cy="197" r="5" fill="#fff"/><path d="M52 230Q50 218 42 212M54 230Q56 214 64 210" fill="none" stroke="var(--t-grass)" stroke-width="5" stroke-linecap="round"/>`,
+};
+const edge = (p) => { const r = p.el.getBoundingClientRect(); return r.left + r.width / 2 < innerWidth / 2 + 20 ? -1 : 1; };
+function putSign(p) {
+  p.el.querySelector('.gone')?.remove();
+  const used = PALS.filter((o) => o !== p && o.state === 'away').map((o) => o.line), lines = [...GONE[themeOf[world]], ...GONE[world]].filter((l) => !used.includes(l));
+  p.line = lines[Math.floor(Math.random() * lines.length)];
+  const g = Object.assign(document.createElement('div'), { className: 'gone', innerHTML: `<svg viewBox="0 -30 200 270"></svg><p><b></b><small>back soon!</small></p>`, title: `${p.name} is summing up its memory (/compact) to make room. Click to bring it back.` });
+  g.querySelector('svg').append(...parse(SIGNPOST[world](edge(p)))); g.querySelector('b').textContent = p.line; p.el.append(g);
+}
+// Yard pals waddle off with a suitcase, robots blast off, critters hop away. Coming back is the same film, backwards.
+function trip(p, back) {
+  p.ghost?.remove(); p.ghost = null; if (calm.matches) return Promise.resolve();
+  const r = p.pet.getBoundingClientRect(), g = Object.assign(document.createElement('div'), { className: 'ghost' }), pet = p.pet.cloneNode(true), dir = edge(p), far = dir < 0 ? r.right + 40 : innerWidth - r.left + 40;
+  g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; pet.dataset.action = 'idle'; g.append(pet); p.ghost = g;
+  let steps, ms, easing;
+  if (world === 'robot') { g.insertAdjacentHTML('beforeend', `<svg class="jet" viewBox="0 0 90 60" shape-rendering="crispEdges">${pic(['YWY...YWY', 'YYY...YYY', 'OYO...OYO', '.O.....O.'], 45, 0, 10)}</svg>`); steps = [0, -4, 2, -8, -60, -240, -(r.bottom + 90)].map((y, i) => ({ transform: `translate(${i < 4 ? (i % 2 ? 3 : -3) : 0}px, ${y}px)`, offset: [0, .1, .2, .32, .5, .72, 1][i] })); ms = 1500; easing = 'linear'; }
+  else {
+    const hop = world === 'trail', n = Math.max(3, Math.round(far / (hop ? 150 : 62))), high = hop ? 74 : 12; steps = [];
+    for (let i = 0; i <= n * 4; i++) { const t = i / (n * 4), k = Math.abs(Math.sin(t * n * Math.PI)); steps.push({ transform: `translate(${dir * far * t}px, ${-k * high}px) rotate(${hop ? dir * k * 7 : Math.sin(t * n * Math.PI) * 5}deg)` }); }
+    if (!hop) g.insertAdjacentHTML('beforeend', `<svg class="case" viewBox="112 184 66 52"><path d="M134 201v-6q0-5 5-5h12q5 0 5 5v6" fill="none" stroke="${K2}" stroke-width="4"/><rect x="118" y="200" width="54" height="31" rx="7" fill="#ff7a6b" stroke="${K2}" stroke-width="4"/><circle cx="145" cy="215" r="5.5" fill="#ffd94d"/></svg>`);
+    ms = 500 + far * (hop ? 1.9 : 2.3); easing = 'linear';
+  }
+  document.body.append(g);
+  return g.animate(steps, { duration: Math.min(ms, 2600), easing, direction: back ? 'reverse' : 'normal', fill: 'both' }).finished.then(() => { g.remove(); if (p.ghost === g) p.ghost = null; else return Promise.reject(); });
+}
+function leave(p, quick) { p.el.querySelector('.bubble').classList.remove('show'); putSign(p); if (!quick) trip(p, false).catch(() => {}); p.el.classList.add('out'); }
+function comeBack(p) {
+  p.el.querySelector('.gone')?.remove();
+  trip(p, true).then(() => { p.el.classList.remove('out'); if (p.state === 'fresh') { say(p, "I'm back, and I feel brand new!"); setTimeout(() => { if (p.state === 'fresh') setState(p, 'idle'); }, 6000); } }).catch(() => {});
+}
+
+/* ================= agents: a pal's helpers ================= */
+// The app's own places around the pal (helpers.js). Little pals in the Yard, propeller bots in the Arcade, hatchlings on the Trail.
+const JOBS = [['Scout', 'search', '🔎 Looking'], ['Tester', 'run', '🧪 Testing'], ['Reader', 'read', '📖 Reading'], ['Writer', 'edit', '✏️ Writing'], ['Surfer', 'web', '🌐 Browsing'], ['Thinker', 'think', '💭 Thinking']];
+const SHELL = soft('<path d="M52 50Q50 6 100 4Q150 6 148 50L133 38L118 53L100 38L82 53L67 38Z" fill="#fff6dc"/><circle cx="80" cy="22" r="6" fill="#8fd3f5" stroke="none"/><circle cx="116" cy="26" r="8" fill="#ffb3cf" stroke="none"/><circle cx="101" cy="12" r="4" fill="#a4e6b0" stroke="none"/>');
+function drawKid(k) {
+  drawPet(k.pet, k.look, k.n, world, k.done ? 'cheer' : k.job[1]);
+  if (world === 'yard') return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'item at-head'); g.append(...parse(world === 'robot' ? SHOPS.robot.slots[0].items.find((i) => i[0] === 'propeller')[3] : SHELL)); k.pet.querySelector('.head').append(g);
+}
+const helpersText = (p) => `⏳ Waiting on ${p.kids.length > 1 ? `${p.kids.length} agents` : p.kids[0].job[0]}`;
+function addKid(p, i) {
+  const job = JOBS[i % JOBS.length], el = Object.assign(document.createElement('div'), { className: 'kid clickable', tabIndex: 0, title: `${job[0]} helps ${p.name}. Click to let it finish.`, innerHTML: '<div class="pet"></div><div class="label"><span class="name"></span><br><span class="status"></span></div>' });
+  const k = { job, el, pet: el.querySelector('.pet'), n: p.n + i + 1, look: LOOKS[(p.n * 3 + i * 5 + 3) % LOOKS.length] };
+  el.setAttribute('role', 'button'); el.querySelector('.name').textContent = job[0]; el.querySelector('.status').textContent = job[2];
+  const finish = (e) => {
+    e.stopPropagation(); if (k.done) return; k.done = true; k.pet.dataset.action = 'cheer'; el.querySelector('.status').textContent = '✅ Done';
+    setTimeout(() => { p.kids = p.kids.filter((o) => o !== k); el.classList.add('leaving'); if (el.isConnected) placeHelpers(p.el, p.el.querySelector('.kids')); setTimeout(() => el.remove(), calm.matches ? 0 : 480); if (p.state === 'wait') { if (p.kids.length) p.el.querySelector('.status').textContent = helpersText(p); else { setState(p, 'cheer'); say(p, 'Thanks, team!'); } } }, 1100);
+  };
+  el.onclick = finish; el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(e); } };
+  p.kids.push(k); p.el.querySelector('.kids').append(el); drawKid(k); placeHelpers(p.el, p.el.querySelector('.kids'));
+}
+function dropKids(p) { p.kids = []; p.el.querySelector('.kids').replaceChildren(); p.el.style.removeProperty('--room'); }
+
 /* ================= messages ================= */
 function wire(from, to) {
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), x1 = Math.round(a.left + a.width / 2), x2 = Math.round(b.left + b.width / 2), y1 = Math.round(a.top - 6), y2 = Math.round(b.top - 6), top = Math.max(96, Math.min(y1, y2) - 58), dir = Math.sign(x2 - x1) || 1, s = 22;
@@ -812,7 +916,8 @@ function puff(from, to) {
   return ms;
 }
 let last = 0;
-function message(from = PALS[0], to = PALS[[2, 3, 5][last++ % 3]]) {
+function message() {
+  const here = PALS.filter((p) => !p.el.hidden && p.state !== 'away'), from = here[0], to = here[here.length - 1 - last++ % (here.length - 1)]; if (!to) return;
   if (world === 'yard') { throwPlane({ el: from.pet, pet: from.pet }, { el: to.pet, pet: to.pet }); setTimeout(() => say(to, 'Got it, thanks!'), 2000); return; }
   setTimeout(() => say(to, 'Got it, thanks!'), (world === 'robot' ? wire : puff)(from.pet, to.pet));
 }
@@ -858,6 +963,7 @@ const themeOf = Object.fromEntries(Object.entries(THEMES).map(([w, l]) => [w, l[
 function setTheme(id) {
   themeOf[world] = id; document.body.dataset.theme = id;
   $('themes').replaceChildren(...THEMES[world].map(([t, name]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name, className: t === id ? 'on' : '' }); b.setAttribute('aria-pressed', t === id); b.dataset.theme = t; b.onclick = () => { setTheme(t); $('themes').querySelector(`[data-theme="${t}"]`).focus(); }; return b; }));
+  PALS.forEach((p) => { if (p.state === 'away' && p.el.classList.contains('out')) putSign(p); });
   spiral();
 }
 
@@ -869,7 +975,7 @@ function spiral() {
 }
 function enter(id) {
   world = id; document.body.dataset.world = id; setTheme(themeOf[id]);
-  PALS.forEach((p) => { drawPet(p.pet, p.look, p.n, id, p.state); setState(p, p.state); dress(p); }); tray();
+  PALS.forEach((p) => { drawPet(p.pet, p.look, p.n, id, p.state); p.ghost?.remove(); p.ghost = null; setState(p, p.state); dress(p); if (p.state === 'away') putSign(p); else p.el.classList.remove('out'); p.kids.forEach(drawKid); }); tray();
   drawTown();
   WORLDS.forEach((w) => { w.btn.querySelector('.here').style.visibility = w.id === id ? '' : 'hidden'; w.btn.setAttribute('aria-current', w.id === id); });
   const next = WORLDS[(WORLDS.findIndex((w) => w.id === id) + 1) % 3].id, peek = document.createElement('span');   // who looks out of the logo: somebody from the next world
@@ -896,7 +1002,7 @@ if (q.has('sheet')) {   // every item of a world on different pals, to check how
   throw 'sheet';
 }
 { const w = q.get('world') || 'yard'; if (THEMES[w]?.some(([t]) => t === q.get('theme'))) themeOf[w] = q.get('theme'); }
-enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); show(q.get('state') in SHOW ? q.get('state') : 'mixed'); mark();
+enter(WORLDS.some((w) => w.id === q.get('world')) ? q.get('world') : 'yard'); show(q.get('state') in SHOW ? q.get('state') : 'mixed', true); mark();
 // some pals already wear something, so the shops are easy to notice
 const START = [[{ top: 'propeller', chest: 'bars' }, { top: 'acorn', back: 'pack', gadget: 'map' }], [{ led: 'pink', back: 'wings' }, { neck: 'scarf' }], [{ paint: 'gold', chest: 'core' }, { top: 'bloom', buddy: 'lady' }], [{ top: 'siren', back: 'jet' }, { neck: 'bell', back: 'leafw' }], [{}, { buddy: 'snail' }], [{ top: 'pot', back: 'key' }, { top: 'nest' }]];
 PALS.forEach((p, i) => { wearOf(p); p.wear.robot = START[i][0]; p.wear.trail = START[i][1]; Object.assign(p.wear.yard, [{ hat: 'chef' }, { back: 'flutter' }, { neck: 'pearls', buddy: 'chick' }, { neck: 'wool' }, {}, { hat: 'cowboy', buddy: 'kitty' }][i]); dress(p); });
