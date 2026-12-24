@@ -34,6 +34,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Clicking a napping pal or its house no longer wakes it up. A small menu opens with **View logs**, **Wake up** and **Say bye**.
 - The Group button at the bottom no longer repeats the group's name, which is already above the pals.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
+- Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
 - The heads of sleeping pals no longer stick out of their houses: the houses have a real door and windows, a sleeping pal is out of sight, and its name no longer covers the house.
