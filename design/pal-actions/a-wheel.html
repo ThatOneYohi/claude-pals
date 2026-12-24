@@ -186,6 +186,8 @@ button { cursor: pointer; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 20px; padding: 3px; }
 .seg button { border: 0; background: transparent; border-radius: 16px; padding: 3px 12px; font-weight: 600; font-size: 14px; }
 .seg button.on { background: var(--panel); box-shadow: 0 2px 0 rgba(0,0,0,.12); color: var(--accent-2); }
+.seg #modeGroup { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seg #modeGroup[hidden] { display: none; }
+.seg #modeGroup.on { box-shadow: 0 0 0 2px var(--g), 0 2px 0 2px rgba(0,0,0,.12); color: var(--text); }
 .seg button:disabled { opacity: .4; cursor: default; }
 .dock-top .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .chip { border: 0; background: var(--chip); border-radius: 18px; padding: 4px 12px; font-weight: 600; font-size: 14px; }
@@ -267,6 +269,7 @@ button { cursor: pointer; }
 .entry.err { background: var(--bad); }
 .entry.mail { max-width: 90%; border: 2px dashed var(--line); }
 .entry.mail.in { align-self: flex-end; }
+.entry .toall { display: block; font-size: 12px; }
 .entry.mail b { display: block; font-size: 12px; }
 .plane { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 15; filter: drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
 .plane svg { display: block; }
@@ -724,17 +727,30 @@ body { background: var(--backdrop) center / cover no-repeat, linear-gradient(
 .mg-applied { font-size: 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 6px 8px; overflow-wrap: anywhere; }
 .managerpanel .mg-applied p { font-size: 12px; } .mg-applied ul { margin: 3px 0 0; padding-left: 16px; }
 .mg-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; } .mg-tags span { background: var(--chip); border-radius: 10px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
-.mg-best { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); background: #ffe066; color: var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mg-best { position: absolute; z-index: 1; top: -13px; left: 50%; transform: translateX(-50%); background: #ffe066; color: var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .mg-card details { font-size: 13px; } .mg-card summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-card details > * + * { margin-top: 8px; }
 .mg-card details textarea { font-size: 12px; } .mg-pair { display: flex; gap: 8px; } .mg-pair > * { flex: 1; min-width: 0; }
 .mg-card .ask-yes { position: sticky; bottom: 0; margin-top: auto; border: 0; border-radius: 16px; padding: 8px 10px; font: inherit; font-weight: 700; color: #fff; }
+/* a squad: a banner, and a dashed slot for everyone, that they drop into one by one */
+.mg-reason { background: var(--chip); border-radius: 12px; padding: 6px 10px; font-weight: 600; max-width: 700px; box-sizing: border-box; }
+.mg-squad { display: flex; flex-direction: column; gap: 10px; } .mg-squad[hidden] { display: none; } .mg-squad .mg-foot small { flex: 1 1 260px; }
+.mg-banner { display: flex; align-items: center; gap: 8px; align-self: center; max-width: 100%; box-sizing: border-box; background: var(--accent); color: var(--on-accent); border-radius: 16px; padding: 6px 16px; animation: pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+.mg-banner span { font-size: 22px; } .mg-banner h4 { margin: 0; font-size: 18px; overflow-wrap: anywhere; } .mg-banner small { white-space: nowrap; }
+.mg-slot { flex: 1 1 215px; display: flex; min-width: 0; border-radius: 22px; outline: 3px dashed var(--line); outline-offset: -2px; }
+.mg-slot > .mg-card { flex: 1 1 100%; min-width: 0; animation: mgslot .6s .3s cubic-bezier(.3,1.5,.5,1) both; } .mg-slot:nth-child(2) > .mg-card { animation-delay: .6s; } .mg-slot:nth-child(3) > .mg-card { animation-delay: .9s; }
+@keyframes mgslot { from { opacity: 0; transform: translateY(-46px) rotate(-5deg) scale(.85); } to { opacity: 1; transform: none; } }
+.mg-owns { font-size: 12px !important; color: var(--text-dim); }
+.mg-plan { font-size: 13px; } .mg-plan summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-plan textarea { margin-top: 8px; }
+.mg-squad .mg-reason { max-width: none; }
+.mg-squad > .mg-foot { position: sticky; bottom: -16px; z-index: 1; background: var(--panel); padding: 6px 0; }
+.mg-squad .mg-foot .ask-yes { border: 0; border-radius: 16px; padding: 10px 20px; font: inherit; font-weight: 700; color: #fff; }
 .mg-links { font-size: 12px !important; max-width: 700px; } .mg-links a { color: var(--link); }
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 
 #managerBtn { display: none; }
 /* no room for both the hand and the shop next to the dock: the menu gets a Manager button */
 @media (max-width: 1140px) { .manager { display: none; } #managerBtn { display: revert; } }
-@media (prefers-reduced-motion: reduce) { .manager, .manager * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .manager, .manager *, .managerpanel, .managerpanel * { transition: none !important; animation: none !important; } }
 
 /* The "Update available" sign next to the logo, and its card (news.js) */
 .newsign { margin: 4px auto 0 6px; border: 3px solid var(--ink); border-radius: 20px; padding: 5px 14px; background: #ffe066; color: var(--ink); font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 0 rgba(0,0,0,.15); animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -911,14 +927,35 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 
 .pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
 
+/* ===== the manager's panel, suggestion: one window, a short list on the left, one pal at a time on the right ===== */
+.hirepanel { left: 18px; bottom: calc(var(--dock-top, 150px) + 8px); width: min(760px, calc(100vw - 36px)); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); z-index: 12; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+.hirepanel[data-phase="ask"], .hirepanel[data-phase="busy"] { height: auto; width: min(480px, calc(100vw - 36px)); }
+.hp-head { display: flex; align-items: center; gap: 10px; } .hp-head .seg { margin-right: auto; } .hp-head .seg button { padding: 5px 16px; font-size: 15px; }
+.hp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 208px 1fr; gap: 16px; } [data-phase="ask"] .hp-body, [data-phase="busy"] .hp-body { display: block; }
+.hp-rail { display: flex; flex-direction: column; gap: 7px; overflow: auto; padding: 4px; } .hp-main { overflow: auto; padding: 4px 6px 4px 4px; user-select: text; min-width: 0; }
+.hp-who { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; border: 3px solid var(--line); border-radius: 18px; background: var(--panel-soft); padding: 5px 9px; } .hp-who.on { border-color: var(--accent); background: var(--selected); } .hp-who .pet { flex: none; }
+.hp-who b { display: block; font-size: 14px; line-height: 1.15; } .hp-who small { font-size: 12px; color: var(--text-dim); }
+.hp-top { display: flex; align-items: center; gap: 14px; } .hp-top .pet { flex: none; } .hp-top h3 { margin: 0 0 6px; font-size: 20px; } .hp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.hp-tags select, .hp-tags span { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: var(--chip); border-radius: 12px; padding: 4px 9px; color: inherit; }
+.hp-main p { margin: 10px 0 0; font-size: 15px; line-height: 1.4; max-width: 60ch; } .hp-main .dim, .hp-foot small { color: var(--text-dim); font-size: 13px; } .hp-main summary { cursor: pointer; font-weight: 600; color: var(--link); padding: 4px 0; } .hp-main details { margin-top: 8px; font-size: 14px; }
+.hirepanel textarea, .hirepanel input { width: 100%; border: 2px solid var(--line); border-radius: 14px; padding: 8px 11px; font-size: 14px; background: var(--panel-soft); color: inherit; resize: vertical; outline: none; } .hirepanel :is(textarea, input):focus { border-color: var(--accent-2); } .hirepanel label { display: block; font-size: 13px; font-weight: 600; margin-top: 9px; }
+.hp-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 2px dashed var(--line); padding-top: 11px; } .hp-foot small { flex: 1; min-width: 120px; } .hp-foot .go { min-height: 40px; font-size: 16px; }
+.hp-steps { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } .hp-steps li { padding: 3px 0; } .hp-steps li:not(:last-child) { opacity: .6; }
+@media (max-width: 640px) { .hirepanel { left: 10px; right: 10px; width: auto !important; bottom: 10px; height: auto; max-height: calc(100vh - 160px); z-index: 14; } .hp-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 8px; } .hp-rail { flex-direction: row; } .hp-who { width: auto; flex: none; max-width: 170px; } .hp-top .pet { width: 60px !important; } }
+
+.hirepanel { background: var(--panel); } .hp-head .seg button { white-space: nowrap; }
+@media (max-width: 640px) { .hp-head { flex-wrap: wrap; } .hp-head .x { order: 1; } .hp-head .seg + .seg { order: 2; width: 100%; } .hp-head .seg + .seg button { flex: 1; } .hp-head .seg button { padding: 4px 11px; font-size: 14px; } .hp-foot .idea { display: none; } }
+@media (max-width: 640px) { .hp-foot .go { margin-left: auto; } }
+
 /* ===== the keyboard ===== */
 .tipline kbd, .keys kbd { font: 600 11.5px/1 var(--font); display: inline-block; min-width: 21px; padding: 4px 6px; border-radius: 7px; border: 2px solid var(--line); border-bottom-width: 3px; background: var(--panel); color: var(--text); text-align: center; }
 .tipline { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .tipline i { width: 6px; }
 body:not(.kb) .num { display: none; } .num { display: inline-block; min-width: 17px; margin: 0 5px 0 -5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 11px; line-height: 17px; text-align: center; vertical-align: 1px; } .house-name .num { min-width: 14px; line-height: 14px; font-size: 10px; margin: 0 3px 0 -3px; }
 .kb .pet-wrap:focus, .kb .house:focus, .kb .kid:focus { outline: 4px solid var(--accent-2); outline-offset: -4px; border-radius: 26px; background: #ffffff3d; }
 .kb .entries:focus { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; }
-.gmenu.keys { width: 370px; max-height: calc(100vh - 120px); padding: 14px 16px; font-size: 14px; } .keys div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 3px 0; align-items: center; line-height: 1.25; } .keys h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); } .keys span kbd + kbd { margin-left: 3px; }
-@media (max-width: 640px) { .gmenu.keys { width: calc(100vw - 16px); } .hudright { gap: 6px; } }
+.gmenu.keys { display: block; width: min(720px, calc(100vw - 16px)); max-height: calc(100vh - 120px); overflow: auto; padding: 14px 18px; font-size: 14px; columns: 300px; column-gap: 26px; }  .keys h4 { break-after: avoid; } .keys div { break-inside: avoid; display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 3px 0; align-items: center; line-height: 1.25; } .keys h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); } .keys span kbd + kbd { margin-left: 3px; }
+@media (max-width: 640px) { .hudright { gap: 6px; } }
+.keys .gm-head { display: block; column-span: all; }
 </style>
 </head>
 <body data-hat="none">
@@ -959,7 +996,7 @@ body:not(.kb) .num { display: none; } .num { display: inline-block; min-width: 1
 <footer class="dock">
   <button class="grip" id="grip" type="button" aria-label="Resize the message box" title="Click to switch between big and small"></button>
   <div id="above"></div>
-  <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
+  <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeGroup" type="button" hidden></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
   <div class="queued" id="queued" hidden></div>
   <div class="slash" id="slash" hidden></div>
   <form class="row" id="form" autocomplete="off">
@@ -1742,7 +1779,7 @@ const middle = (n) => { const r = n.getBoundingClientRect(); return { x: r.left 
 
 // ---------- the checklist: every action of today's app ----------
 const ACTIONS = [
-  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
+  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['crew', 'Message the whole group'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
     ['treat', 'Treat'], ['dress', 'Dress up'], ['nap', 'Sleep'], ['wake', 'Wake up'], ['call', 'Call to the yard'], ['vacation', 'Vacation'], ['card', 'Card'], ['group', 'Join a group'], ['terminal', 'Terminal'], ['role', 'Rename its job'], ['bye', 'Say bye'], ['helper', 'See a helper']]],
   ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
 ];
@@ -1814,11 +1851,11 @@ function put(box, nodes) {                                                     /
 function draw(p) {
   const act = p.asks.length ? 'ask' : p.action;
   Object.assign(p.el.dataset, { action: act, hat: p.hat }); p.el.toggleAttribute('data-tired', p.tired); p.el.toggleAttribute('data-flag', p.unread > 0 && !p.busy && !p.home);
-  p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
+  if (!p.nameEl.textContent.endsWith(p.name)) p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
   const text = act === 'idle' && p.tired ? '🥵 Burnt out' : TEXT[act] || ''; p.status.textContent = text; p.status.style.display = text ? '' : 'none';
   for (const d of [p.dot, p.house.querySelector('.newdot')]) { d.hidden = !p.unread; d.textContent = p.unread; } p.house.querySelector('.mailbox').hidden = !p.unread;
   p.wrap.setAttribute('aria-label', `${p.name}${text ? `, ${text.replace(/^\S+ /, '')}` : ''}${p.unread ? `, ${p.unread} unread` : ''}`); p.house.setAttribute('aria-label', `${p.name}'s house, ${wfh(p) ? 'working from home' : 'napping'}`);
-  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; p.house.querySelector('.house-name').textContent = p.name;
+  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; { const n = p.house.querySelector('.house-name'); if (!n.textContent.endsWith(p.name)) n.textContent = p.name; }
   p.wrap.classList.toggle('selected', p === selected); p.house.classList.toggle('selected', p === selected);
   put(p.btns, p.home ? [] : C.buttons(p)); put(p.homeBtns, p.home ? C.homeButtons(p) : []);
   if (p.kids.children.length !== p.helpers.length) {
@@ -1934,7 +1971,7 @@ let popGuard = 0;                                                              /
 document.addEventListener('pointerdown', (e) => { popGuard = popEl; if (popEl && !popEl.contains(e.target) && !popFrom?.contains?.(e.target)) closePop(); }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (popEl) { closePop(true); e.preventDefault(); e.stopImmediatePropagation(); } return; }
-  if (popEl && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
+  if (popEl && !C.keys && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
 }, true);
 
 const COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff'];
@@ -1987,7 +2024,7 @@ function drawLog(p, helper) {
   p.unread = 0; draw(p); const L = $('logpanel');
   L.replaceChildren(el('div', { className: 'phead' }, el('h3', { textContent: helper ? `🐣 ${helper}` : `📜 ${p.name}` }), btn('chip', '⤢ Wider', () => L.classList.toggle('wide')), btn('x', '✕', () => { L.hidden = true; p.wrap.focus({ preventScroll: true }); }, { ariaLabel: 'Close the log' })),
     helper ? btn('chip', `← Back to ${p.name}'s log`, () => drawLog(p)) : el('div', { className: 'lognow' }, el('div', { className: 'now-line', textContent: TEXT[p.asks.length ? 'ask' : p.action] || '🙂 Ready for a task' }), el('div', { className: 'now-kids' }, ...p.helpers.map((h) => btn('chip', `🐣 ${h}`, () => { did('helper'); drawLog(p, h); })))),
-    el('div', { className: 'entries' }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
+    el('div', { className: 'entries', tabIndex: 0 }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
 }
 const HATS = [['none', '🚫', 'No hat', 0], ['bow', '🎀', 'Bow', 10], ['party', '🥳', 'Party', 12], ['beanie', '🧶', 'Beanie', 14], ['crown', '👑', 'Crown', 60], ['flowers', '🌸', 'Flowers', 18]];
 function openShop() { $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
@@ -2005,18 +2042,22 @@ $('notifyBtn2').onclick = () => { did('alerts'); alerts = !alerts; drawAlerts();
 $('themeBtn2').onclick = (e) => pop(ANCHOR(e), [el('div', { className: 'gm-head', textContent: 'Theme' }), ...['Meadow', 'Autumn', 'Beach', 'Night'].map((t) => btn('gm-pick', `${t === theme ? '✓ ' : ''}${t}`, () => { did('theme'); theme = t; closePop(true); toast(`🎨 ${t} (the mockup stays in Meadow)`); }))], { label: 'Theme' });
 
 // ---------- the message box ----------
+const crew = (p) => (p?.group ? pals.filter((q) => q.group === p.group) : []);
 function drawDock() {
+  const team = crew(selected), g = groups.find((x) => x.id === selected?.group); if (mode === 'group' && team.length < 2) mode = 'continue';
   const p = mode === 'continue' ? selected : null, busy = !!p?.busy;
-  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', !p); $('cwdRow').classList.toggle('show', !p);
-  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : 'Give a new pal a task…';
-  $('go').textContent = busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
+  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', mode === 'new' || !selected); $('cwdRow').classList.toggle('show', mode === 'new' || !selected);
+  $('modeGroup').hidden = team.length < 2; $('modeGroup').textContent = `📣 ${g?.name || ''}`; $('modeGroup').classList.toggle('on', mode === 'group');
+  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : mode === 'group' ? `Tell everyone in ${g.name}…` : 'Give a new pal a task…';
+  $('go').textContent = mode === 'group' ? `Tell all ${team.length}` : busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
   $('queued').hidden = !p?.queued.length; $('queued').replaceChildren(...(p?.queued || []).map((q) => el('div', { className: 'qitem' }, el('span', { className: 'qtext', textContent: `📨 queued: ${q}` }), btn('qnow', '⚡ Send now', () => { did('now'); p.queued = p.queued.filter((x) => x !== q); say(p, 'Reading it now!'); change(); }))));
 }
-$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
+$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeGroup').onclick = () => { mode = 'group'; drawDock(); C.changed?.(); $('prompt').focus(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
 const NAMES = ['Waffle', 'Nutmeg', 'Olive', 'Sprout', 'Maple', 'Pickle', 'Truffle', 'Poppy'];
 function send(now) {
   const text = $('prompt').value.trim(); if (!text) return $('prompt').focus(); $('prompt').value = ''; $('slash').hidden = true; let p = selected;
   if (/^\/(allowed|mcp|summarize|explain|manager)/.test(text)) { did('commands'); return toast(`${text.split(' ')[0]} runs as today`); }
+  if (mode === 'group') { did('crew'); const team = crew(p); for (const q of team) { q.log.push(['you', text]); if (q !== p) fly('✈️', middle($('go')), middle(place(q)), { ms: 700 }); if (q.busy) q.queued.push(text); else { q.home = false; work(q); } } toast(`📣 Told everyone in ${groups.find((g) => g.id === p.group).name}`); return change(); }
   if (mode === 'new' || !p) { if (pals.length >= 12) return toast('The yard is full: 12 pals'); p = makePal(NAMES[uid % NAMES.length], uid % 16, { role: 'New here' }); p.log.push(['you', text]); work(p); return select(p); }
   if (text.startsWith('/btw')) { did('btw'); p.log.push(['you', text]); toast(`💬 ${p.name} answers on the side`); return setTimeout(() => say(p, 'btw: about halfway, going well!', 6000), 900); }
   p.log.push(['you', text]);
@@ -2025,7 +2066,7 @@ function send(now) {
   did('talk'); p.home = false; work(p); say(p, 'On it!'); select(p);
 }
 $('form').onsubmit = (e) => { e.preventDefault(); send(false); }; $('nowBtn').onclick = () => send(true);
-$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
 $('prompt').oninput = () => { const v = $('prompt').value, list = [['/btw', 'Side question, without interrupting'], ['/summarize', 'What was done today'], ['/allowed', 'What you always allow'], ['/mcp', 'MCP servers'], ['/compact', 'A vacation'], ['/manager', 'Find someone for a job'], ['/explain', 'Call the guide']].filter(([c]) => c.startsWith(v)); $('slash').hidden = !v.startsWith('/') || !list.length;
   $('slash').replaceChildren(...list.map(([c, t]) => btn('', [el('b', { textContent: c }), ` ${t}`], () => { did('commands'); $('prompt').value = `${c} `; $('slash').hidden = true; $('prompt').focus(); }))); };
 $('grip').onclick = () => { did('size'); $('prompt').classList.toggle('big'); };
@@ -2120,9 +2161,62 @@ $('docktools').append(el('span', { className: 'tipline', id: 'tip' }));
 const wheelConcept = {
   keys: true, changed: () => settleSoon(), buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
   tap(p, e) { if (e.target.closest?.('.newdot, .mailbox')) return ACT.log(p); if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); if (!e.detail) openWheel(p); else setTimeout(() => openWheel(p), p.home || calm.matches ? 0 : 60); },
-  where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↓', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↖ More, or click the blue number or speech bubble', btw: 'Wheel ↗ (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel → (stays open for seconds)', dress: 'Wheel ↘', nap: 'Wheel ↓ (idle pal)', wake: 'Wheel ↓ (napping pal)', call: 'Wheel ↓ (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↙', group: 'Wheel ←', terminal: 'Wheel ↖ More', role: 'Wheel ↖ More', bye: 'Wheel ↖ More, then confirm', helper: 'Click the helper, or its name in the Log',
-    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, bottom left', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ← Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
+  where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↓', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↖ More, or click the blue number or speech bubble', crew: 'Message box: 📣 and the group name', btw: 'Wheel ↗ (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel → (stays open for seconds)', dress: 'Wheel ↘', nap: 'Wheel ↓ (idle pal)', wake: 'Wheel ↓ (napping pal)', call: 'Wheel ↓ (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↙', group: 'Wheel ←', terminal: 'Wheel ↖ More', role: 'Wheel ↖ More', bye: 'Wheel ↖ More, then confirm', helper: 'Click the helper, or its name in the Log',
+    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, then the Standards tab', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ← Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
 };
+// ---------- suggestion for the manager's panel ----------
+// Hire and Standards are two tabs of one window (no menu first). Pals to choose from are a short list; you read one at a time. One button, always in the same place.
+let hiring = false, hireTab = 'hire', phase = 'ask', job = '', pick = 0, plan = 'squad', stdSub = 'everyone', stepTimer;
+const stdText = { everyone: 'Check your work before saying it is done.', dev: '' }, stdSaved = { ...stdText };
+const CAND = {
+  solo: [['Full-stack developer', 'Builds the export button and the file it makes.', 'It knows both sides, so nothing gets lost in between.', 'Opus', 1], ['Front-end specialist', 'Starts with how it looks and feels, keeps the file simple.', 'Best if the button matters more than the file.', 'Sonnet', 12], ['Quick fixer', 'The smallest change that works.', 'Cheapest. Fine for a first try.', 'Haiku', 13]],
+  squad: [['API builder', 'Writes the export on the server, then puts the parts together.', 'The other part depends on its format.', 'Opus', 9, 'server/export'], ['Interface builder', 'Builds the button and the progress bar.', 'Can start right away with a pretend file.', 'Sonnet', 6, 'web/buttons'], ['Test writer', 'Checks big files, empty files and odd names.', 'Works from the plan, not from the code.', 'Sonnet', 15, 'test/export']],
+  one: [['Full-stack developer', 'Does the whole job alone, one part after the other.', 'Cheaper, and slower.', 'Opus', 1]],
+};
+const PRICES = { Haiku: '💸', Sonnet: '💸💸', Opus: '💸💸💸' }, models = {};
+const hp = el('section', { className: 'panel hirepanel', id: 'hirepanel', hidden: true }); hp.setAttribute('aria-label', 'Manager'); $('shop').after(hp);
+const faceFor = (i, size) => { const look = LOOKS[i], d = el('div', { className: 'pet', innerHTML: petSVG(look, `h${uid++}`, { head: size < 60 }), data: { action: 'idle', mood: 'ok', hat: 'none', species: look.species, outfit: look.boy ? 'tee' : 'dress' } }); for (const [k, v] of Object.entries(lookVars(look))) d.style.setProperty(k, v); d.style.width = `${size}px`; return d; };
+function closeHire() { hiring = false; hp.hidden = true; for (const b of [$('manager'), $('managerBtn2')]) { b.setAttribute('aria-expanded', 'false'); if (b.getClientRects().length) b.focus({ preventScroll: true }); } return true; }
+function openHire() { if (hiring) return closeHire(); hiring = true; hp.hidden = false; $('logpanel').hidden = $('shop').hidden = true; for (const b of [$('manager'), $('managerBtn2')]) b.setAttribute('aria-expanded', 'true'); drawHire(); (hp.querySelector('.hp-who.on, .hp-top select') || hp.querySelector('textarea') || hp.querySelector('button')).focus(); }
+const area = (value, rows, more = {}) => el('textarea', { value, rows, ...more }), field = (name, n) => el('label', {}, name, n);
+function drawHire() {
+  const at = hp.contains(document.activeElement) ? document.activeElement.dataset.act : null, ready = hireTab === 'hire' && phase === 'ready', list = CAND[plan === 'squad' ? 'squad' : plan === 'one' ? 'one' : 'solo'];
+  const seg = (items) => { const s = el('div', { className: 'seg' }); for (const [act, name, on, run] of items) { const b = btn(on ? 'on' : '', name, () => { run(); drawHire(); }, { data: { act } }); b.setAttribute('aria-pressed', on); s.append(b); } return s; };
+  const head = el('div', { className: 'hp-head' }, seg([['t-hire', '🤝 Hire', hireTab === 'hire', () => { hireTab = 'hire'; }], ['t-std', '📏 Standards', hireTab === 'std', () => { hireTab = 'std'; did('standards'); }]]),
+    ready && plan !== 'solo' && seg([['squad', `🛡️ Squad of ${CAND.squad.length}`, plan === 'squad', () => { plan = 'squad'; pick = 0; }], ['one', '🧍 One pal, cheaper', plan === 'one', () => { plan = 'one'; pick = 0; }]]), btn('x', '✕', closeHire, { ariaLabel: 'Close' }));
+  let body, foot;
+  if (hireTab === 'std') {
+    const box = area(stdText[stdSub], 9, { data: { act: 'std' }, placeholder: stdSub === 'dev' ? "For example: You're a senior developer expert in …" : `What do you expect from a ${stdSub} pal?`, ariaLabel: `Standards for ${stdSub}` }), dirty = () => stdText[stdSub] !== (stdSaved[stdSub] ?? ''), state = el('small'), save = btn('go main-act', '💾 Save', () => { stdSaved[stdSub] = stdText[stdSub]; toast('📏 Saved. New searches follow your standards.'); drawHire(); }, { data: { act: 'save' } }), undo = btn('chip', '↩︎ Undo', () => { stdText[stdSub] = stdSaved[stdSub] ?? ''; drawHire(); }, { data: { act: 'undo' } });
+    const sync = () => { state.textContent = dirty() ? '✏️ Not saved yet' : stdText[stdSub] ? '✅ Saved' : 'Empty: nothing is added'; save.disabled = undo.disabled = !dirty(); }; box.oninput = () => { stdText[stdSub] = box.value; sync(); }; sync();
+    const add = el('input', { placeholder: '➕ New subject…', maxLength: 24, ariaLabel: 'New subject', onkeydown: (e) => { const n = add.value.trim().toLowerCase(); if (e.key === 'Enter' && n) { e.preventDefault(); stdText[n] ??= ''; stdSub = n; drawHire(); hp.querySelector('textarea').focus(); } } });
+    const drop = stdSub !== 'everyone' && btn('chip', '🗑️ Delete', () => { if (!drop.classList.contains('danger')) { drop.classList.add('danger'); drop.textContent = `Sure? Delete ${stdSub}`; return; } delete stdText[stdSub]; delete stdSaved[stdSub]; stdSub = 'everyone'; drawHire(); });
+    body = [el('div', { className: 'hp-rail' }, ...Object.keys(stdText).map((s) => btn(`hp-who ${s === stdSub ? 'on' : ''}`, el('span', {}, el('b', { textContent: s === 'everyone' ? '👥 everyone' : s }), el('small', { textContent: s === 'everyone' ? 'Every pal gets these' : `Only ${s} pals` })), () => { stdSub = s; drawHire(); }, { data: { act: `s-${s}` } })), add), el('div', { className: 'hp-main' }, box)]; foot = [state, drop, undo, save];
+  } else if (phase === 'ask') {
+    const box = area(job, 4, { data: { act: 'job' }, placeholder: 'What needs to be done? The more you tell, the better the pal.', ariaLabel: 'The job' }); box.oninput = () => { job = box.value; }; const find = btn('go main-act', '👉 Find me someone', () => { if (!job.trim()) return box.focus(); phase = 'busy'; drawHire(); clearTimeout(stepTimer); stepTimer = setTimeout(() => { phase = 'ready'; pick = 0; plan = 'squad'; if (hiring && hireTab === 'hire') { drawHire(); hp.querySelector('.hp-who.on').focus(); } else toast('👉 The manager put a squad together. Click the hand!'); }, 1800); });
+    box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); find.click(); } };
+    body = [el('div', {}, box, field('📁 Folder', el('input', { value: '~/projects/web' })))]; foot = [el('small', { textContent: 'Nobody is hired without you.' }), find];
+  } else if (phase === 'busy') {
+    body = [el('div', {}, el('p', { textContent: `“${job}”` }), el('ul', { className: 'hp-steps' }, ...['📖 Reading the project', '🔭 Checking how experts do this', '🤔 Can the job be split?'].map((t) => el('li', { textContent: t }))))]; foot = [el('small', { textContent: 'You can close this. The hand tells you when it is done.' }), btn('chip danger', '✋ Stop', () => { clearTimeout(stepTimer); phase = 'ask'; drawHire(); hp.querySelector('textarea').focus(); })];
+  } else {
+    const c = list[pick], key = plan + pick, model = models[key] || c[3], sel = el('select', { data: { act: 'model' }, ariaLabel: 'Model' }, ...Object.keys(PRICES).map((m) => el('option', { value: m, textContent: `🧠 ${m} ${PRICES[m]}`, selected: m === model }))); sel.onchange = () => { models[key] = sel.value; drawHire(); };
+    const rail = list.length > 1 && el('div', { className: 'hp-rail' }, ...list.map((x, i) => btn(`hp-who ${i === pick ? 'on' : ''}`, [faceFor(x[4], 44), el('span', {}, el('b', { textContent: x[0] }), el('small', { textContent: `${plan === 'squad' ? (i ? '🧩 Member' : '🚩 Lead') : i ? '' : '⭐ My pick'} ${PRICES[models[plan + i] || x[3]]}` }))], () => { pick = i; drawHire(); }, { data: { act: `w-${i}` } })));
+    body = [rail, el('div', { className: 'hp-main', tabIndex: 0, data: { act: 'main' } }, el('div', { className: 'hp-top' }, faceFor(c[4], 84), el('div', {}, el('h3', { textContent: c[0] }), el('div', { className: 'hp-tags' }, sel, el('select', { ariaLabel: 'Effort' }, ...['High effort', 'Medium effort', 'Low effort'].map((t) => el('option', { textContent: t })))))),
+      el('p', { textContent: c[1] }), el('p', { className: 'dim', textContent: `💡 ${c[2]}` }), c[5] && el('p', { className: 'dim', textContent: `📂 Only this pal changes ${c[5]}` }), el('p', { className: 'dim', textContent: '📏 From your standards: checks its work first' }),
+      el('details', {}, el('summary', { textContent: 'See or change the prompt' }), field('The job', area(`${c[1]} ${job}`, 4)), field('How it works', area('Read the code first. Keep changes small.', 3))), plan === 'squad' && el('details', {}, el('summary', { textContent: '🗺️ See or change the shared plan' }), area('The API returns a file link. The button shows progress. Tests use both.', 4)), el('details', {}, el('summary', { textContent: '📚 Sources and cost of this search' }), el('p', { className: 'dim', textContent: 'Export patterns · File naming guide · this search ≈ $0.12' })))].filter(Boolean);
+    foot = [el('small', { textContent: plan === 'squad' ? 'Three parts that can be built at the same time. Uses several times the tokens of one pal.' : plan === 'one' ? 'One pal for the whole job.' : 'Pick one. You can change its prompt first.' }), btn('chip', '↩︎ Change the job', () => { phase = 'ask'; drawHire(); hp.querySelector('textarea').focus(); }), btn('chip idea', plan === 'solo' ? 'Mockup: show a squad' : 'Mockup: show 3 to choose from', () => { plan = plan === 'solo' ? 'squad' : 'solo'; pick = 0; drawHire(); }, { data: { act: 'demo' } }), btn('go main-act', plan === 'squad' ? '🤝 Hire all 3' : `🤝 Hire the ${c[0].toLowerCase()}`, () => hireNow(plan === 'squad' ? list : [c]), { data: { act: 'hire' } })];
+    if (!rail) body[0].style.gridColumn = '1 / -1';
+  }
+  hp.dataset.phase = hireTab === 'std' ? 'std' : phase; hp.replaceChildren(head, el('div', { className: 'hp-body' }, ...body), el('div', { className: 'hp-foot' }, ...foot.filter(Boolean)));
+  if (at) hp.querySelector(`[data-act="${at}"]:not(:disabled)`)?.focus();
+}
+function hireNow(list) {
+  if (pals.length + list.length > 12) return toast('The yard is full: 12 pals'); did('hire'); closeHire(); phase = 'ask'; const task = job; job = ''; let g = null;
+  if (list.length > 1) groups.push(g = { id: `g${uid++}`, name: 'Export squad', color: COLORS[groups.length % COLORS.length] });
+  const made = list.map((c) => { const used = pals.map((p) => p.name), p = makePal(NAMES.find((n) => !used.includes(n)) || `Pal ${uid}`, c[4], { role: c[0], group: g?.id || '' }); p.log.push(['you', task]); work(p); return p; });
+  select(made[0]); toast(list.length > 1 ? `🎉 Squad assembled: ${made.map((p) => p.name).join(', ')}!` : `🎉 ${made[0].name} is hired!`); $('prompt').focus({ preventScroll: true });
+}
+$('manager').onclick = $('managerBtn2').onclick = openHire;
+document.addEventListener('pointerdown', (e) => { if (hiring && !e.target.closest('.hirepanel, .manager, #managerBtn2, .demo, .gmenu')) { hiring = false; hp.hidden = true; } });
 // ---------- everything with the keyboard ----------
 // One rule: arrows go to what is there on the screen. Enter opens, Esc closes, and letters always go to the message box.
 //   top buttons  ↕  cards  ↕  pals and houses  ↕  a pal's own buttons  ↕  message box  ↕  folder, Manager, Shop
@@ -2132,10 +2226,10 @@ const goTo = (n) => { if (!n) return false; n.focus({ preventScroll: !n.closest(
 const rowOfPals = () => [...all($('homes'), '.house'), ...all($('yard'), '.pet-wrap, .kid').sort((a, b) => middle(a).x - middle(b).x)];
 const palOf = (n) => pals.find((p) => p.wrap === n || p.house === n), inOrder = () => rowOfPals().map(palOf).filter(Boolean);
 const topRow = () => all(document.querySelector('.tools')), corners = () => [$('manager'), $('shopfront')].filter(seen);
-const toPal = () => goTo(selected ? stand(selected) : rowOfPals()[0]) || goTo($('prompt')), cardOf = (p) => document.querySelector(`.askcard[data-pal="${p?.id}"]`) || document.querySelector('.askcard');
-function near(from, list, key) {                                               // the closest thing in the direction of the arrow
-  const flat = /Left|Right/.test(key), sign = /Left|Up/.test(key) ? -1 : 1, a = middle(from); let best = null;
-  for (const n of list) { if (n === from) continue; const b = middle(n), ahead = sign * (flat ? b.x - a.x : b.y - a.y), aside = Math.abs(flat ? b.y - a.y : b.x - a.x); if (ahead < 5) continue; const cost = ahead + 2.5 * aside; if (!best || cost < best.cost) best = { n, cost }; }
+const toPal = () => (pals.length ? goTo(stand(selected || pals[0])) : goTo($('prompt'))), cardOf = (p) => document.querySelector(`.askcard[data-pal="${p?.id}"]`) || document.querySelector('.askcard');
+function near(from, list, key) {                                               // the closest thing in the direction of the arrow; the same row or column goes first
+  const flat = /Left|Right/.test(key), sign = /Left|Up/.test(key) ? -1 : 1, box = (n) => { const r = n.getBoundingClientRect(); return flat ? { at: (r.left + r.right) / 2, lo: r.top, hi: r.bottom } : { at: (r.top + r.bottom) / 2, lo: r.left, hi: r.right }; }, a = box(from); let best = null;
+  for (const n of list) { if (n === from) continue; const b = box(n), ahead = sign * (b.at - a.at); if (ahead < 5) continue; const gap = Math.max(b.lo - a.hi, a.lo - b.hi), cost = ahead + (gap > -4 ? 200 + 2 * gap : 0) + .3 * Math.abs((b.lo + b.hi - a.lo - a.hi) / 2); if (!best || cost < best.cost) best = { n, cost }; }
   return best?.n;
 }
 function intoPanel() { if (byKey) setTimeout(() => goTo($('logpanel').hidden ? $('shop').querySelector('.item') : $('logpanel').querySelector('.entries'))); }
@@ -2146,11 +2240,12 @@ function settle() { if (!byKey || wheel || popEl || document.activeElement !== d
 function settleSoon() { numbers(); for (const ms of [0, 120, 800]) setTimeout(settle, ms); }
 function numbers() { inOrder().forEach((p, i) => { for (const n of [p.nameEl, p.house.querySelector('.house-name')]) { n.textContent = p.name; if (i < 9) n.prepend(el('span', { className: 'num', textContent: i + 1 })); } }); }
 
-const closePanel = () => { const open = [$('logpanel'), $('shop')].find((x) => !x.hidden); if (open) open.hidden = true; return !!open; };
+const closePanel = () => { if (hiring) return closeHire(); const open = [$('logpanel'), $('shop')].find((x) => !x.hidden); if (open) open.hidden = true; return !!open; };
 function arrow(e, a, key) {                                                    // true: the arrow was ours
   const up = key === 'ArrowUp', down = key === 'ArrowDown', side = !up && !down, step = key === 'ArrowLeft' ? -1 : 1, typing = a.tagName === 'INPUT' || a.tagName === 'TEXTAREA';
   if (popEl) { if (typing && side) return false; const n = near(a, all(popEl), key); if (n) goTo(n); return true; }
   if (a.closest('.log')) { if (a.classList.contains('entries') && !side) return false; goTo(near(a, all($('logpanel')), key)); return true; }
+  if (a.closest('.hirepanel')) { if (typing && (side || (up ? a.selectionStart > 0 : a.selectionEnd < a.value.length))) return false; goTo(near(a, all($('hirepanel')), key)); return true; }
   if (a.closest('.shop')) { goTo(near(a, all($('shop')), key)); return true; }
   const card = a.closest('.askcard');
   if (card) { if (typing && side) return false; const n = near(a, all(card), key) || (side && near(a, all($('askdock')), key)); if (n) return goTo(n); if (up) return goTo(topRow()[0]); if (down) { const p = pals.find((q) => q.id === card.dataset.pal); return goTo(p ? stand(p) : null); } return true; }
@@ -2161,8 +2256,9 @@ function arrow(e, a, key) {                                                    /
     if (e.altKey && !side) { if (up !== a.classList.contains('big')) $('grip').click(); return true; }
     if (!$('slash').hidden && !side) { const list = all($('slash')); return goTo(up ? list.at(-1) : list[0]); }
     if (up && start) return goTo(all($('queued'))[0]) || toPal(); if (down && end) return goTo(mode === 'new' ? $('cwd') : corners()[0]) || true;
-    if (side && !v) { (step < 0 ? $('modeContinue') : $('modeNew')).click(); goTo($('prompt')); return true; } return false;
+    if (side && !v) { const seg = all(document.querySelector('.dock .seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))].click(); goTo($('prompt')); return true; } return false;
   }
+  if (a === $('cwdBtn') && up) return goTo($('prompt'));
   if (a === $('cwd')) { if (up) return goTo($('prompt')); if (down) { $('cwdBtn').click(); return true; } return false; }
   if (a.closest('#slash')) { goTo(near(a, all($('slash')), key) || $('prompt')); return true; }
   if (a.closest('.dock')) { if (side) goTo(near(a, all(document.querySelector('.dock')), key)); else if (up) toPal(); else goTo($('prompt')); return true; }
@@ -2180,18 +2276,19 @@ document.addEventListener('keydown', (e) => {
   if (a.closest('.demo, .checks')) return;                                     // the mockup's own bar works as usual
   if (e.key === 'Tab' && popEl) { const list = all(popEl), i = list.indexOf(a); goTo(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]); return mine(); }
   if (e.key === 'Tab' && !e.shiftKey && palOf(a) && (!$('logpanel').hidden || !$('shop').hidden)) { intoPanel(); return mine(); }
+  if (hiring && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('hirepanel').querySelector('.main-act:not(:disabled)')?.click(); return mine(); }
   if (e.metaKey || e.ctrlKey) return;
   if (/^Arrow/.test(e.key) && !e.shiftKey) { if (arrow(e, a, e.key)) mine(); return; }
   if (popEl) return;
   if (e.key === 'Escape') {                                                    // Esc closes. It never moves you into the message box, where Esc can mean "No"
-    if (a === $('prompt') && !$('slash').hidden) $('slash').hidden = true; else if (closePanel()) toPal(); else if (a.closest('.askcard') && !a.closest('.lockcard, .qcard-gap') && a.closest('.askcard').querySelector('.ask-no')) a.closest('.askcard').querySelector('.ask-no').click(); else if (a === $('prompt') && !a.value && document.querySelector('.askcard:not(.lockcard)')) return; else toPal(); return mine();
+    if (a === $('prompt') && !$('slash').hidden) $('slash').hidden = true; else if (hiring) closeHire(); else if (closePanel()) toPal(); else if (a.closest('.askcard') && !a.closest('.lockcard, .qcard-gap') && a.closest('.askcard').querySelector('.ask-no')) a.closest('.askcard').querySelector('.ask-no').click(); else if (a === $('prompt') && !a.value && document.querySelector('.askcard:not(.lockcard)')) return; else toPal(); return mine();
   }
   if (typing || e.altKey) { if (a === $('cwd') && e.key === 'Enter') { did('folder'); goTo($('prompt')); mine(); } return; }
   const p = palOf(a);
   if (e.key === ' ' && p) { if ($('logpanel').hidden) ACT.log(p); else $('logpanel').hidden = true; goTo(stand(p)); return mine(); }   // a quick look, and Space again puts it away
   if (e.key === '?') { helpKeys($('keysBtn')); return mine(); }
   if (/^[1-9]$/.test(e.key)) { const q = inOrder()[e.key - 1]; if (q) goTo(stand(q)); return mine(); }
-  if (e.key.length === 1 && e.key !== ' ' && selected) chat(selected);         // the letter itself still lands in the box
+  if (e.key.length === 1 && e.key !== ' ' && selected && !a.closest('.hirepanel')) chat(selected);         // the letter itself still lands in the box
 }, true);
 document.addEventListener('keyup', (e) => { if (e.key === ' ' && document.activeElement.classList.contains('house')) e.preventDefault(); }, true);
 document.addEventListener('keydown', () => { setTimeout(settle); setTimeout(settle, 120); });
@@ -2205,7 +2302,7 @@ function hint() {
   if (wheel) return say([['←', '↑', '→', '↓'], 'aim'], [['⏎'], 'do it'], [['a…'], 'just type'], [['esc'], 'close']);
   if (popEl) return say([['↑', '↓'], 'choose'], [['⏎'], 'do it'], [['esc'], 'close']);
   if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
-  if (a.closest('.panel')) return say([['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], [['esc'], 'close']);
+  if (a.closest('.panel')) return say([a.closest('.hirepanel') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : []), [['esc'], 'close']);
   if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
   if (a === $('prompt')) return a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
   say([['←', '↑', '→', '↓'], 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
@@ -2215,7 +2312,7 @@ function helpKeys(from) {
   pop(from, [el('div', { className: 'gm-head', textContent: '⌨️ Everything with the keyboard' }), row(['←', '↑', '→', '↓'], 'Go to what is there'), row(['⏎'], 'Open or do it'), row(['esc'], 'Close, back to the pal'), row(['a…'], 'Just type: talks to the picked pal'),
     el('h4', { textContent: 'On a pal' }), row(['⏎'], 'Its wheel'), row(['space'], 'A quick look at its Log'), row(['1', '–', '9'], 'Jump to that pal'), row(['↑'], 'Its question, if it asks one'), row(['↓'], 'Stop or Give vacation, then the message box'),
     el('h4', { textContent: 'In the wheel' }), row(['1', '–', '8'], 'Do that action right away'), row(['0'], 'Pet it'),
-    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger box'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
+    el('h4', { textContent: 'In the message box' }), row(['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'), row(['↓'], 'Folder, Manager and Shop'), row(['ctrl', '⏎'], 'Send now'), row(['alt', '↑'], 'Bigger box'), row(['⏎'], 'Empty box: Allow the first question'), row(['esc'], 'Empty box: No to the first question'),
     btn('chip', 'Got it', () => closePop(true))], { cls: 'keys', label: 'Keys' });
 }
 const keysBtn = btn('tool', '⌨️', (e) => helpKeys(e.currentTarget), { id: 'keysBtn', title: 'Everything with the keyboard (?)' }); keysBtn.setAttribute('aria-label', 'Keys'); document.querySelector('.tools').append(keysBtn);

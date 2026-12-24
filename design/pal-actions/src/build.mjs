@@ -16,7 +16,7 @@ const css = [...['style.css', 'sky.css', 'shopfront.css', 'manager.css', 'news.c
 const js = [...['face', 'pet', 'fence', 'helpers', 'shopfront'].map(mod), art, src('base.js')].join('\n');
 
 for (const [file, title, code] of [['a-wheel', 'A · Action wheel', 'wheel'], ['b-card', 'B · Character card', 'card'], ['c-world', 'C · Carry and give', 'world']]) {
-  const html = src('page.html').replace('{{title}}', () => title).replace('{{css}}', () => css + src(`${code}.css`) + (code === 'wheel' ? src('keys.css') : '')).replace('{{js}}', () => (js + '\n' + src(`${code}.js`) + (code === 'wheel' ? src('keys.js') : '')).replaceAll('</script', '<\\/script'));
+  const html = src('page.html').replace('{{title}}', () => title).replace('{{css}}', () => css + src(`${code}.css`) + (code === 'wheel' ? src('hire.css') + src('keys.css') : '')).replace('{{js}}', () => (js + '\n' + src(`${code}.js`) + (code === 'wheel' ? src('hire.js') + src('keys.js') : '')).replaceAll('</script', '<\\/script'));
   writeFileSync(path.join(here, '..', `${file}.html`), html);
   console.log(`${file}.html`, Math.round(html.length / 1024), 'KB');
 }

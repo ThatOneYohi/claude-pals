@@ -186,6 +186,8 @@ button { cursor: pointer; }
 .seg { display: inline-flex; background: var(--chip); border-radius: 20px; padding: 3px; }
 .seg button { border: 0; background: transparent; border-radius: 16px; padding: 3px 12px; font-weight: 600; font-size: 14px; }
 .seg button.on { background: var(--panel); box-shadow: 0 2px 0 rgba(0,0,0,.12); color: var(--accent-2); }
+.seg #modeGroup { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seg #modeGroup[hidden] { display: none; }
+.seg #modeGroup.on { box-shadow: 0 0 0 2px var(--g), 0 2px 0 2px rgba(0,0,0,.12); color: var(--text); }
 .seg button:disabled { opacity: .4; cursor: default; }
 .dock-top .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .chip { border: 0; background: var(--chip); border-radius: 18px; padding: 4px 12px; font-weight: 600; font-size: 14px; }
@@ -267,6 +269,7 @@ button { cursor: pointer; }
 .entry.err { background: var(--bad); }
 .entry.mail { max-width: 90%; border: 2px dashed var(--line); }
 .entry.mail.in { align-self: flex-end; }
+.entry .toall { display: block; font-size: 12px; }
 .entry.mail b { display: block; font-size: 12px; }
 .plane { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 15; filter: drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
 .plane svg { display: block; }
@@ -724,17 +727,30 @@ body { background: var(--backdrop) center / cover no-repeat, linear-gradient(
 .mg-applied { font-size: 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 6px 8px; overflow-wrap: anywhere; }
 .managerpanel .mg-applied p { font-size: 12px; } .mg-applied ul { margin: 3px 0 0; padding-left: 16px; }
 .mg-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; } .mg-tags span { background: var(--chip); border-radius: 10px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
-.mg-best { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); background: #ffe066; color: var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mg-best { position: absolute; z-index: 1; top: -13px; left: 50%; transform: translateX(-50%); background: #ffe066; color: var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .mg-card details { font-size: 13px; } .mg-card summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-card details > * + * { margin-top: 8px; }
 .mg-card details textarea { font-size: 12px; } .mg-pair { display: flex; gap: 8px; } .mg-pair > * { flex: 1; min-width: 0; }
 .mg-card .ask-yes { position: sticky; bottom: 0; margin-top: auto; border: 0; border-radius: 16px; padding: 8px 10px; font: inherit; font-weight: 700; color: #fff; }
+/* a squad: a banner, and a dashed slot for everyone, that they drop into one by one */
+.mg-reason { background: var(--chip); border-radius: 12px; padding: 6px 10px; font-weight: 600; max-width: 700px; box-sizing: border-box; }
+.mg-squad { display: flex; flex-direction: column; gap: 10px; } .mg-squad[hidden] { display: none; } .mg-squad .mg-foot small { flex: 1 1 260px; }
+.mg-banner { display: flex; align-items: center; gap: 8px; align-self: center; max-width: 100%; box-sizing: border-box; background: var(--accent); color: var(--on-accent); border-radius: 16px; padding: 6px 16px; animation: pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+.mg-banner span { font-size: 22px; } .mg-banner h4 { margin: 0; font-size: 18px; overflow-wrap: anywhere; } .mg-banner small { white-space: nowrap; }
+.mg-slot { flex: 1 1 215px; display: flex; min-width: 0; border-radius: 22px; outline: 3px dashed var(--line); outline-offset: -2px; }
+.mg-slot > .mg-card { flex: 1 1 100%; min-width: 0; animation: mgslot .6s .3s cubic-bezier(.3,1.5,.5,1) both; } .mg-slot:nth-child(2) > .mg-card { animation-delay: .6s; } .mg-slot:nth-child(3) > .mg-card { animation-delay: .9s; }
+@keyframes mgslot { from { opacity: 0; transform: translateY(-46px) rotate(-5deg) scale(.85); } to { opacity: 1; transform: none; } }
+.mg-owns { font-size: 12px !important; color: var(--text-dim); }
+.mg-plan { font-size: 13px; } .mg-plan summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-plan textarea { margin-top: 8px; }
+.mg-squad .mg-reason { max-width: none; }
+.mg-squad > .mg-foot { position: sticky; bottom: -16px; z-index: 1; background: var(--panel); padding: 6px 0; }
+.mg-squad .mg-foot .ask-yes { border: 0; border-radius: 16px; padding: 10px 20px; font: inherit; font-weight: 700; color: #fff; }
 .mg-links { font-size: 12px !important; max-width: 700px; } .mg-links a { color: var(--link); }
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 
 #managerBtn { display: none; }
 /* no room for both the hand and the shop next to the dock: the menu gets a Manager button */
 @media (max-width: 1140px) { .manager { display: none; } #managerBtn { display: revert; } }
-@media (prefers-reduced-motion: reduce) { .manager, .manager * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .manager, .manager *, .managerpanel, .managerpanel * { transition: none !important; animation: none !important; } }
 
 /* The "Update available" sign next to the logo, and its card (news.js) */
 .newsign { margin: 4px auto 0 6px; border: 3px solid var(--ink); border-radius: 20px; padding: 5px 14px; background: #ffe066; color: var(--ink); font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 0 rgba(0,0,0,.15); animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -964,7 +980,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 <footer class="dock">
   <button class="grip" id="grip" type="button" aria-label="Resize the message box" title="Click to switch between big and small"></button>
   <div id="above"></div>
-  <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
+  <div class="dock-top"><div class="seg"><button id="modeContinue" type="button">Ask <span id="selName"></span></button><button id="modeGroup" type="button" hidden></button><button id="modeNew" type="button">✨ New pal</button></div><span class="grow"></span><div id="docktools"></div></div>
   <div class="queued" id="queued" hidden></div>
   <div class="slash" id="slash" hidden></div>
   <form class="row" id="form" autocomplete="off">
@@ -1747,7 +1763,7 @@ const middle = (n) => { const r = n.getBoundingClientRect(); return { x: r.left 
 
 // ---------- the checklist: every action of today's app ----------
 const ACTIONS = [
-  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
+  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['crew', 'Message the whole group'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
     ['treat', 'Treat'], ['dress', 'Dress up'], ['nap', 'Sleep'], ['wake', 'Wake up'], ['call', 'Call to the yard'], ['vacation', 'Vacation'], ['card', 'Card'], ['group', 'Join a group'], ['terminal', 'Terminal'], ['role', 'Rename its job'], ['bye', 'Say bye'], ['helper', 'See a helper']]],
   ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
 ];
@@ -1819,11 +1835,11 @@ function put(box, nodes) {                                                     /
 function draw(p) {
   const act = p.asks.length ? 'ask' : p.action;
   Object.assign(p.el.dataset, { action: act, hat: p.hat }); p.el.toggleAttribute('data-tired', p.tired); p.el.toggleAttribute('data-flag', p.unread > 0 && !p.busy && !p.home);
-  p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
+  if (!p.nameEl.textContent.endsWith(p.name)) p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
   const text = act === 'idle' && p.tired ? '🥵 Burnt out' : TEXT[act] || ''; p.status.textContent = text; p.status.style.display = text ? '' : 'none';
   for (const d of [p.dot, p.house.querySelector('.newdot')]) { d.hidden = !p.unread; d.textContent = p.unread; } p.house.querySelector('.mailbox').hidden = !p.unread;
   p.wrap.setAttribute('aria-label', `${p.name}${text ? `, ${text.replace(/^\S+ /, '')}` : ''}${p.unread ? `, ${p.unread} unread` : ''}`); p.house.setAttribute('aria-label', `${p.name}'s house, ${wfh(p) ? 'working from home' : 'napping'}`);
-  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; p.house.querySelector('.house-name').textContent = p.name;
+  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; { const n = p.house.querySelector('.house-name'); if (!n.textContent.endsWith(p.name)) n.textContent = p.name; }
   p.wrap.classList.toggle('selected', p === selected); p.house.classList.toggle('selected', p === selected);
   put(p.btns, p.home ? [] : C.buttons(p)); put(p.homeBtns, p.home ? C.homeButtons(p) : []);
   if (p.kids.children.length !== p.helpers.length) {
@@ -1939,7 +1955,7 @@ let popGuard = 0;                                                              /
 document.addEventListener('pointerdown', (e) => { popGuard = popEl; if (popEl && !popEl.contains(e.target) && !popFrom?.contains?.(e.target)) closePop(); }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (popEl) { closePop(true); e.preventDefault(); e.stopImmediatePropagation(); } return; }
-  if (popEl && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
+  if (popEl && !C.keys && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
 }, true);
 
 const COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff'];
@@ -1992,7 +2008,7 @@ function drawLog(p, helper) {
   p.unread = 0; draw(p); const L = $('logpanel');
   L.replaceChildren(el('div', { className: 'phead' }, el('h3', { textContent: helper ? `🐣 ${helper}` : `📜 ${p.name}` }), btn('chip', '⤢ Wider', () => L.classList.toggle('wide')), btn('x', '✕', () => { L.hidden = true; p.wrap.focus({ preventScroll: true }); }, { ariaLabel: 'Close the log' })),
     helper ? btn('chip', `← Back to ${p.name}'s log`, () => drawLog(p)) : el('div', { className: 'lognow' }, el('div', { className: 'now-line', textContent: TEXT[p.asks.length ? 'ask' : p.action] || '🙂 Ready for a task' }), el('div', { className: 'now-kids' }, ...p.helpers.map((h) => btn('chip', `🐣 ${h}`, () => { did('helper'); drawLog(p, h); })))),
-    el('div', { className: 'entries' }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
+    el('div', { className: 'entries', tabIndex: 0 }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
 }
 const HATS = [['none', '🚫', 'No hat', 0], ['bow', '🎀', 'Bow', 10], ['party', '🥳', 'Party', 12], ['beanie', '🧶', 'Beanie', 14], ['crown', '👑', 'Crown', 60], ['flowers', '🌸', 'Flowers', 18]];
 function openShop() { $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
@@ -2010,18 +2026,22 @@ $('notifyBtn2').onclick = () => { did('alerts'); alerts = !alerts; drawAlerts();
 $('themeBtn2').onclick = (e) => pop(ANCHOR(e), [el('div', { className: 'gm-head', textContent: 'Theme' }), ...['Meadow', 'Autumn', 'Beach', 'Night'].map((t) => btn('gm-pick', `${t === theme ? '✓ ' : ''}${t}`, () => { did('theme'); theme = t; closePop(true); toast(`🎨 ${t} (the mockup stays in Meadow)`); }))], { label: 'Theme' });
 
 // ---------- the message box ----------
+const crew = (p) => (p?.group ? pals.filter((q) => q.group === p.group) : []);
 function drawDock() {
+  const team = crew(selected), g = groups.find((x) => x.id === selected?.group); if (mode === 'group' && team.length < 2) mode = 'continue';
   const p = mode === 'continue' ? selected : null, busy = !!p?.busy;
-  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', !p); $('cwdRow').classList.toggle('show', !p);
-  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : 'Give a new pal a task…';
-  $('go').textContent = busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
+  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', mode === 'new' || !selected); $('cwdRow').classList.toggle('show', mode === 'new' || !selected);
+  $('modeGroup').hidden = team.length < 2; $('modeGroup').textContent = `📣 ${g?.name || ''}`; $('modeGroup').classList.toggle('on', mode === 'group');
+  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : mode === 'group' ? `Tell everyone in ${g.name}…` : 'Give a new pal a task…';
+  $('go').textContent = mode === 'group' ? `Tell all ${team.length}` : busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
   $('queued').hidden = !p?.queued.length; $('queued').replaceChildren(...(p?.queued || []).map((q) => el('div', { className: 'qitem' }, el('span', { className: 'qtext', textContent: `📨 queued: ${q}` }), btn('qnow', '⚡ Send now', () => { did('now'); p.queued = p.queued.filter((x) => x !== q); say(p, 'Reading it now!'); change(); }))));
 }
-$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
+$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeGroup').onclick = () => { mode = 'group'; drawDock(); C.changed?.(); $('prompt').focus(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
 const NAMES = ['Waffle', 'Nutmeg', 'Olive', 'Sprout', 'Maple', 'Pickle', 'Truffle', 'Poppy'];
 function send(now) {
   const text = $('prompt').value.trim(); if (!text) return $('prompt').focus(); $('prompt').value = ''; $('slash').hidden = true; let p = selected;
   if (/^\/(allowed|mcp|summarize|explain|manager)/.test(text)) { did('commands'); return toast(`${text.split(' ')[0]} runs as today`); }
+  if (mode === 'group') { did('crew'); const team = crew(p); for (const q of team) { q.log.push(['you', text]); if (q !== p) fly('✈️', middle($('go')), middle(place(q)), { ms: 700 }); if (q.busy) q.queued.push(text); else { q.home = false; work(q); } } toast(`📣 Told everyone in ${groups.find((g) => g.id === p.group).name}`); return change(); }
   if (mode === 'new' || !p) { if (pals.length >= 12) return toast('The yard is full: 12 pals'); p = makePal(NAMES[uid % NAMES.length], uid % 16, { role: 'New here' }); p.log.push(['you', text]); work(p); return select(p); }
   if (text.startsWith('/btw')) { did('btw'); p.log.push(['you', text]); toast(`💬 ${p.name} answers on the side`); return setTimeout(() => say(p, 'btw: about halfway, going well!', 6000), 900); }
   p.log.push(['you', text]);
@@ -2030,7 +2050,7 @@ function send(now) {
   did('talk'); p.home = false; work(p); say(p, 'On it!'); select(p);
 }
 $('form').onsubmit = (e) => { e.preventDefault(); send(false); }; $('nowBtn').onclick = () => send(true);
-$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
 $('prompt').oninput = () => { const v = $('prompt').value, list = [['/btw', 'Side question, without interrupting'], ['/summarize', 'What was done today'], ['/allowed', 'What you always allow'], ['/mcp', 'MCP servers'], ['/compact', 'A vacation'], ['/manager', 'Find someone for a job'], ['/explain', 'Call the guide']].filter(([c]) => c.startsWith(v)); $('slash').hidden = !v.startsWith('/') || !list.length;
   $('slash').replaceChildren(...list.map(([c, t]) => btn('', [el('b', { textContent: c }), ` ${t}`], () => { did('commands'); $('prompt').value = `${c} `; $('slash').hidden = true; $('prompt').focus(); }))); };
 $('grip').onclick = () => { did('size'); $('prompt').classList.toggle('big'); };
@@ -2097,7 +2117,7 @@ document.addEventListener('keydown', (e) => {
 start({
   buttons: () => [], homeButtons: () => [], changed: drawHero,
   tap(p) { select(p); ACT.pet(p); if (innerWidth > 900 && $('shop').hidden) openLog(p); },
-  where: { answer: 'Card above the pal, and 🙋 on its portrait at the top', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button next to Send, for the picked pal', talk: 'Message box', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Slot 2, or click the pal', btw: 'Slot 3 (fills in /btw)', pet: 'Click the pal or its portrait', treat: 'Slot 4', dress: 'Slot 5', nap: 'Slot 1 (idle pal)', wake: 'Slot 1 (napping pal)', call: 'Slot 1 (pal working from home)', vacation: 'Slot 1, gold (burnt out pal)', card: 'Slot 6', group: 'Slot 7: More', terminal: 'Slot 7: More', role: 'Job title on the card ✎, or More', bye: 'Slot 7: More, then confirm', helper: 'Click the helper, or its name in the Log',
+  where: { answer: 'Card above the pal, and 🙋 on its portrait at the top', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button next to Send, for the picked pal', talk: 'Message box', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Slot 2, or click the pal', crew: 'Message box: 📣 and the group name', btw: 'Slot 3 (fills in /btw)', pet: 'Click the pal or its portrait', treat: 'Slot 4', dress: 'Slot 5', nap: 'Slot 1 (idle pal)', wake: 'Slot 1 (napping pal)', call: 'Slot 1 (pal working from home)', vacation: 'Slot 1, gold (burnt out pal)', card: 'Slot 6', group: 'Slot 7: More', terminal: 'Slot 7: More', role: 'Job title on the card ✎, or More', bye: 'Slot 7: More, then confirm', helper: 'Click the helper, or its name in the Log',
     new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, bottom left', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'More → Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
 });
 

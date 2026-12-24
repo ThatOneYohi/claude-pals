@@ -8,7 +8,7 @@ const middle = (n) => { const r = n.getBoundingClientRect(); return { x: r.left 
 
 // ---------- the checklist: every action of today's app ----------
 const ACTIONS = [
-  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
+  ['For one pal', [['answer', 'Allow / No / Always'], ['question', 'Answer a question'], ['skill', 'Run a locked skill'], ['stop', 'Stop'], ['talk', 'Talk (Go!)'], ['queue', 'Queue a message'], ['now', 'Send now'], ['crew', 'Message the whole group'], ['log', 'Log'], ['btw', 'Side question'], ['pet', 'Pet it'],
     ['treat', 'Treat'], ['dress', 'Dress up'], ['nap', 'Sleep'], ['wake', 'Wake up'], ['call', 'Call to the yard'], ['vacation', 'Vacation'], ['card', 'Card'], ['group', 'Join a group'], ['terminal', 'Terminal'], ['role', 'Rename its job'], ['bye', 'Say bye'], ['helper', 'See a helper']]],
   ['For the whole yard', [['new', 'New pal'], ['folder', 'Pick a folder'], ['hire', 'Manager: hire'], ['standards', 'Manager: standards'], ['shop', 'Shop'], ['alerts', 'Alerts'], ['theme', 'Theme'], ['news', "What's new"], ['groups', 'Make or edit groups'], ['commands', '/ commands'], ['size', 'Bigger message box']]],
 ];
@@ -80,11 +80,11 @@ function put(box, nodes) {                                                     /
 function draw(p) {
   const act = p.asks.length ? 'ask' : p.action;
   Object.assign(p.el.dataset, { action: act, hat: p.hat }); p.el.toggleAttribute('data-tired', p.tired); p.el.toggleAttribute('data-flag', p.unread > 0 && !p.busy && !p.home);
-  p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
+  if (!p.nameEl.textContent.endsWith(p.name)) p.nameEl.textContent = p.name; p.roleEl.textContent = p.role ? `🏷️ ${p.role}` : ''; p.roleEl.style.display = p.role ? '' : 'none';
   const text = act === 'idle' && p.tired ? '🥵 Burnt out' : TEXT[act] || ''; p.status.textContent = text; p.status.style.display = text ? '' : 'none';
   for (const d of [p.dot, p.house.querySelector('.newdot')]) { d.hidden = !p.unread; d.textContent = p.unread; } p.house.querySelector('.mailbox').hidden = !p.unread;
   p.wrap.setAttribute('aria-label', `${p.name}${text ? `, ${text.replace(/^\S+ /, '')}` : ''}${p.unread ? `, ${p.unread} unread` : ''}`); p.house.setAttribute('aria-label', `${p.name}'s house, ${wfh(p) ? 'working from home' : 'napping'}`);
-  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; p.house.querySelector('.house-name').textContent = p.name;
+  p.house.classList.toggle('wfh', wfh(p)); p.house.querySelector('.house-z').textContent = wfh(p) ? 'WFH' : p.tired ? '🥵' : '💤'; { const n = p.house.querySelector('.house-name'); if (!n.textContent.endsWith(p.name)) n.textContent = p.name; }
   p.wrap.classList.toggle('selected', p === selected); p.house.classList.toggle('selected', p === selected);
   put(p.btns, p.home ? [] : C.buttons(p)); put(p.homeBtns, p.home ? C.homeButtons(p) : []);
   if (p.kids.children.length !== p.helpers.length) {
@@ -200,7 +200,7 @@ let popGuard = 0;                                                              /
 document.addEventListener('pointerdown', (e) => { popGuard = popEl; if (popEl && !popEl.contains(e.target) && !popFrom?.contains?.(e.target)) closePop(); }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (popEl) { closePop(true); e.preventDefault(); e.stopImmediatePropagation(); } return; }
-  if (popEl && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
+  if (popEl && !C.keys && /^Arrow(Up|Down)$/.test(e.key) && document.activeElement.tagName !== 'INPUT') { const list = [...popEl.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement); if (list.length) { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); } }
 }, true);
 
 const COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff'];
@@ -253,7 +253,7 @@ function drawLog(p, helper) {
   p.unread = 0; draw(p); const L = $('logpanel');
   L.replaceChildren(el('div', { className: 'phead' }, el('h3', { textContent: helper ? `🐣 ${helper}` : `📜 ${p.name}` }), btn('chip', '⤢ Wider', () => L.classList.toggle('wide')), btn('x', '✕', () => { L.hidden = true; p.wrap.focus({ preventScroll: true }); }, { ariaLabel: 'Close the log' })),
     helper ? btn('chip', `← Back to ${p.name}'s log`, () => drawLog(p)) : el('div', { className: 'lognow' }, el('div', { className: 'now-line', textContent: TEXT[p.asks.length ? 'ask' : p.action] || '🙂 Ready for a task' }), el('div', { className: 'now-kids' }, ...p.helpers.map((h) => btn('chip', `🐣 ${h}`, () => { did('helper'); drawLog(p, h); })))),
-    el('div', { className: 'entries' }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
+    el('div', { className: 'entries', tabIndex: 0 }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
 }
 const HATS = [['none', '🚫', 'No hat', 0], ['bow', '🎀', 'Bow', 10], ['party', '🥳', 'Party', 12], ['beanie', '🧶', 'Beanie', 14], ['crown', '👑', 'Crown', 60], ['flowers', '🌸', 'Flowers', 18]];
 function openShop() { $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
@@ -271,18 +271,22 @@ $('notifyBtn2').onclick = () => { did('alerts'); alerts = !alerts; drawAlerts();
 $('themeBtn2').onclick = (e) => pop(ANCHOR(e), [el('div', { className: 'gm-head', textContent: 'Theme' }), ...['Meadow', 'Autumn', 'Beach', 'Night'].map((t) => btn('gm-pick', `${t === theme ? '✓ ' : ''}${t}`, () => { did('theme'); theme = t; closePop(true); toast(`🎨 ${t} (the mockup stays in Meadow)`); }))], { label: 'Theme' });
 
 // ---------- the message box ----------
+const crew = (p) => (p?.group ? pals.filter((q) => q.group === p.group) : []);
 function drawDock() {
+  const team = crew(selected), g = groups.find((x) => x.id === selected?.group); if (mode === 'group' && team.length < 2) mode = 'continue';
   const p = mode === 'continue' ? selected : null, busy = !!p?.busy;
-  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', !p); $('cwdRow').classList.toggle('show', !p);
-  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : 'Give a new pal a task…';
-  $('go').textContent = busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
+  $('modeContinue').disabled = !selected; $('selName').textContent = selected?.name || '…'; $('modeContinue').classList.toggle('on', !!p); $('modeNew').classList.toggle('on', mode === 'new' || !selected); $('cwdRow').classList.toggle('show', mode === 'new' || !selected);
+  $('modeGroup').hidden = team.length < 2; $('modeGroup').textContent = `📣 ${g?.name || ''}`; $('modeGroup').classList.toggle('on', mode === 'group');
+  $('prompt').placeholder = p ? (busy ? (innerWidth <= 640 ? 'Add something…' : `Add something for ${p.name} while it works…`) : `Tell ${p.name} what to do next…`) : mode === 'group' ? `Tell everyone in ${g.name}…` : 'Give a new pal a task…';
+  $('go').textContent = mode === 'group' ? `Tell all ${team.length}` : busy ? 'Queue' : 'Go!'; $('nowBtn').hidden = !busy;
   $('queued').hidden = !p?.queued.length; $('queued').replaceChildren(...(p?.queued || []).map((q) => el('div', { className: 'qitem' }, el('span', { className: 'qtext', textContent: `📨 queued: ${q}` }), btn('qnow', '⚡ Send now', () => { did('now'); p.queued = p.queued.filter((x) => x !== q); say(p, 'Reading it now!'); change(); }))));
 }
-$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
+$('modeContinue').onclick = () => { mode = 'continue'; drawDock(); C.changed?.(); }; $('modeGroup').onclick = () => { mode = 'group'; drawDock(); C.changed?.(); $('prompt').focus(); }; $('modeNew').onclick = () => { did('new'); mode = 'new'; drawDock(); C.changed?.(); $('prompt').focus(); };
 const NAMES = ['Waffle', 'Nutmeg', 'Olive', 'Sprout', 'Maple', 'Pickle', 'Truffle', 'Poppy'];
 function send(now) {
   const text = $('prompt').value.trim(); if (!text) return $('prompt').focus(); $('prompt').value = ''; $('slash').hidden = true; let p = selected;
   if (/^\/(allowed|mcp|summarize|explain|manager)/.test(text)) { did('commands'); return toast(`${text.split(' ')[0]} runs as today`); }
+  if (mode === 'group') { did('crew'); const team = crew(p); for (const q of team) { q.log.push(['you', text]); if (q !== p) fly('✈️', middle($('go')), middle(place(q)), { ms: 700 }); if (q.busy) q.queued.push(text); else { q.home = false; work(q); } } toast(`📣 Told everyone in ${groups.find((g) => g.id === p.group).name}`); return change(); }
   if (mode === 'new' || !p) { if (pals.length >= 12) return toast('The yard is full: 12 pals'); p = makePal(NAMES[uid % NAMES.length], uid % 16, { role: 'New here' }); p.log.push(['you', text]); work(p); return select(p); }
   if (text.startsWith('/btw')) { did('btw'); p.log.push(['you', text]); toast(`💬 ${p.name} answers on the side`); return setTimeout(() => say(p, 'btw: about halfway, going well!', 6000), 900); }
   p.log.push(['you', text]);
@@ -291,7 +295,7 @@ function send(now) {
   did('talk'); p.home = false; work(p); say(p, 'On it!'); select(p);
 }
 $('form').onsubmit = (e) => { e.preventDefault(); send(false); }; $('nowBtn').onclick = () => send(true);
-$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.altKey && !$('prompt').value.trim() && !document.querySelector('.askcard')) e.preventDefault(); if (e.key === 'Enter' && !e.altKey && $('prompt').value.trim()) { e.preventDefault(); e.stopPropagation(); send(e.ctrlKey); } if (e.key === 'Escape' && $('prompt').value) { e.preventDefault(); $('slash').hidden = true; $('prompt').blur(); } };
 $('prompt').oninput = () => { const v = $('prompt').value, list = [['/btw', 'Side question, without interrupting'], ['/summarize', 'What was done today'], ['/allowed', 'What you always allow'], ['/mcp', 'MCP servers'], ['/compact', 'A vacation'], ['/manager', 'Find someone for a job'], ['/explain', 'Call the guide']].filter(([c]) => c.startsWith(v)); $('slash').hidden = !v.startsWith('/') || !list.length;
   $('slash').replaceChildren(...list.map(([c, t]) => btn('', [el('b', { textContent: c }), ` ${t}`], () => { did('commands'); $('prompt').value = `${c} `; $('slash').hidden = true; $('prompt').focus(); }))); };
 $('grip').onclick = () => { did('size'); $('prompt').classList.toggle('big'); };
