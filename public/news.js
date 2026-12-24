@@ -10,7 +10,7 @@ export function setupNews({ button, card, look, tell, update, toast }) {
   const go = el('button', 'go nw-go'), tip = el('div', 'nw-tip'), wrap = el('div', 'nw-gowrap'), oops = el('div', 'nw-error');
   go.type = 'button'; tip.id = 'newsTip'; tip.setAttribute('role', 'tooltip'); oops.setAttribute('role', 'alert'); wrap.append(tip, go);
   function drawGo() {
-    const names = busy.length > 3 ? `${busy.length} pals` : busy.join(' and '), off = updating || busy.length > 0;
+    const names = busy.length > 3 ? `${busy.length} pals` : new Intl.ListFormat('en').format(busy), off = updating || busy.length > 0;
     go.textContent = updating ? '⏳ Updating…' : news?.step === 'restart' ? '🔄 Restart now' : '⬆️ Update now';
     go.setAttribute('aria-disabled', String(off));
     tip.textContent = busy.length && !updating ? `Can't restart while ${names} ${busy.length === 1 ? 'is' : 'are'} working: it would cut the work short. Try again when the work is done.` : '';

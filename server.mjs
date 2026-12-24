@@ -1447,7 +1447,7 @@ const NOT_NOW = new Set(['/api/task', '/api/manager', '/api/manager/hire', '/api
 function nobodyWorks() {
   const names = [...pets.values()].filter((p) => p.busy || p.asks.size || p.btw.size).map((p) => p.name);
   if (search?.phase === 'busy') names.push('the manager');
-  if (names.length) throw fail(409, `Can't restart while ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} working. Try again when the work is done.`);
+  if (names.length) throw fail(409, `Can't restart while ${new Intl.ListFormat('en').format(names)} ${names.length === 1 ? 'is' : 'are'} working. Try again when the work is done.`);
 }
 async function updateNow() {
   if (updating) throw fail(409, 'Already updating…');
