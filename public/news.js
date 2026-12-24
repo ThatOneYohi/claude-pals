@@ -3,7 +3,7 @@ import { renderMarkdown } from './md.js';
 
 const el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 
-export function setupNews({ button, card, look, toast }) {
+export function setupNews({ button, card, look, tell, toast }) {
   let news = null;
   const show = (open) => { card.hidden = !open; button.setAttribute('aria-expanded', String(open)); };
   function command(text) {
@@ -18,7 +18,9 @@ export function setupNews({ button, card, look, toast }) {
     button.querySelector('span').textContent = pull ? 'Update available' : 'Restart to update';
     const list = el('ul');
     for (const l of news.lines) { const li = el('li'); li.append(renderMarkdown(l)); list.append(li); }
-    const parts = [el('h4', '', "🎁 What's new"), list];
+    const guide = el('button', 'chip nw-guide', '🐾 Let the guide tell me'); guide.type = 'button';
+    guide.onclick = () => { show(false); tell().catch((e) => toast(e.message)); };
+    const parts = [el('h4', '', "🎁 What's new"), guide, list];
     if (news.more) parts.push(el('small', '', `…and ${news.more} more, see CHANGELOG.md`));
     parts.push(el('h5', '', pull ? 'How to update' : 'Almost there'));
     if (!pull) parts.push(el('div', '', 'The new version is on your computer. Restart Claude Pals to use it.'));

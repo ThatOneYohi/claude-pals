@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { addedLines, createUpdates } from '../update.mjs';
+import { addedLines, createUpdates, newsTour, tldr } from '../update.mjs';
 
 const git = (dir, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 function setup(t) {
@@ -20,6 +20,18 @@ function setup(t) {
 
 test('only new changelog lines count, without links to other docs', () => {
   assert.deepEqual(addedLines('+++ b/CHANGELOG.md\n+### Added\n+- See [settings](docs/settings.md) and [us](https://example.com).\n-- Old\n'), ['See settings and [us](https://example.com).']);
+});
+
+test('the guide tells the short version', async () => {
+  assert.equal(tldr('A **manager**: type `/manager` and a job. It looks for pals.'), 'A **manager**: type /manager and a job.');
+  assert.equal(tldr('Works with Node 18.5 and [newer](https://example.com)'), 'Works with Node 18.5 and newer');
+  assert.ok(tldr('word '.repeat(100)).length <= 181);
+  const { DEMOS } = await import('../public/tour.js'), lines = Array.from({ length: 8 }, (_, i) => `Thing ${i}. More.`);
+  const steps = newsTour({ step: 'pull', lines, more: 3 });
+  assert.deepEqual([steps.length, steps[1].text], [9, 'Thing 0.']);
+  assert.match(steps[7].text, /5 more/);
+  for (const s of steps) assert.ok(s.text && (!s.demo || DEMOS[s.demo]));
+  assert.equal(newsTour({ step: 'restart', lines: lines.slice(0, 1), more: 0 }).length, 3);
 });
 
 test('from no news, to pull, to restart, to up to date', async (t) => {

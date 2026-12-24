@@ -27,7 +27,7 @@ import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
 import { parsePlace, zonePlace } from './place.mjs';
-import { createUpdates } from './update.mjs';
+import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 
 const HOST = '127.0.0.1';
@@ -1181,6 +1181,16 @@ function explain() {
   return { petId: pal.id, name: pal.name, tour: TOUR };                         // (only the page that asked plays it)
 }
 
+// The guide tells what is new, one short line at a time. The full lines are in its Log.
+async function tellNews() {
+  const news = await updates.look();
+  if (!news) throw fail(404, 'You already have the newest version');
+  const pal = specialPal('guide'), text = [`## 🎁 What's new`, ...news.lines.map((l) => `- ${l}`), ...(news.more ? [`\n…and ${news.more} more, see CHANGELOG.md on GitHub.`] : [])].join('\n');
+  pal.lastActive = Date.now();
+  if (pal.log.at(-1)?.text !== text) addLog(pal, 'pet', text, { open: true });
+  return { petId: pal.id, name: pal.name, tour: newsTour(news) };
+}
+
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const shortDir = (c) => String(c).replace(os.homedir(), '~');
@@ -1425,7 +1435,7 @@ function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo()
 const CHECK_EVERY = 6 * 3600_000;
 const updates = createUpdates({ dir: here, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'news', news: showNews() }) });
 // launch.sh always sets PET_TOKEN, so without one the server was started by hand
-const showNews = () => updates.news && { ...updates.news, folder: here, launcher: IS_MAC && !!process.env.PET_TOKEN };
+const showNews = () => updates.news && { step: updates.news.step, lines: updates.news.lines.map(tldr), more: updates.news.more, folder: here, launcher: IS_MAC && !!process.env.PET_TOKEN };
 
 const helloEvent = () => ({
   type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(),
@@ -1476,6 +1486,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
       else if (url.pathname === '/api/news') await updates.look();
+      else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
         if (body.theme !== undefined) {

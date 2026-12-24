@@ -12,6 +12,25 @@ const plainLinks = (s) => s.replace(/\[([^\]]+)\]\((?!https?:)[^)]*\)/g, '$1'); 
 // The changelog lines a diff adds, without their "- "
 export const addedLines = (diff) => diff.split(/\r?\n/).filter((l) => l.startsWith('+- ')).map((l) => plainLinks(l.slice(3).trim())).filter(Boolean);
 
+// The short version of a changelog line: its first sentence, with only the **bold** left (that is all the guide's bubble can show).
+export function tldr(line) {
+  const text = line.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replaceAll('`', '');
+  const first = /^.*?[.!?](?=\s+[^a-z\s])/.exec(text)?.[0] ?? text;
+  return first.length <= 180 ? first : `${first.slice(0, 180).replace(/\s+\S*$/, '').replaceAll('**', '')}…`;
+}
+
+// What the guide pal says about the news: the same kind of steps as TOUR in guide.mjs, one short change per stop.
+const MAX_STOPS = 6;
+export function newsTour({ step, lines, more }) {
+  const rest = lines.length - Math.min(lines.length, MAX_STOPS) + more;
+  return [
+    { text: step === 'pull' ? "Psst! There is a **new version** of Claude Pals! 🎁 Here's the short story." : 'The **new version** is on your computer! 🎁 This is what you get after a restart.', demo: 'wave' },
+    ...lines.slice(0, MAX_STOPS).map((l) => ({ text: tldr(l) })),
+    ...(rest ? [{ text: `…and **${rest} more**! You can read about them in my **📜 Log**.` }] : []),
+    { at: '#newsBtn', text: step === 'pull' ? 'Want it? Click this sign: it shows you **how to update**.' : 'Ready? Click this sign: it shows you **how to restart**.', demo: 'party' },
+  ];
+}
+
 export function createUpdates({ dir, enabled = true, onChange = () => {} }) {
   const on = enabled && existsSync(path.join(dir, '.git'));
   // Never ask for a password: a check in the background has nobody to answer it.

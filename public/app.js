@@ -588,7 +588,7 @@ $('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
-const showNews = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), toast });
+const showNews = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), toast });
 const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
@@ -803,6 +803,11 @@ document.addEventListener('drop', (e) => {
   e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
 });
 
+function playTour(r) {                                                          // the guide's answer to /explain, or to what is new
+  const p = pets.get(r.petId) || makePet(r.petId, r.name);
+  select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog });
+}
+
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
 async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
@@ -817,7 +822,7 @@ async function send(now = false, asNew = false) {                               
     if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
-    else if (r.tour) { select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog }); }   // /explain: the guide shows you around the page
+    else if (r.tour) playTour(r);   // /explain: the guide shows you around the page
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
     else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);

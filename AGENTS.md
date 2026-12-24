@@ -32,5 +32,5 @@ Docs are part of the change: update them in the same commit as the code. Write e
 - Add a page to `docs/` only when a topic is too long for `guide.mjs`, and link it in `docs/README.md`.
 - Edit or delete outdated text instead of adding to it. Plain words, short sentences.
 - Check every fact against the code. Never document something that isn't built yet, and don't invent reasons.
-- `CHANGELOG.md`: add a line under "Unreleased" saying what changes for the user.
+- `CHANGELOG.md`: add a line under "Unreleased" saying what changes for the user. Make the first sentence a short TL;DR: the update sign and the guide pal show only that one.
 - `npm test` checks links, settings, slash commands and page length. At the end, say which docs you updated, or why none were needed.
