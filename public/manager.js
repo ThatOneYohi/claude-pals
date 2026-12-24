@@ -44,7 +44,7 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, folder, hired, menu }) {
+export function setupManager({ api, toast, folder, folders, hired, fan, groups }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
   let search = null, draft = { task: '', folder: null }, view = 'hire', opener = hand;
   // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
@@ -63,7 +63,7 @@ export function setupManager({ api, toast, folder, hired, menu }) {
   const show = (open, what = 'hire') => {
     view = what; panel.hidden = !open; mark();
     if (!open) return;
-    draw(); panel.querySelector('textarea')?.focus();
+    draw(); [...panel.querySelectorAll('textarea, button')].filter((n) => n.offsetParent).sort((a, b) => (b.tagName === 'TEXTAREA') - (a.tagName === 'TEXTAREA'))[0]?.focus();
     if (view === 'standards') load();
   };
 
@@ -143,11 +143,11 @@ export function setupManager({ api, toast, folder, hired, menu }) {
 
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
-    const dir = el('input', { type: 'text', value: draft.folder ?? folder(), placeholder: '~/some/project (empty = your default folder)' });
+    const dir = el('input', { id: 'mgFolder', type: 'text', value: draft.folder ?? folder(), placeholder: '~/some/project (empty = your default folder)' });
     const go = btn('go', '👉 Find me someone', () => attempt(go, () => api('/api/manager', { task: task.value, folder: dir.value })));
     task.oninput = () => { draft.task = task.value; }; dir.oninput = () => { draft.folder = dir.value; };
     task.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); go.click(); } };
-    return [el('p', { textContent: 'Tell me the job. I look into it and bring you the right pals to choose from.' }), search?.error && el('p', { className: 'mg-error', textContent: `😖 ${search.error}` }), task, el('label', { className: 'mg-field' }, '📁 Folder', dir), go];
+    return [el('p', { textContent: 'Tell me the job. I look into it and bring you the right pals to choose from.' }), search?.error && el('p', { className: 'mg-error', textContent: `😖 ${search.error}` }), task, el('div', { className: 'mg-field' }, el('label', { htmlFor: 'mgFolder', textContent: '📁 Folder' }), el('div', { className: 'mg-dir' }, dir, folders(dir))), go];
   }
   function busyView() {
     return [el('p', { className: 'mg-job', textContent: search.task }), el('ul', { className: 'mg-steps' }, ...(search.steps.length ? search.steps : ['🤔 Thinking about the job']).map((t) => el('li', { textContent: t }))),
@@ -214,17 +214,22 @@ export function setupManager({ api, toast, folder, hired, menu }) {
     if (e.key === 'Escape') { show(false); opener.focus({ preventScroll: true }); }
     if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
   });
-  // Clicking the hand (or the Manager button) offers its two things. With the panel open, it closes it.
+  // Clicking the hand (or the Manager button) fans out what it can do. With the panel open, it closes it.
   function choose(e) {
     opener = e.currentTarget;
     if (!panel.hidden) return show(false);
-    const hire = { busy: 'Still looking: see how it goes', ready: search?.team ? 'A squad is waiting for you' : `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
-    mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.drafts.size ? 'You have unsaved changes' : 'What I expect of pals', () => show(true, 'standards')]], () => mark()));
+    const from = opener, hire = () => ({ busy: ['🔭', 'Looking…'], ready: [search?.team ? '🛡️' : '👀', 'See who I found'] }[search?.phase] || ['🤝', 'Hire']);
+    mark(fan(from, () => [
+      { icon: hire()[0], label: hire()[1], act: 'hire', badge: search?.phase === 'ready' ? search.candidates.length : search?.phase === 'error' ? '!' : '', run: () => show(true) },
+      { icon: '📏', label: 'Standards', act: 'standards', badge: std.drafts.size ? '✎' : '', run: () => show(true, 'standards') },
+      { icon: '🗂️', label: 'Groups', act: 'groups', run: () => groups(from) },
+    ], () => mark()));
   }
   hand.onclick = choose;
   document.getElementById('managerBtn').onclick = choose;
   return {
     open: () => show(true),
+    close: () => { show(false); opener.focus({ preventScroll: true }); },
     unsaved: () => std.drafts.size > 0,
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;

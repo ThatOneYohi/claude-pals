@@ -12,6 +12,8 @@ import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
+import { setupWheel, RING } from './wheel.js';
+import { setupKeys } from './keys.js';
 import { splitTags, openTag, matchTags } from './tags.js';
 
 const $ = (id) => document.getElementById(id);
@@ -247,21 +249,23 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   wrap.innerHTML = `
     ${kid ? '' : '<div class="bubble"></div>'}
     <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}">${petSVG(look, `p${svgN++}`)}</div>
-    <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button>'}</div>
+    <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button><button type="button" class="pal-stop" hidden>✋ Stop</button>'}</div>
     ${kid ? '' : '<div class="kids"></div>'}`;
   const el = wrap.querySelector('.pet');
   for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
   wrap.querySelector('.name').textContent = name;
 
   const p = { id, name, role: '', roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
-    kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
+    kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), stopEl: wrap.querySelector('.pal-stop'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
   pets.set(id, p);
   (kid ? parent.kidsBox : $('yard')).appendChild(wrap);
   p.roleEl?.addEventListener('click', (e) => { e.stopPropagation(); editRole(p); });
   p.vacEl?.addEventListener('click', (e) => { e.stopPropagation(); giveVacation(p); });
   p.bubble?.addEventListener('click', (e) => { e.stopPropagation(); select(p); openLog(); });
+  p.stopEl?.addEventListener('click', (e) => { e.stopPropagation(); stopPal(p); });
+  Object.assign(wrap, { tabIndex: 0, ariaLabel: name }); wrap.setAttribute('role', kid ? 'button' : 'group'); p.status.id = `status-${id}`; wrap.setAttribute('aria-describedby', p.status.id);
   if (!kid) {
-    wrap.addEventListener('click', (e) => { if (p.action === 'sleep') return togglePalMenu(p, e, wrap); select(p); poke(p); if ($('shop').hidden) openLog(); else logFocus = null; });
+    wrap.addEventListener('click', (e) => tapPal(p, e));
     if (pick) select(p);
     scheduleSleep(p);
   }
@@ -332,6 +336,7 @@ function glow(p) {                                                             /
 
 function removePet(p) {
   if (menuFor === p) closePalMenu();
+  if (groupFor === p) toggleGroupMenu(false);
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
   clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
   p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes();
@@ -347,7 +352,7 @@ function removePet(p) {
     if (next) select(next); else { selected = null; renderDock(); renderLog(); }
     clearDraft(p.id);                                                          // (now that the box shows someone else's)
   } else renderDock();                                                         // (its group may be smaller now)
-  renderEmpty();
+  renderEmpty(); wheel.refresh();
 }
 
 function setAction(p, action, detail = '') {
@@ -361,12 +366,12 @@ function setAction(p, action, detail = '') {
   p.status.style.display = text ? '' : 'none';
   if (!p.kid) scheduleSleep(p);
   if (!p.kid) { watchHome(p); renderHouse(p); renderUnread(p); }
-  if (menuFor === p && action !== 'sleep' && !p.wfh) closePalMenu();                     // it woke up by itself
+  if (wheel.owner() === p) wheel.refresh();                                    // (Sleep becomes Wake up, and so on)
   renderNow();
 }
 // A pal that has been asleep for 2 minutes moves into its little house on the left, so the yard is free for pals that are working.
-// "Wake up" in the house's menu (or sending the pal anything) wakes it and puts it back in front. When another pal writes to it, it
-// works from home instead (p.wfh): the lights go on and it stays in, until "Call to the yard" in the same menu.
+// "Wake up" in its wheel (or sending the pal anything) wakes it and puts it back in front. When another pal writes to it, it
+// works from home instead (p.wfh): the lights go on and it stays in, until "Call" in the same place.
 const HOME_AFTER = 120_000;
 function watchHome(p) {
   clearTimeout(p.homeTimer);
@@ -389,15 +394,15 @@ function moveIn(p) {
   p.homed = true; keepHome(p, true);
   p.wrap.classList.add('homed');
   if (p === selected) renderDock();
-  const h = document.createElement('button');
-  h.type = 'button'; h.className = 'house'; h.dataset.species = p.look.species;
-  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span>`;
+  const h = Object.assign(document.createElement('div'), { className: 'house', tabIndex: 0, ariaLabel: p.name }); h.dataset.species = p.look.species; h.setAttribute('role', 'group');
+  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
   h.querySelector('.house-name').textContent = p.name;
   const head = h.querySelector('.house-pet');
   for (const [k, v] of Object.entries(lookVars(p.look))) head.style.setProperty(k, v);
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
-  h.addEventListener('click', (e) => togglePalMenu(p, e, h));
-  p.house = h; renderHouse(p); renderUnread(p);
+  h.addEventListener('click', (e) => tapPal(p, e));
+  h.querySelector('.pal-stop').onclick = (e) => { e.stopPropagation(); stopPal(p); };
+  p.house = h; renderHouse(p); renderUnread(p); renderStop(p);
   $('homes').appendChild(h);
   layoutHomes();
 }
@@ -406,12 +411,11 @@ function houseRole(p, h = p.house) {
   if (!h) return;
   const r = h.querySelector('.house-role');
   r.hidden = !p.role; r.textContent = p.role ? `🏷️ ${p.role}` : '';
-  h.title = `${p.name} is ${p.wfh ? 'working from home' : 'napping'}${p.role ? ` — ${p.role}` : ''}. Click to see its log, ${p.wfh ? 'call it to the yard' : 'wake it up'} or say bye.`;
+  h.title = `${p.name} is ${p.wfh ? 'working from home' : 'napping'}${p.role ? ` — ${p.role}` : ''}. Click for its wheel: read its Log, ${p.wfh ? 'call it to the yard' : 'wake it up'} and more.`;
 }
 // lights on and a WFH sign while the pal works from home, dark and 💤 while it naps
 function renderHouse(p) {
   const h = p.house; if (!h) return;
-  if (menuFor === p && h.classList.contains('wfh') !== !!p.wfh) closePalMenu();   // (its menu is about the other state)
   h.classList.toggle('wfh', !!p.wfh);
   h.querySelector('.house-pet').dataset.action = p.wfh ? 'idle' : 'sleep';
   h.querySelector('.house-z').textContent = p.wfh ? (p.asks.length ? '🙋 WFH' : 'WFH') : p.tired ? '🥵' : '💤';
@@ -421,7 +425,7 @@ function callToYard(p) {
   if (p.homed) leaveHome(p);
   select(p); hop(p);
 }
-// The Sleep button: nap right now, in the house, without waiting for the 2 minutes
+// Sleep, in the wheel: nap right now, in the house, without waiting for the 2 minutes
 function sendToSleep(p) {
   if (!p || p.kid || p.busy || p.asks.length || p.homed) return;
   p.sleepSince = Date.now() - HOME_AFTER;
@@ -492,7 +496,7 @@ function layoutFrames() {
   }
 }
 let frameRaf = 0;
-const layoutFramesSoon = () => { cancelAnimationFrame(frameRaf); frameRaf = requestAnimationFrame(layoutFrames); };
+const layoutFramesSoon = () => { cancelAnimationFrame(frameRaf); frameRaf = requestAnimationFrame(() => { layoutFrames(); wheel.refresh(); }); };
 const frameWatch = new ResizeObserver(layoutFramesSoon);   // a pal got taller or shorter (status, helpers), or the window changed
 frameWatch.observe($('yard'));
 const hgEls = new Map();   // group id -> its rectangle in the house panel
@@ -518,20 +522,23 @@ function arrangeHomes() {
   let ref = box.firstElementChild;
   for (const el of top) { if (el === ref) ref = ref.nextElementSibling; else box.insertBefore(el, ref); }
 }
-// The dock's Group button: pick a group for the selected pal, or make, rename, recolour and delete groups
+// Group in a pal's wheel: pick its group. Groups in the manager's wheel: the same list for the whole yard (groupFor is null), where a name means: write to all of it.
+// In both you can make, rename, recolour and delete groups.
 const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
-let groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
+let groupFor = null, groupFrom = null, groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
 function renderGroupMenu() {
   const m = $('groupMenu'); if (m.hidden) return;
-  const p = selected; if (!p || p.kid) { m.hidden = true; return; }
+  const p = groupFor;
   m.textContent = '';
-  const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: `Group for ${p.name}` });
+  const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: click a name to write to all of it' });
   m.append(head);
   const row = (cls) => { const r = document.createElement('div'); r.className = `gm-row ${cls || ''}`; return r; };
-  const none = row(p.group ? '' : 'on'); const nb = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${p.group ? '' : '✓ '}No group` });
-  nb.onclick = () => setGroup(p, ''); none.append(nb); m.append(none);
+  if (p) {
+    const none = row(p.group ? '' : 'on'); const nb = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${p.group ? '' : '✓ '}No group` });
+    nb.onclick = () => setGroup(p, ''); none.append(nb); m.append(none);
+  }
   for (const g of groups) {
-    const r = row(p.group === g.id ? 'on' : ''); r.style.setProperty('--g', g.color);
+    const mine = p?.group === g.id, r = row(mine ? 'on' : ''); r.style.setProperty('--g', g.color);
     const dot = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-dot', title: 'Change the colour' });
     dot.onclick = () => api('/api/group', { action: 'color', id: g.id, color: GROUP_COLORS[(GROUP_COLORS.indexOf(g.color) + 1) % GROUP_COLORS.length] }).catch((e) => toast(e.message));
     r.append(dot);
@@ -544,9 +551,9 @@ function renderGroupMenu() {
       r.append(input); m.append(r); setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
-    const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${p.group === g.id ? '✓ ' : ''}${g.name}` });
-    pick.title = `Put ${p.name} in ${g.name}`;
-    pick.onclick = () => setGroup(p, g.id);
+    const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${mine ? '✓ ' : p ? '' : '📣 '}${g.name}` });
+    pick.title = p ? `Put ${p.name} in ${g.name}` : `Write to everyone in ${g.name}`;
+    pick.onclick = () => (p ? setGroup(p, g.id) : writeToGroup(g));
     const n = [...pets.values()].filter((q) => !q.kid && q.group === g.id).length;
     const cnt = Object.assign(document.createElement('span'), { className: 'gm-n', textContent: String(n) });
     const ed = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: '✏️', title: 'Rename' });
@@ -565,7 +572,7 @@ function renderGroupMenu() {
   const make = async () => {
     const name = inp.value.trim(); if (!name) { inp.focus(); return; }
     go.disabled = true;
-    try { const g = await api('/api/group', { action: 'create', name }); await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
+    try { const g = await api('/api/group', { action: 'create', name }); if (p) await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
   };
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') make(); else if (e.key === 'Escape') toggleGroupMenu(false); });
   go.onclick = make;
@@ -576,21 +583,31 @@ async function setGroup(p, id) {
   try { await api('/api/pet-group', { petId: p.id, groupId: id }); } catch (e) { toast(e.message); }
   const g = groupOf(p); if (g) showPal(p);
 }
-function toggleGroupMenu(open = $('groupMenu').hidden) {
+function writeToGroup(g) {
+  const p = [...pets.values()].find((q) => !q.kid && q.group === g.id);
+  if (!p) return toast(`Nobody is in ${g.name} yet. Put a pal in it with 🗂️ Group in its wheel.`);
+  toggleGroupMenu(false); select(p); setMode('group'); $('prompt').focus();
+}
+function toggleGroupMenu(open, { pal = null, from = null } = {}) {
   const m = $('groupMenu');
   m.hidden = !open; groupEdit = groupDel = null;
   if (!open) return;
-  renderGroupMenu();
-  const r = $('groupBtn').getBoundingClientRect();
-  m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
-  m.style.bottom = `${innerHeight - r.top + 8}px`;
+  groupFor = pal; groupFrom = from;
+  renderGroupMenu(); popBeside(m, from);
+  (m.querySelector('.gm-pick') || m.querySelector('input')).focus({ preventScroll: true });
 }
-$('groupBtn').onclick = (e) => { e.stopPropagation(); toggleGroupMenu(); };
+// A small window next to what it is about: on the right, else on the left, else under it
+function popBeside(m, anchor) {
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, right = r.right + 8, left = r.left - w - 8;
+  const side = right + w + 8 <= innerWidth ? right : left >= 8 ? left : null;
+  m.style.left = `${side ?? Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, innerHeight - h - 8))}px`;
+}
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('groupMenu').hidden) toggleGroupMenu(false); });
 
+const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
-const drawInfo = setupInfo({ button: $('infoBtn'), card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
+const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupSky(); setupFence();
 setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
 
@@ -621,15 +638,18 @@ function floatUp(p, emoji, n = 1) {
     s.className = 'float'; s.textContent = emoji;
     s.style.setProperty('--dx', `${(Math.random() - 0.5) * 90}px`);
     s.style.animationDelay = `${i * 0.12}s`;
-    (p.house || p.wrap).appendChild(s);
+    (wheel.owner() === p ? wheel.box : p.house || p.wrap).appendChild(s);      // (over its wheel, when that is open)
     s.addEventListener('animationend', () => s.remove());
   }
 }
 function hop(p, px = 18) {
   p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' });
 }
-function poke(p) {
+function wakeUp(p) {
   if (p.action === 'sleep') { setAction(p, 'idle'); say(p, '*yawn* Oh! Hi!', 4000); }
+  hop(p);
+}
+function petPal(p) {                                                           // (a sleeping pal sleeps on)
   floatUp(p, '❤️', 3); addJoy(2); renderStats(); persist(); hop(p);
 }
 
@@ -676,13 +696,8 @@ function renderDock() {
   $('modeNew').classList.toggle('on', mode === 'new');
   $('cwdRow').classList.toggle('show', mode === 'new');
   $('modeContinue').title = hasSel ? `Folder: ${selected.cwd}` : '';   // (it used to be squeezed in next to the chips)
-  $('stopBtn').hidden = !(hasSel && selected.busy);
-  $('homeBtn').hidden = !hasSel;
-  $('groupBtn').hidden = !hasSel; $('infoBtn').hidden = !hasSel; drawInfo();
-  showCount($('logCount'), hasSel ? unreadOf(selected).length : 0);
-  $('sleepBtn').hidden = !hasSel || selected.busy || selected.homed;   // (a working pal can't nap; one already in its house is asleep)
-  $('termBtn').hidden = !hasSel || !serverDesktop;   // (macOS only)
-  if (!hasSel || selected !== homeFor) resetHome();
+  infoCard.draw();
+  for (const p of pets.values()) renderStop(p);
   const busyTarget = mode === 'continue' && hasSel && selected.busy;   // a busy pal can still be talked to
   $('go').disabled = false;
   $('go').textContent = mode === 'group' ? `Tell all ${crew.members.length}` : busyTarget ? 'Queue' : 'Go!';
@@ -690,7 +705,11 @@ function renderDock() {
   $('prompt').placeholder = mode === 'group' ? `Tell everyone in ${crew.g.name}…` : mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
   renderQueued();
   renderAttention();
-  fitBox();
+  fitBox(); wheel.refresh();
+}
+function renderStop(p) {                                                       // in sight for as long as it works, for every pal (a vacation is not work)
+  const off = !p.busy || p.action === 'vacation';
+  for (const b of [p.stopEl, p.house?.querySelector('.pal-stop')]) if (b) { b.hidden = off; b.setAttribute('aria-label', `Stop ${p.name}`); }
 }
 function renderQueued() {
   const p = selected && !selected.kid ? selected : null, box = $('queued');
@@ -758,7 +777,7 @@ function clearDraft(key) {                                                     /
   const images = key === draftKey ? attached.splice(0) : drafts.get(key)?.images || [];
   for (const im of images) URL.revokeObjectURL(im.url);
   drafts.delete(key);
-  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); fitBox(); }
+  if (key === draftKey) { $('prompt').value = ''; hideSuggest(); renderAttached(); wide.set(false); fitBox(); }
   storeDrafts();
 }
 $('prompt').addEventListener('input', storeDrafts);
@@ -816,7 +835,7 @@ document.addEventListener('drop', (e) => {
 
 function playTour(r) {                                                          // the guide's answer to /explain, or to what is new
   const p = pets.get(r.petId) || makePet(r.petId, r.name);
-  select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog });
+  select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog, openWheel: (more) => openWheel(p, more, { focus: false }), closeWheel: () => wheel.close(), wide: (on) => wide.set(on) });
 }
 
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
@@ -871,50 +890,40 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault(); if (!e.repeat) $('form').requestSubmit();
 });
 
-// ---------- the size of the message box: it grows with the text, or stays the height you dragged it to ----------
-const BOX_KEY = 'claudePals.boxHeight', BOX_MIN = 49, BOX_BIG = 240;
-let boxH = 0;                                                                  // 0: grows with the text
-try { boxH = Number(localStorage.getItem(BOX_KEY)) || 0; } catch {}
+// ---------- the size of the message box: it grows with the text, and the round button in it opens a wide view to write at ease ----------
 const growsItself = CSS.supports('field-sizing', 'content');
 function fitBox() {
   const box = $('prompt');
-  if (growsItself || boxH) return;
+  if (growsItself) return;
   box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 6}px`;   // (6: its border)
 }
-function sizeBox(h, keep = true) {
-  const box = $('prompt');
-  boxH = h > BOX_MIN + 8 ? Math.round(Math.min(h, Math.max(BOX_MIN, innerHeight - 420))) : 0;   // (420: also in style.css)
-  box.classList.toggle('sized', !!boxH); box.style.height = boxH ? `${boxH}px` : '';
-  fitBox();
-  if (keep) try { localStorage.setItem(BOX_KEY, String(boxH)); } catch {}
-}
-if (boxH) { $('prompt').classList.add('sized'); $('prompt').style.height = `${boxH}px`; }
 $('prompt').addEventListener('input', fitBox);
-let drag = null, dragged = false;
-$('grip').addEventListener('pointerdown', (e) => {
-  if (e.button) return;
-  drag = { y: e.clientY, h: $('prompt').offsetHeight }; dragged = false; $('grip').setPointerCapture(e.pointerId);
-});
-$('grip').addEventListener('pointermove', (e) => {
-  if (!drag || (!dragged && Math.abs(e.clientY - drag.y) < 4)) return;
-  dragged = true; sizeBox(drag.h + drag.y - e.clientY, false);
-});
-for (const type of ['pointerup', 'pointercancel']) $('grip').addEventListener(type, () => { if (drag && dragged) sizeBox(boxH); drag = null; });
-$('grip').onclick = () => { if (dragged) { dragged = false; return; } sizeBox(boxH ? 0 : BOX_BIG); $('prompt').focus(); };
-$('grip').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-  e.preventDefault(); sizeBox($('prompt').offsetHeight + (e.key === 'ArrowUp' ? 40 : -40));
-});
+const wide = {
+  on: () => document.body.classList.contains('writing'),
+  set(open) {                                                                  // (your text and the place you were at stay as they are)
+    if (open === wide.on()) return;
+    document.body.classList.toggle('writing', open); $('writedim').hidden = !open;
+    const b = $('wideBtn'), label = open ? 'Smaller' : 'Bigger writing view';
+    b.setAttribute('aria-pressed', String(open)); b.setAttribute('aria-label', label); b.title = `${label} (${open ? 'Esc' : 'Alt+↑'})`;
+    fitBox();
+  },
+};
+$('wideBtn').onclick = () => { wide.set(!wide.on()); $('prompt').focus(); };
+$('writedim').onclick = () => { wide.set(false); $('prompt').focus(); };
 
-// ---------- folders you used before: the ▾ next to the folder box (the server remembers them) ----------
-let folders = [];
-function setFolders(list) { folders = list || []; $('cwdBtn').hidden = !folders.length; if (!$('cwdMenu').hidden) { if (folders.length) renderFolders(); else toggleFolders(false); } }
+// ---------- folders you used before: the ▾ next to a folder box, for a new pal and for the manager (the server remembers them) ----------
+let folders = [], folderAt = null;                                            // folderAt: whose list is open, { input, button, done }
+function setFolders(list) {
+  folders = list || [];
+  for (const b of document.querySelectorAll('[data-folders]')) b.hidden = !folders.length;
+  if (!$('cwdMenu').hidden) { if (folders.length && folderAt.input.isConnected) renderFolders(); else toggleFolders(false); }
+}
 function renderFolders() {
-  const el = (tag, props) => Object.assign(document.createElement(tag), props), m = $('cwdMenu'), now = $('cwd').value.trim();
+  const el = (tag, props) => Object.assign(document.createElement(tag), props), m = $('cwdMenu'), { input } = folderAt, now = input.value.trim();
   const row = (value, label) => {
     const r = el('div', { className: `gm-row ${value === now ? 'on' : ''}` }), pick = el('button', { type: 'button', className: 'gm-pick', textContent: `${value === now ? '✓ ' : ''}${label}`, title: label });
     pick.setAttribute('role', 'menuitem');
-    pick.onclick = () => { $('cwd').value = value; toggleFolders(false); $('prompt').focus(); };
+    pick.onclick = () => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); toggleFolders(false); folderAt.done(); };
     r.append(pick); return r;
   };
   m.replaceChildren(el('div', { className: 'gm-head', textContent: 'Folders you used before' }), row('', $('cwd').placeholder), ...folders.map((f) => {
@@ -924,25 +933,23 @@ function renderFolders() {
     r.append(x); return r;
   }));
 }
-function toggleFolders(open = $('cwdMenu').hidden) {
+function toggleFolders(open, at = folderAt) {
   const m = $('cwdMenu');
   m.hidden = !open; if (!open) return;
-  renderFolders();
-  const r = $('cwd').getBoundingClientRect();
-  m.style.left = `${r.left}px`; m.style.width = `${r.width}px`; m.style.bottom = `${innerHeight - r.top + 8}px`;
+  folderAt = at; renderFolders();
+  const r = at.input.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;   // where there is more room
+  Object.assign(m.style, { left: `${r.left}px`, width: `${at.button.getBoundingClientRect().right - r.left}px`, bottom: up ? `${innerHeight - r.top + 8}px` : '', top: up ? '' : `${r.bottom + 8}px`, maxHeight: `${Math.min(innerHeight * .6, (up ? r.top : innerHeight - r.bottom) - 16)}px` });
 }
-const folderPicks = () => [...$('cwdMenu').querySelectorAll('.gm-pick')];
-$('cwdBtn').onclick = (e) => { toggleFolders(); if (!e.detail) folderPicks()[0]?.focus(); };   // (detail 0: opened with the keyboard)
-$('cwd').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && folders.length) { e.preventDefault(); toggleFolders(true); folderPicks()[0].focus(); } });
-document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes($('cwdBtn'))) toggleFolders(false); });
-document.addEventListener('keydown', (e) => {
-  if ($('cwdMenu').hidden) return;
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleFolders(false); $('cwd').focus(); }   // (Esc must not also say no to an approval)
-  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && $('cwdMenu').contains(document.activeElement)) {
-    const items = folderPicks(), i = items.indexOf(document.activeElement.closest('.gm-row').querySelector('.gm-pick'));
-    e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
-  }
-}, true);
+function folderList(input, button, done) {
+  button.dataset.folders = '';
+  const at = { input, button, done }, first = () => $('cwdMenu').querySelector('.gm-pick').focus();
+  button.hidden = !folders.length;
+  button.onclick = (e) => { toggleFolders($('cwdMenu').hidden || folderAt !== at, at); if (!e.detail && !$('cwdMenu').hidden) first(); };   // (detail 0: opened with the keyboard)
+  input.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && folders.length) { e.preventDefault(); toggleFolders(true, at); first(); } });
+  return button;
+}
+folderList($('cwd'), $('cwdBtn'), () => $('prompt').focus());
+document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes(folderAt.button)) toggleFolders(false); });
 window.addEventListener('resize', () => toggleFolders(false));
 
 // ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
@@ -966,7 +973,7 @@ function closeNote(key) { liveNotes.get(key)?.close(); liveNotes.delete(key); }
 function renderNotifyBtn() {
   const on = serverDesktop ? alertsPref : notifyReady(), b = $('notifyBtn');
   b.classList.toggle('on', on);
-  b.textContent = on ? '🔔 Alerts on' : '🔕 Alerts off';
+  b.textContent = on ? '🔔' : '🔕'; b.setAttribute('aria-label', on ? 'Alerts on' : 'Alerts off');
   b.title = serverDesktop ? (on ? 'Desktop pings are on: you get a notification when a pal needs you and you are in another app. Click to turn off.' : 'Click to get a desktop notification when a pal needs you') : (on ? 'Click to turn off browser notifications' : 'Get a browser notification when a pal needs you');
 }
 $('notifyBtn').onclick = async () => {
@@ -985,8 +992,6 @@ $('notifyBtn').onclick = async () => {
   set(true); toast('🔔 Alerts on');
   try { const n = new window.Notification('🔔 Alerts are on', { body: "I'll ping you when a pal needs your OK or is waiting for you.", icon: '/icon.png' }); setTimeout(() => n.close(), 5000); } catch {}
 };
-$('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
-$('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
 // ---------- autocomplete: "/" for skills & commands, "@" to tag a pal or a group ----------
 const KIND_TAG = { skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
@@ -1125,93 +1130,139 @@ $('modeGroup').addEventListener('click', updateSuggest);
 
 // cards that need an answer, and the information card, stay next to their pal (beside.js)
 const placeCards = setupBeside({
-  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.house || c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.house || selected.wrap }] : [])],
+  cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: wheel.owner() === c._beside ? wheel.box : stand(c._beside) })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: wheel.owner() === selected ? wheel.box : stand(selected) }] : [])],
   pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
 });
 const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
-  menu: (e, choices, done) => {                                                // choices: [icon, label, note, what it does]
-    const from = e.currentTarget;
-    const items = choices.map(([icon, label, note, pick]) => menuItem(icon, label, note, () => { closePalMenu(); from.focus({ preventScroll: true }); pick(); }));
-    return openMenu(from, e, from, { title: '👉 Manager', label: 'Manager', items, back: () => from, done });
+  folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
+  groups: (from) => toggleGroupMenu(true, { from }),
+  // its wheel is a fan: around the hand in the corner, or under its button in a small window
+  fan: (from, items, closed) => {
+    const hand = from.id === 'manager';
+    return wheel.open({ owner: 'manager', label: 'Manager', fan: true, angles: hand ? [2, 46, 90] : [225, 180, 135], radius: hand ? 142 : 112, items, from: () => from, closed, letter: () => $('prompt').focus(),
+      at: () => { const r = from.getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
   } });
 new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
+  if (wide.on()) return;                                                       // (the wide view goes over everything)
   document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 28}px`);
 }).observe(document.querySelector('.dock'));
 
-$('sleepBtn').onclick = () => sendToSleep(selected);
-// "Say bye" needs two clicks so a pal (and its chat log) is never lost by accident
-let homeTimer, homeFor = null;
-function resetHome() { clearTimeout(homeTimer); homeFor = null; $('homeBtn').textContent = '👋 Say bye'; $('homeBtn').classList.remove('danger'); }
-$('homeBtn').onclick = async () => {
-  const p = selected; if (!p || p.kid) return;
-  if (homeFor !== p) {
-    homeFor = p; $('homeBtn').textContent = `Sure? Bye ${p.name} for good`; $('homeBtn').classList.add('danger');
-    homeTimer = setTimeout(resetHome, 3500); return;
-  }
-  resetHome(); sayBye(p);
-};
 async function sayBye(p) {
   try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
   // Don't wait for the live stream to say so: if it has gone stale the pal would stay on screen until a reload.
   if (pets.get(p.id) === p) removePet(p);
 }
 
-// ---------- the little menu beside what you clicked: a napping pal (or its house), so it doesn't wake it, or the manager ----------
-let menuFor = null, menuEvent = null, menuBack, menuDone, byeTimer;
-function closePalMenu() { menuFor = null; clearTimeout(byeTimer); $('palMenu').hidden = true; menuDone?.(); menuDone = null; }
+// ---------- the wheel: everything you can do with a pal, around it (wheel.js) ----------
+// The first page is for work, the most used first, clockwise from the top. The second is for fun and rare things, with Say bye last.
+// Nothing ever moves: what can't be used now is grey and says why.
+const stand = (p) => p.house || p.wrap;                                        // what you see of a pal: itself, or its house
+const stopPal = (p) => api('/api/stop', { petId: p.id }).catch((e) => toast(e.message));
+const intoPanel = (find) => { if (document.body.classList.contains('kb')) find()?.focus({ preventScroll: true }); };   // with the keyboard you go along into what opened
+function chatWith(p) {
+  select(p); setMode('continue'); $('prompt').focus();
+  $('prompt').animate([{ boxShadow: '0 0 0 0 var(--accent)' }, { boxShadow: '0 0 0 14px transparent' }], { duration: 600, easing: 'ease-out' });   // (your eyes follow)
+}
+const WHEEL = {
+  log(p) { select(p); $('logpanel').hidden = true; openLog(); intoPanel(() => $('entries')); },
+  btw(p) {
+    const box = $('prompt'); chatWith(p);
+    if (!/^\/btw\b/.test(box.value)) box.value = `/btw ${box.value}`;
+    box.setSelectionRange(box.value.length, box.value.length); box.dispatchEvent(new Event('input', { bubbles: true }));
+  },
+  card(p) { select(p); infoCard.show(true); placeCards(); },
+  wake(p) { select(p); wakeUp(p); chatWith(p); },
+  terminal(p) { select(p); api('/api/terminal', { petId: p.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message)); },
+  dress(p) { select(p); openShop(true); intoPanel(() => $('items').querySelector('.item.on, .item')); },
+};
+function workItems(p) {
+  const name = p.name, rest = p.homed ? (p.wfh ? { icon: '📣', label: 'Call', act: 'call', run: () => callToYard(p) } : null) : null;
+  return [
+    { icon: '💬', label: 'Chat', act: 'chat', run: () => chatWith(p) },
+    { icon: '📜', label: 'Log', act: 'log', badge: unreadOf(p).length || '', run: () => WHEEL.log(p) },
+    { icon: '💭', label: 'Side question', act: 'btw', run: () => WHEEL.btw(p) },
+    { icon: '✋', label: 'Stop', act: 'stop', off: p.busy ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => stopPal(p) },
+    { icon: '🪪', label: 'Card', act: 'card', run: () => WHEEL.card(p) },
+    { icon: '🗂️', label: 'Group', act: 'group', run: () => { select(p); toggleGroupMenu(true, { pal: p, from: stand(p) }); } },
+    rest || (p.action === 'sleep' && !p.busy ? { icon: '☀️', label: 'Wake up', act: 'wake', run: () => WHEEL.wake(p) }
+      : { icon: '😴', label: 'Sleep', act: 'sleep', off: p.busy || p.asks.length ? `${name} is busy. Stop it first, or let it finish.` : '', run: () => sendToSleep(p) }),
+    { icon: '🎈', label: 'Fun & more', act: 'more', stay: true, run: () => openWheel(p, true) },
+  ];
+}
+function moreItems(p) {
+  return [
+    { icon: '🍰', label: 'Treat 🪙5', act: 'treat', stay: true, off: save.coins < 5 ? `Treats cost 🪙5 and you have 🪙${save.coins}. Finished tasks earn coins.` : '', run: () => giveTreat(p) },
+    { icon: '🎩', label: 'Dress up', act: 'dress', run: () => WHEEL.dress(p) },
+    { icon: '🏷️', label: 'Rename job', act: 'role', run: () => askRole(p) },
+    { icon: '⌨️', label: 'Terminal', act: 'terminal', off: serverDesktop ? '' : 'The Terminal button works on macOS only.', run: () => WHEEL.terminal(p) },
+    { icon: '👋', label: 'Say bye', act: 'bye', run: () => askBye(p) },
+    { icon: '↩️', label: 'Back', act: 'back', key: 8, stay: true, run: () => openWheel(p) },
+  ];
+}
+// Around the pal, but always fully on the screen: near an edge (or at its house) the pal's face shows in the middle.
+function wheelAt(p, radius) {
+  const r = stand(p).getBoundingClientRect(), R = radius + 40, c = { x: r.left + r.width / 2, y: p.homed ? r.top + r.height * .4 : r.top + 74 + p.el.offsetHeight / 2 };
+  const cards = $('askdock'), top = innerWidth <= 900 && cards.children.length ? Math.min(cards.getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 8;   // (a small window: stay clear of a card that needs an answer)
+  const x = Math.max(R, Math.min(c.x, innerWidth - R)), y = Math.max(top + R, Math.min(c.y, innerHeight - R - 10));
+  return { x, y, away: p.homed || p.wrap.style.visibility === 'hidden' || Math.hypot(x - c.x, y - c.y) > 40 };   // (hidden: the guide, out on its tour)
+}
+function openWheel(p, more = false, { focus = true } = {}) {
+  const radius = innerWidth <= 560 ? 134 : 142;
+  return wheel.open({ owner: p, label: `What to do with ${p.name}`, angles: more ? [0, 60, 120, 180, 240, 315] : RING, radius, items: () => (more ? moreItems(p) : workItems(p)),
+    at: () => wheelAt(p, radius), from: () => stand(p), gone: () => pets.get(p.id) !== p, back: more ? () => openWheel(p) : null, letter: () => chatWith(p),
+    hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
+}
+function tapPal(p, e) {
+  select(p);
+  if (e.target.closest('.newdot, .mailbox')) return openLog();
+  openWheel(p);
+}
+wheel.flick((n) => { const at = !n.closest('button, input, .kid, .bubble, .btws, .newdot, .mailbox') && n.closest('.pet-wrap, .house'); return at ? [...pets.values()].find((p) => !p.kid && stand(p) === at) : null; },
+  (p) => { select(p); openWheel(p); });
+
+// ---------- a small window beside a pal: say bye, or rename its job ----------
+let menuFor = null, menuFrom = null;
+function closePalMenu() { menuFor = null; $('palMenu').hidden = true; }
+function openPalMenu(p, title, parts, first) {
+  select(p); menuFor = p; menuFrom = stand(p);
+  const m = $('palMenu');
+  m.replaceChildren(Object.assign(document.createElement('div'), { className: 'gm-head', textContent: title }), ...parts);
+  m.setAttribute('aria-label', title); m.hidden = false; popBeside(m, menuFrom); first.focus({ preventScroll: true });
+}
 function menuItem(icon, label, note, onclick) {
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pm-item', onclick });
-  b.setAttribute('role', 'menuitem');
   const t = document.createElement('span'); t.append(Object.assign(document.createElement('b'), { textContent: label }), Object.assign(document.createElement('small'), { textContent: note }));
   b.append(Object.assign(document.createElement('i'), { textContent: icon }), t); return b;
 }
-// owner: whose menu it is (clicking it again closes it) · back(): where Esc puts the focus · done(): called when it closes. True when it opened.
-function openMenu(owner, e, anchor, { title, label, items, back, done }) {
-  menuEvent = e;                                                               // (this same click must not count as a click outside the menu)
-  const again = menuFor === owner;
-  closePalMenu();
-  if (again) return false;
-  menuFor = owner; menuBack = back; menuDone = done;
-  const m = $('palMenu');
-  m.replaceChildren(Object.assign(document.createElement('div'), { className: 'gm-head', textContent: title }), ...items);
-  m.setAttribute('aria-label', label);
-  m.hidden = false;
-  // to the right of both the mouse and what was clicked; on the left when there is no room
-  const r = anchor.getBoundingClientRect(), mouse = e.detail > 0;                // (detail 0: opened with the keyboard)
-  const right = Math.max(r.right, mouse ? e.clientX : 0) + 8, left = Math.min(r.left, mouse ? e.clientX : r.left) - m.offsetWidth - 8;
-  const x = right + m.offsetWidth + 8 <= innerWidth ? right : left;
-  const y = (mouse ? e.clientY : r.top + r.height / 2) - m.offsetHeight / 2;
-  m.style.left = `${Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8))}px`;
-  m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`;
-  items[0].focus({ preventScroll: true });
-  return true;
+function askBye(p) {                                                           // a pal (and its chat log) is never lost by accident: staying comes first
+  const stay = menuItem('💛', `${p.name} stays`, 'Nothing changes', () => { closePalMenu(); stand(p).focus({ preventScroll: true }); });
+  const bye = menuItem('👋', 'Bye for good', 'Ends its session, it can not come back', () => { closePalMenu(); sayBye(p); }); bye.classList.add('danger');
+  openPalMenu(p, `Say bye to ${p.name}?`, [stay, bye], stay);
 }
-function togglePalMenu(p, e, anchor) {
-  const logs = menuItem('📜', 'View logs', p.wfh ? 'Keeps working' : 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
-  logs.append(Object.assign(document.createElement('span'), { className: 'newdot' }));
-  const wake = p.wfh ? menuItem('📣', 'Call to the yard', 'Goes on working there', () => { closePalMenu(); callToYard(p); }) : menuItem('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
-  let sure = false;
-  const bye = menuItem('👋', 'Say bye', 'Ends the session for good', () => {   // two clicks, like the button at the bottom
-    if (sure) { closePalMenu(); sayBye(p); return; }
-    const say = (on) => { sure = on; bye.classList.toggle('danger', on); bye.querySelector('b').textContent = on ? 'Sure? Click again' : 'Say bye'; };
-    say(true); byeTimer = setTimeout(() => say(false), 3500);
-  });
-  if (openMenu(p, e, anchor, { title: `${p.wfh ? '🏡' : '💤'} ${p.name}`, label: `${p.name} is ${p.wfh ? 'working from home' : 'napping'}`, items: [logs, wake, bye], back: () => p.house || $('prompt') })) renderUnread(p);
+function askRole(p) {
+  const input = Object.assign(document.createElement('input'), { className: 'gm-input', value: p.role, maxLength: 40, placeholder: 'What is this pal responsible for?', ariaLabel: 'Job' });
+  const save = () => { const v = input.value.trim(); closePalMenu(); stand(p).focus({ preventScroll: true }); if (v !== p.role) { showRole(p, v); api('/api/role', { petId: p.id, role: v }).catch((e) => toast(e.message)); } };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); save(); } });   // (this Enter must not answer a card)
+  const row = document.createElement('div'); row.className = 'gm-row'; row.append(input, Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: 'Save', onclick: save }));
+  openPalMenu(p, `🏷️ ${p.name}'s job`, [row], input); input.select();
 }
-document.addEventListener('click', (e) => { if (menuFor && e !== menuEvent && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
-document.addEventListener('keydown', (e) => {
-  if (!menuFor) return;
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuBack().focus({ preventScroll: true }); closePalMenu(); }   // (Esc must not also say no to an approval)
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const items = [...$('palMenu').querySelectorAll('.pm-item')], i = items.indexOf(document.activeElement);
-    e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
-  }
-}, true);
+document.addEventListener('click', (e) => { if (menuFor && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
 window.addEventListener('resize', closePalMenu);
-for (const id of ['homes', 'yard']) $(id).addEventListener('scroll', closePalMenu);
+
+setupKeys({
+  pals: () => [...pets.values()].filter((p) => !p.kid), stand, selected: () => (selected && !selected.kid ? selected : null), select, wheel, openWheel, openLog, chat: chatWith, manager, wide, isNew: () => mode === 'new',
+  menus: [
+    { el: $('groupMenu'), close: () => { toggleGroupMenu(false); groupFrom?.focus({ preventScroll: true }); } },
+    { el: $('palMenu'), close: () => { closePalMenu(); menuFrom.focus({ preventScroll: true }); } },
+    { el: $('cwdMenu'), close: () => { toggleFolders(false); folderAt.input.focus(); } },
+    { el: $('themeMenu'), close: () => { $('themeMenu').hidden = true; $('themeBtn').focus(); } },
+    { el: $('newsCard'), close: () => { $('newsBtn').click(); $('newsBtn').focus(); } },
+    { el: $('infoCard'), close: () => infoCard.show(false), quiet: true },
+  ],
+});
 
 // ---------- shop ----------
 // Put a pal's eyes, nose and mouth on its drawing (anything its kind can't wear falls back to its own).
@@ -1232,7 +1283,7 @@ const OUTFITS = [
   { id: 'tutu', name: 'Ballet tutu', e: '🩰', price: 45 }, { id: 'cape', name: 'Hero cape', e: '🦸', price: 60 },
 ];
 const OUTFIT_IDS = OUTFITS.map((o) => o.id);
-let shopTab = 'hats';
+let shopTab = 'hats', shopOwned = false;   // shopOwned: Dress up, only what you have
 // the shop is split in three sections; the section's own tabs are listed down the left side
 const SHOP_SECTIONS = [
   { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
@@ -1261,21 +1312,23 @@ function renderShop() {
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
   const list = face ? FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)) : clothes ? OUTFITS : HATS;
+  const has = (h) => h.price === 0 || bag.includes(face ? `${shopTab}:${h.id}` : h.id);
   const worn = pal ? (pal.el.dataset[key] || (face ? 'default' : null)) : null;
   const tool = TOOL_KINDS.includes(shopTab);
-  $('shop').querySelector('h3').textContent = pal ? `🛍️ Shop · ${face ? 'give' : 'dress'} ${pal.name}${face ? (tool ? ' a new tool' : ' a new look') : ''}` : '🛍️ Shop · pick a pal first';
+  $('shop').setAttribute('aria-label', shopOwned ? 'Dress up' : 'Shop');
+  $('shop').querySelector('h3').textContent = shopOwned && pal ? `🎩 Dress up ${pal.name}` : pal ? `🛍️ Shop · ${face ? 'give' : 'dress'} ${pal.name}${face ? (tool ? ' a new tool' : ' a new look') : ''}` : '🛍️ Shop · pick a pal first';
   renderShopNav();
   const nodes = [];
   const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
   let section = null;
-  for (const h of list) {
+  for (const h of shopOwned ? list.filter(has) : list) {
     if (face && !tool) {
       const s2 = h.species ? 'own' : h.girl ? 'girl' : h.boy ? 'boy' : 'all';
       if (s2 !== section) { section = s2; head({ all: 'For every pal', girl: '👧 Just for girls', boy: '👦 Just for boys', own: `${SPECIES_ICON[sp]} Only for ${sp === 'bunny' ? 'bunnies' : sp + 's'}` }[s2]); }
     }
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'item' + (worn === h.id ? ' on' : '');
-    const owned = h.price === 0 || bag.includes(face ? `${shopTab}:${h.id}` : h.id);
+    const owned = has(h);
     b.innerHTML = `<span class="e"></span><span class="t"></span>`;
     const eEl = b.querySelector('.e');
     if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else eEl.textContent = h.e;   // plain fur colours show as a swatch
@@ -1293,20 +1346,22 @@ function renderShop() {
     };
     nodes.push(b);
   }
+  if (shopOwned) {                                                             // these are yours already; the rest is in the Shop
+    const more = list.filter((h) => !has(h)).length, d = document.createElement('div'); d.className = 'itemhead';
+    if (more) { d.append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: `🛍️ ${more} more in the Shop`, onclick: () => openShop(false) })); nodes.push(d); }
+  }
   $('items').replaceChildren(...nodes);
 }
-const toggleShop = () => { $('shop').hidden = !$('shop').hidden; $('logpanel').hidden = true; renderShop(); };
+function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); }
+const toggleShop = () => { if (!$('shop').hidden && !shopOwned) $('shop').hidden = true; else openShop(false); };
 $('shopBtn').onclick = toggleShop; setupShopfront(toggleShop);
-$('treat').onclick = () => {
-  const p = selected && !selected.kid ? selected : [...pets.values()].find((q) => !q.kid);
-  if (!p) return toast('No pal to feed yet!');
-  if (save.coins < 5) return toast('Treats cost 🪙5');
+function giveTreat(p) {
   save.coins -= 5; addJoy(15); floatUp(p, '🍰', 1); floatUp(p, '❤️', 3); say(p, 'Yummy!! 🍰', 4000);
-  persist(); renderStats();
-};
+  persist(); renderStats(); wheel.refresh();
+}
 
 // ---------- log (the server keeps it, so it survives reloads) ----------
-$('logBtn').onclick = () => { if ($('logpanel').hidden) openLog(); else $('logpanel').hidden = true; };
+for (const [b, panel] of [['logClose', 'logpanel'], ['shopClose', 'shop']]) $(b).onclick = () => { $(panel).hidden = true; if (selected) stand(selected).focus({ preventScroll: true }); };
 
 // ---------- unread messages ----------
 // The server marks what a pal says as unread and keeps that, so it survives restarts and is the same in every tab. It is read once
@@ -1321,8 +1376,8 @@ function renderUnread(p) {
   showCount(p.wrap.querySelector('.label > .newdot'), n);
   p.el.toggleAttribute('data-flag', n > 0 && !p.busy);                          // (a working pal has its hands full)
   if (p.house) { const m = p.house.querySelector('.mailbox'); m.hidden = !n; showCount(m.querySelector('.newdot'), n); }
-  if (menuFor === p) showCount($('palMenu').querySelector('.newdot'), n);
-  if (p === selected) { showCount($('logCount'), n); renderNewBtn(); }
+  if (wheel.owner() === p) wheel.refresh();
+  if (p === selected) renderNewBtn();
 }
 function renderNewBtn() {                                                      // you scrolled up and something new came in below
   const n = selected && !selected.kid && !logFocus ? unreadOf(selected).length : 0, b = $('logNew');
@@ -1482,6 +1537,13 @@ let firstHello = true;
 
 // ---------- /btw heads ----------
 // A quick side question: a second little head pops up beside the pal and answers in its own bubble.
+function headOf(p, action = 'idle') {                                          // a drawing of only its head, with its own hat and face
+  const pet = Object.assign(document.createElement('div'), { className: 'pet', innerHTML: petSVG(p.look, `b${svgN++}`, { head: true }) });
+  Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none' });
+  for (const [k, v] of Object.entries(lookVars(p.look))) pet.style.setProperty(k, v);
+  for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
+  return pet;
+}
 const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
 function btwHead(p, id, q) {
   const key = `${p.id}:${id}`;
@@ -1490,11 +1552,8 @@ function btwHead(p, id, q) {
   if (!box) { box = document.createElement('div'); box.className = 'btws'; p.wrap.append(box); }
   const el = document.createElement('div');
   el.className = 'btw';
-  el.innerHTML = `<div class="btwbubble"></div><div class="pet" data-action="think" data-mood="ok" data-species="${p.look.species}">${petSVG(p.look, `b${svgN++}`, { head: true })}</div><span class="btwtag">btw</span>`;
-  const pet = el.querySelector('.pet');
-  for (const [k, v] of Object.entries(lookVars(p.look))) pet.style.setProperty(k, v);
-  pet.dataset.hat = p.el.dataset.hat || 'none';
-  for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
+  el.innerHTML = `<div class="btwbubble"></div><span class="btwtag">btw</span>`;
+  const pet = headOf(p, 'think'); el.querySelector('.btwtag').before(pet);
   const bubble = el.querySelector('.btwbubble');
   bubble.textContent = '💭 …'; bubble.classList.add('show');
   if (q) el.title = `Side question: ${q}`;

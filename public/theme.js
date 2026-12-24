@@ -42,8 +42,7 @@ function toggle(open = $('themeMenu').hidden) {
   renderMenu();
   const r = $('themeBtn').getBoundingClientRect();
   m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
-  m.style.bottom = `${innerHeight - r.top + 8}px`;
+  m.style.top = `${r.bottom + 8}px`;
 }
 $('themeBtn').onclick = () => toggle();
 document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('themeMenu').hidden && !path.includes($('themeMenu')) && !path.includes($('themeBtn'))) toggle(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('themeMenu').hidden) toggle(false); });

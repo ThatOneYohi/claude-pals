@@ -1,0 +1,21 @@
+
+/* ===== the manager's panel, suggestion: one window, a short list on the left, one pal at a time on the right ===== */
+.hirepanel { left: 18px; bottom: calc(var(--dock-top, 150px) + 8px); width: min(760px, calc(100vw - 36px)); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); z-index: 12; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+.hirepanel[data-phase="ask"], .hirepanel[data-phase="busy"] { height: auto; width: min(480px, calc(100vw - 36px)); }
+.hp-head { display: flex; align-items: center; gap: 10px; } .hp-head .seg { margin-right: auto; } .hp-head .seg button { padding: 5px 16px; font-size: 15px; }
+.hp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 208px 1fr; gap: 16px; } [data-phase="ask"] .hp-body, [data-phase="busy"] .hp-body { display: block; }
+.hp-rail { display: flex; flex-direction: column; gap: 7px; overflow: auto; padding: 4px; } .hp-main { overflow: auto; padding: 4px 6px 4px 4px; user-select: text; min-width: 0; }
+.hp-who { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; border: 3px solid var(--line); border-radius: 18px; background: var(--panel-soft); padding: 5px 9px; } .hp-who.on { border-color: var(--accent); background: var(--selected); } .hp-who .pet { flex: none; }
+.hp-who b { display: block; font-size: 14px; line-height: 1.15; } .hp-who small { font-size: 12px; color: var(--text-dim); }
+.hp-top { display: flex; align-items: center; gap: 14px; } .hp-top .pet { flex: none; } .hp-top h3 { margin: 0 0 6px; font-size: 20px; } .hp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.hp-tags select, .hp-tags span { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: var(--chip); border-radius: 12px; padding: 4px 9px; color: inherit; }
+.hp-main p { margin: 10px 0 0; font-size: 15px; line-height: 1.4; max-width: 60ch; } .hp-main .dim, .hp-foot small { color: var(--text-dim); font-size: 13px; } .hp-main summary { cursor: pointer; font-weight: 600; color: var(--link); padding: 4px 0; } .hp-main details { margin-top: 8px; font-size: 14px; }
+.hirepanel textarea, .hirepanel input { width: 100%; border: 2px solid var(--line); border-radius: 14px; padding: 8px 11px; font-size: 14px; background: var(--panel-soft); color: inherit; resize: vertical; outline: none; } .hirepanel :is(textarea, input):focus { border-color: var(--accent-2); } .hirepanel label { display: block; font-size: 13px; font-weight: 600; margin-top: 9px; }
+.hp-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 2px dashed var(--line); padding-top: 11px; } .hp-foot small { flex: 1; min-width: 120px; } .hp-foot .go { min-height: 40px; font-size: 16px; }
+.hp-steps { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } .hp-steps li { padding: 3px 0; } .hp-steps li:not(:last-child) { opacity: .6; }
+@media (max-width: 640px) { .hirepanel { left: 10px; right: 10px; width: auto !important; bottom: 10px; height: auto; max-height: calc(100vh - 160px); z-index: 14; } .hp-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 8px; } .hp-rail { flex-direction: row; } .hp-who { width: auto; flex: none; max-width: 170px; } .hp-top .pet { width: 60px !important; } }
+
+.hirepanel { background: var(--panel); } .hp-head .seg button { white-space: nowrap; }
+@media (max-width: 640px) { .hp-head { flex-wrap: wrap; } .hp-head .x { order: 1; } .hp-head .seg + .seg { order: 2; width: 100%; } .hp-head .seg + .seg button { flex: 1; } .hp-head .seg button { padding: 4px 11px; font-size: 14px; } .hp-foot .idea { display: none; } }
+@media (max-width: 640px) { .hp-foot .go { margin-left: auto; } }
+.hp-head h3 { margin: 0 auto 0 4px; font-size: 19px; }

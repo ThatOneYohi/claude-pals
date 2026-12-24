@@ -4,7 +4,7 @@
 .newsign:hover { background: #ffd633; }
 .newsign:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 2px; }
 @media (max-width: 900px) { .newsign { padding: 5px 9px; } .newsign span { display: none; } }
-@media (max-width: 640px) { .newsign { position: absolute; right: 0; top: 50px; margin: 0; padding: 2px 8px; } }   /* no room next to the logo */
+@media (max-width: 640px) { .newsign { position: absolute; left: 0; top: 44px; margin: 0; padding: 2px 8px; } }   /* no room next to the logo */
 .newscard { left: 18px; top: 72px; width: min(400px, calc(100vw - 36px)); max-height: calc(100vh - 90px); padding: 14px 16px; gap: 6px; font-size: 14px; user-select: text; }
 .newscard > * { flex: none; }
 .newscard h4, .newscard h5 { margin: 0; } .newscard h4 { font-size: 18px; } .newscard h5 { margin-top: 6px; font-size: 14px; }
