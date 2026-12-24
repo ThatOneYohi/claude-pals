@@ -24,7 +24,7 @@ let outdatedShown = false;
 function outdated() {
   if (outdatedShown) return;
   outdatedShown = true;
-  if (!$('prompt').value.trim() && !attached.length && ![...drafts.values()].some((d) => d.images.length)) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
+  if (!$('prompt').value.trim() && !attached.length && ![...drafts.values()].some((d) => d.images.length) && !manager.unsaved()) { toast('✨ Updated! Refreshing…'); setTimeout(() => location.reload(), 1200); return; }
   $('update').hidden = false;                                                  // you're mid-sentence: let you finish
   $('updateBtn').onclick = () => location.reload();
 }
@@ -329,7 +329,7 @@ function glow(p) {                                                             /
 }
 
 function removePet(p) {
-  if (menuPal === p) closePalMenu();
+  if (menuFor === p) closePalMenu();
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
   clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
   p.house?.remove(); p.house = null; layoutHomes();
@@ -358,7 +358,7 @@ function setAction(p, action, detail = '') {
   p.status.style.display = text ? '' : 'none';
   if (!p.kid) scheduleSleep(p);
   if (!p.kid) { watchHome(p); renderUnread(p); }
-  if (menuPal === p && action !== 'sleep') closePalMenu();                     // it woke up by itself
+  if (menuFor === p && action !== 'sleep') closePalMenu();                     // it woke up by itself
   renderNow();
 }
 // A pal that has been asleep for 2 minutes moves into its little house on the left, so the yard is free for pals that are working.
@@ -1026,7 +1026,12 @@ const placeCards = setupBeside({
   pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
 });
 const manager = setupManager({ api, toast, folder: () => (mode === 'continue' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
-  hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } } });
+  hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
+  menu: (e, choices, done) => {                                                // choices: [icon, label, note, what it does]
+    const from = e.currentTarget;
+    const items = choices.map(([icon, label, note, pick]) => menuItem(icon, label, note, () => { closePalMenu(); from.focus({ preventScroll: true }); pick(); }));
+    return openMenu(from, e, from, { title: '👉 Manager', label: 'Manager', items, back: () => from, done });
+  } });
 new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
 new ResizeObserver(() => {
@@ -1051,45 +1056,52 @@ async function sayBye(p) {
   if (pets.get(p.id) === p) removePet(p);
 }
 
-// ---------- the menu of a napping pal: clicking it (or its house) doesn't wake it, you choose what to do ----------
-let menuPal = null, menuEvent = null, byeTimer;
-function closePalMenu() { menuPal = null; clearTimeout(byeTimer); $('palMenu').hidden = true; }
-function togglePalMenu(p, e, anchor) {
+// ---------- the little menu beside what you clicked: a napping pal (or its house), so it doesn't wake it, or the manager ----------
+let menuFor = null, menuEvent = null, menuBack, menuDone, byeTimer;
+function closePalMenu() { menuFor = null; clearTimeout(byeTimer); $('palMenu').hidden = true; menuDone?.(); menuDone = null; }
+function menuItem(icon, label, note, onclick) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pm-item', onclick });
+  b.setAttribute('role', 'menuitem');
+  const t = document.createElement('span'); t.append(Object.assign(document.createElement('b'), { textContent: label }), Object.assign(document.createElement('small'), { textContent: note }));
+  b.append(Object.assign(document.createElement('i'), { textContent: icon }), t); return b;
+}
+// owner: whose menu it is (clicking it again closes it) · back(): where Esc puts the focus · done(): called when it closes. True when it opened.
+function openMenu(owner, e, anchor, { title, label, items, back, done }) {
   menuEvent = e;                                                               // (this same click must not count as a click outside the menu)
-  if (menuPal === p) return closePalMenu();
-  closePalMenu(); menuPal = p;
+  const again = menuFor === owner;
+  closePalMenu();
+  if (again) return false;
+  menuFor = owner; menuBack = back; menuDone = done;
   const m = $('palMenu');
-  const item = (icon, label, note, onclick) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pm-item', onclick });
-    b.setAttribute('role', 'menuitem');
-    const t = document.createElement('span'); t.append(Object.assign(document.createElement('b'), { textContent: label }), Object.assign(document.createElement('small'), { textContent: note }));
-    b.append(Object.assign(document.createElement('i'), { textContent: icon }), t); return b;
-  };
-  const logs = item('📜', 'View logs', 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
-  logs.append(Object.assign(document.createElement('span'), { className: 'newdot' }));
-  const wake = item('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
-  let sure = false;
-  const bye = item('👋', 'Say bye', 'Ends the session for good', () => {       // two clicks, like the button at the bottom
-    if (sure) { closePalMenu(); sayBye(p); return; }
-    const say = (on) => { sure = on; bye.classList.toggle('danger', on); bye.querySelector('b').textContent = on ? 'Sure? Click again' : 'Say bye'; };
-    say(true); byeTimer = setTimeout(() => say(false), 3500);
-  });
-  m.replaceChildren(Object.assign(document.createElement('div'), { className: 'gm-head', textContent: `💤 ${p.name}` }), logs, wake, bye);
-  m.setAttribute('aria-label', `${p.name} is napping`);
-  m.hidden = false; renderUnread(p);
-  // to the right of both the mouse and the house; on the left when there is no room
+  m.replaceChildren(Object.assign(document.createElement('div'), { className: 'gm-head', textContent: title }), ...items);
+  m.setAttribute('aria-label', label);
+  m.hidden = false;
+  // to the right of both the mouse and what was clicked; on the left when there is no room
   const r = anchor.getBoundingClientRect(), mouse = e.detail > 0;                // (detail 0: opened with the keyboard)
   const right = Math.max(r.right, mouse ? e.clientX : 0) + 8, left = Math.min(r.left, mouse ? e.clientX : r.left) - m.offsetWidth - 8;
   const x = right + m.offsetWidth + 8 <= innerWidth ? right : left;
   const y = (mouse ? e.clientY : r.top + r.height / 2) - m.offsetHeight / 2;
   m.style.left = `${Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8))}px`;
   m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`;
-  logs.focus({ preventScroll: true });
+  items[0].focus({ preventScroll: true });
+  return true;
 }
-document.addEventListener('click', (e) => { if (menuPal && e !== menuEvent && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
+function togglePalMenu(p, e, anchor) {
+  const logs = menuItem('📜', 'View logs', 'Keeps napping', () => { closePalMenu(); select(p); openLog(); });
+  logs.append(Object.assign(document.createElement('span'), { className: 'newdot' }));
+  const wake = menuItem('☀️', 'Wake up', 'Continue the work', () => { closePalMenu(); select(p); poke(p); setMode('continue'); $('prompt').focus(); });
+  let sure = false;
+  const bye = menuItem('👋', 'Say bye', 'Ends the session for good', () => {   // two clicks, like the button at the bottom
+    if (sure) { closePalMenu(); sayBye(p); return; }
+    const say = (on) => { sure = on; bye.classList.toggle('danger', on); bye.querySelector('b').textContent = on ? 'Sure? Click again' : 'Say bye'; };
+    say(true); byeTimer = setTimeout(() => say(false), 3500);
+  });
+  if (openMenu(p, e, anchor, { title: `💤 ${p.name}`, label: `${p.name} is napping`, items: [logs, wake, bye], back: () => p.house || $('prompt') })) renderUnread(p);
+}
+document.addEventListener('click', (e) => { if (menuFor && e !== menuEvent && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
 document.addEventListener('keydown', (e) => {
-  if (!menuPal) return;
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); (menuPal.house || $('prompt')).focus({ preventScroll: true }); closePalMenu(); }   // (Esc must not also say no to an approval)
+  if (!menuFor) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuBack().focus({ preventScroll: true }); closePalMenu(); }   // (Esc must not also say no to an approval)
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const items = [...$('palMenu').querySelectorAll('.pm-item')], i = items.indexOf(document.activeElement);
     e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
@@ -1206,7 +1218,7 @@ function renderUnread(p) {
   showCount(p.wrap.querySelector('.label > .newdot'), n);
   p.el.toggleAttribute('data-flag', n > 0 && !p.busy);                          // (a working pal has its hands full)
   if (p.house) { const m = p.house.querySelector('.mailbox'); m.hidden = !n; showCount(m.querySelector('.newdot'), n); }
-  if (menuPal === p) showCount($('palMenu').querySelector('.newdot'), n);
+  if (menuFor === p) showCount($('palMenu').querySelector('.newdot'), n);
   if (p === selected) { showCount($('logCount'), n); renderNewBtn(); }
 }
 function renderNewBtn() {                                                      // you scrolled up and something new came in below

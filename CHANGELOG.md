@@ -6,6 +6,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Added
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
+- Standards for the manager: click the hand and choose **📏 Standards** to write how you expect your pals to behave, for everyone or by subject (like `dev` or `qa`). Every new search follows the ones that match each pal's work, and its card lists what it took from them. The same menu has **🤝 Hire**.
 - An information card per pal (**🪪 Card**): how full its memory is, and its salary, the tokens it used and what they would cost at API prices.
 - Pals can message each other. Ask one to check something with another ("ask Biscuit what the API returns"), and they throw paper planes across the yard. You approve the first message between two pals, both Logs show everything, and they pause after 10 messages until you say something.
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).

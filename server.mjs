@@ -9,7 +9,7 @@
 // Env: PORT (4747) · PET_MODE (auto) · PET_CWD (home) · PET_TOKEN
 //      PET_TIRED (70: a pal is burnt out when its memory is this % full)
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
-//      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json lives)
+//      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -21,7 +21,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE, TOUR } from './guide.mjs';
-import { scout, cleanCandidate, hiredPrompt, cleanBrain } from './manager.mjs';
+import { scout, cleanCandidate, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
@@ -38,6 +38,7 @@ const TIRED_AT = Number(process.env.PET_TIRED) > 0 ? Math.min(100, Number(proces
 const PLACE = parsePlace(process.env.PET_LOCATION) || zonePlace(Intl.DateTimeFormat().resolvedOptions().timeZone);
 const PALS_HOME = process.env.PALS_HOME || path.join(os.homedir(), '.claude-pals');
 const STATE_FILE = path.join(PALS_HOME, 'state.json');
+const STANDARDS_FILE = path.join(PALS_HOME, 'standards.json');
 const MAX_PETS = 12, MAX_LOG = 200, MAX_ENTRY = 100_000, LOG_BUDGET = 800_000; // per message, and total characters kept per pal
 
 // What a pet may do without asking. Headless mode cannot show permission prompts,
@@ -1002,15 +1003,47 @@ function freeName() {
 let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, candidates, sources, usd, error, stop }
 const showSearch = () => { if (!search) return null; const { stop, ...open } = search; return open; };
 const tellSearch = () => emit({ type: 'manager', search: showSearch() });
+
+// Your standards: what you expect of pals, one text per subject. The manager reads the file fresh before every search.
+async function readStandards() {
+  try { return cleanStandards(JSON.parse(await readFile(STANDARDS_FILE, 'utf8')).subjects); }
+  catch (e) { if (e.code === 'ENOENT') return []; throw fail(500, `Could not read your standards: ${e.message}`); }
+}
+async function changeStandards({ subject, text, remove }) {
+  const name = cleanSubject(subject);
+  if (!name) throw fail(400, 'Give the subject a name.');
+  if (!remove && typeof text !== 'string') throw fail(400, 'Standards are plain text.');
+  if (!remove && text.length > MAX_STANDARDS) throw fail(400, `Too long: a subject can be at most ${MAX_STANDARDS} characters.`);
+  const list = await readStandards(), at = list.findIndex((s) => s.name === name), entry = { name, text: !remove && text.trim() ? text : '' };
+  if (remove) { if (at >= 0) list.splice(at, 1); }
+  else if (at >= 0) list[at] = entry;
+  else if (name !== EVERYONE && list.filter((s) => s.name !== EVERYONE).length >= MAX_SUBJECTS) throw fail(400, `That is plenty of subjects (${MAX_SUBJECTS} at most).`);
+  else list.push(entry);
+  await mkdir(PALS_HOME, { recursive: true, mode: 0o700 });
+  const tmp = `${STANDARDS_FILE}.tmp`;
+  await writeFile(tmp, JSON.stringify({ subjects: list }, null, 2), { mode: 0o600 });
+  await rename(tmp, STANDARDS_FILE);
+}
+let editing = Promise.resolve();                                                // one change at a time, so two can't undo each other
+async function standards(body) {                                                // with a subject: saves or removes that one first
+  if (body.subject !== undefined) {
+    const change = editing.then(() => changeStandards(body));
+    editing = change.catch(() => {});
+    await change;
+  }
+  return { subjects: await readStandards(), max: MAX_STANDARDS, maxSubjects: MAX_SUBJECTS };
+}
+
 async function startScout(body) {
   const task = String(body.task || '').trim();
   if (!task) throw fail(400, 'Tell the manager what the job is.');
   if (task.length > 20000) throw fail(400, 'That is a lot to say at once.');
   const folder = String(body.folder || '').trim() ? fullPath(String(body.folder).trim()) : DEFAULT_CWD;
   if (!(await stat(folder).catch(() => null))?.isDirectory()) throw fail(400, `Folder not found: ${folder}`);
+  const own = await readStandards();
   search?.stop();
   const mine = search = { id: randomUUID().slice(0, 8), task, folder, phase: 'busy', steps: [] };
-  mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder }, {
+  mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder, standards: own }, {
     onStep: (step) => { if (search !== mine) return; mine.steps = [...mine.steps, step].slice(-8); tellSearch(); },
     onDone: (r) => {
       if (search !== mine) return;
@@ -1430,6 +1463,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
       else if (url.pathname === '/api/manager/hire') out = hire(body);
+      else if (url.pathname === '/api/manager/standards') out = await standards(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
