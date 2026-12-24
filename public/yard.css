@@ -1,5 +1,10 @@
+/* The Yard. Its colours are mixed from the theme's own, so every theme repaints it. */
+[data-world="yard"] body { --y-leaf: color-mix(in srgb, var(--hill-front) 52%, #2f8f5b); --y-leaf2: color-mix(in srgb, var(--hill-front) 78%, #3da866); --y-leaf3: color-mix(in srgb, var(--hill-back) 70%, #fff); --y-wood: color-mix(in srgb, #9a6a45 78%, var(--sky-mid)); --y-shade: color-mix(in srgb, var(--hill-front) 60%, #1d5a48); --y-mount: color-mix(in srgb, var(--sky-mid) 66%, #7c9fd0); --y-snow: color-mix(in srgb, var(--sky-low) 70%, #fff); --y-hill3: color-mix(in srgb, var(--hill-back) 38%, var(--sky-mid)); --y-hill2: color-mix(in srgb, var(--hill-back) 68%, color-mix(in srgb, var(--hill-front) 60%, #4fb3a0)); --y-far: color-mix(in srgb, var(--y-leaf) 58%, var(--sky-mid)); --y-far2: color-mix(in srgb, var(--y-leaf2) 60%, var(--sky-low)); --y-band: color-mix(in srgb, var(--hill-back) 82%, #fff); --y-band2: color-mix(in srgb, var(--hill-front) 80%, #3c7a45); --y-pond: color-mix(in srgb, var(--sky-top) 82%, #2f8fd0); --y-core: #ffd95e; --y-wall: color-mix(in srgb, #fff4e2 82%, var(--sky-mid)); --y-sail: color-mix(in srgb, #fff 86%, var(--sky-mid)); --y-tuft: color-mix(in srgb, var(--hill-front) 78%, #2c7a4a); --y-cloud2: color-mix(in srgb, var(--cloud) 72%, var(--sky-top)); }
+.shut { display: none; }
+[data-action="sleep"] .shut { display: block; }
+[data-action="sleep"] .look:has(.shut) .blink { display: none; }
 .ylayer { position: absolute; left: -2vw; bottom: 0; width: 104vw; height: 620px; overflow: visible; }
-[data-scene="night"] :is(.day, .shore, .sky), [data-scene="beach"] :is(.day, .magic), :root:not([data-scene="night"], [data-scene="beach"]) :is(.magic, .shore) { display: none; }
+[data-scene="night"] .scene :is(.day, .shore, .sky), [data-scene="beach"] .scene :is(.day, .magic), :root:not([data-scene="night"], [data-scene="beach"]) :is(.magic, .shore) { display: none; }
 .mstars { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mstars circle:nth-child(3n) { animation: core8 2.6s ease-in-out infinite alternate; }
 .mstars circle:nth-child(3n+1) { animation: core8 3.7s -1s ease-in-out infinite alternate; }
@@ -20,7 +25,6 @@
 .pk { fill: var(--fence); }
 .pk2 { fill: color-mix(in srgb, var(--fence) 78%, var(--sky-top)); }
 .rl { fill: none; stroke: color-mix(in srgb, var(--fence) 86%, var(--sky-top)); stroke-width: 8; }
-.yglow { position: absolute; left: 56%; top: -190px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, #fff9d8 0 13%, rgba(255,244,190,.5) 14%, rgba(255,246,205,.2) 45%, transparent); }
 .ycloud { position: absolute; animation: drift linear infinite; }
 .ycloud.a { top: 9%; animation-duration: 120s; animation-delay: -44s; }
 .ycloud.b { top: 21%; animation-duration: 170s; animation-delay: -120s; opacity: .85; }
@@ -38,9 +42,7 @@
 [data-world="yard"] .yard .shadow { fill: color-mix(in srgb, var(--hill-front) 55%, #1d4a3a); opacity: .45; }
 [data-world="yard"] .yard .pet-svg { filter: drop-shadow(0 2px 0 rgba(255,255,255,.4)); }
 .flagl { transform-box: fill-box; transform-origin: 50% 0; animation: flagl 2.2s calc(var(--i) * -.35s) ease-in-out infinite alternate; }
-.yglow { display: none; }
 [data-shade] .scene :is(svg.layer, .ylayer, .floor, .cloud, .ycloud) { filter: brightness(calc(1 - var(--time-dim) * .55)); }
-:root:not([data-world="yard"]) .p-fresh > g { display: none; }
 @keyframes aurora { to { transform: rotate(-3deg) translate(6%, 7%) scaleY(1.35); } }
 @keyframes aurorab { to { transform: rotate(2deg) scaleX(-1) translate(5%, -6%) scaleY(1.3); } }
 @keyframes mbeat { 50% { transform: scale(1.045, .965); } }

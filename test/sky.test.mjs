@@ -52,7 +52,7 @@ test('the page draws the sky, before and after it knows the place', (t) => {
   const vars = {}, parts = {}, el = () => ({ style: {}, append() {} });          // just enough of a page
   const sky = { querySelector: (q) => (parts[q] ||= el()) }, theme = { '--sky-cycle': 'on', '--backdrop': 'none' };
   Object.assign(globalThis, {
-    document: { documentElement: { style: { setProperty: (k, v) => { vars[k] = v; } } }, getElementById: () => sky, createElement: el, addEventListener() {} },
+    document: { documentElement: { style: { setProperty: (k, v) => { vars[k] = v; } }, toggleAttribute() {} }, getElementById: () => sky, createElement: el, addEventListener() {} },
     getComputedStyle: () => ({ getPropertyValue: (k) => theme[k] || '' }),
   });
   t.after(() => { delete globalThis.document; delete globalThis.getComputedStyle; });
@@ -63,6 +63,8 @@ test('the page draws the sky, before and after it knows the place', (t) => {
   setPlace({ lat: 31.78, lon: ahead * 15 });                                    // (a place in the middle of the time zone this test runs in)
   assert.equal(parts['.sun'].style.opacity, 0, 'in December it is down by then'); assert.equal(parts['.moon'].style.opacity, 1);
   assert.notEqual(vars['--time-mix'], '0%');
+  const full = parseFloat(vars['--time-mix']); theme['--sky-cycle'] = '50%'; setPlace({ lat: 31.78, lon: ahead * 15 });
+  assert.ok(Math.abs(parseFloat(vars['--time-mix']) - full / 2) < .2, 'a theme can follow the clock more gently');
   theme['--sky-cycle'] = 'off'; setPlace(null);
   assert.equal(vars['--time-mix'], '0%'); assert.equal(sky.hidden, true, 'a theme can turn it off');
 });

@@ -1,15 +1,18 @@
-import { petSVG, LOOKS, lookVars } from './pet.js';
+import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
-import { setupThemes, applyTheme } from './theme.js';
+import { setupThemes, applyTheme, tryWorld, settle } from './theme.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
-import { throwPlane } from './plane.js';
 import { setupSky, setPlace } from './sky.js';
-import { setupFence } from './fence.js';
+import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
+import { SHOPS, YARD_HATS } from './items.js';
+import { setupWeather, placeWeather } from './weather.js';
+import { setupPortal, openPortal } from './portal.js';
+import { leave, comeBack, forget } from './away.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
 import { setupWheel, RING } from './wheel.js';
@@ -35,7 +38,7 @@ function outdated() {
 
 // ---------- game save (the server keeps the master copy; localStorage is a fallback) ----------
 const SAVE_KEY = 'claudePals.v1', SEL_KEY = 'claudePals.sel', HOME_KEY = 'claudePals.home';
-const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [] };
+const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [], gear: [] };
 let save = { ...defaults };
 try { save = { ...defaults, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch {}
 let saveTimer;
@@ -240,22 +243,21 @@ function renderLocks(p) {
 }
 function dropLock(p, id) { p.locks = p.locks.filter((x) => x.id !== id); renderLocks(p); }
 
-let svgN = 0;   // every drawing needs its own gradient ids
-function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, pick = true, hat = 'none', outfit = 'dress' } = {}) {
+function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, pick = true, hat = 'none', outfit = 'dress', gear = {} } = {}) {
   if (pets.has(id)) return pets.get(id);
   const look = LOOKS[palette % LOOKS.length];
   const wrap = document.createElement('div');
   wrap.className = kid ? 'kid' : 'pet-wrap';
   wrap.innerHTML = `
     ${kid ? '' : '<div class="bubble"></div>'}
-    <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}">${petSVG(look, `p${svgN++}`)}</div>
+    <div class="pet" data-action="idle" data-mood="ok" data-hat="${kid ? 'none' : HAT_IDS.includes(hat) ? hat : 'none'}" data-outfit="${kid || !OUTFIT_IDS.includes(outfit) ? (look.boy ? 'tee' : 'dress') : outfit}" data-species="${look.species}"></div>
     <div class="label"><span class="name"></span>${kid ? '' : '<span class="newdot" hidden></span>'}<br><span class="status"></span>${kid ? '' : '<br><button type="button" class="role" hidden></button><button type="button" class="vac" hidden><b></b><small></small></button><button type="button" class="pal-stop" hidden>✋ Stop</button>'}</div>
     ${kid ? '' : '<div class="kids"></div>'}`;
   const el = wrap.querySelector('.pet');
-  for (const [k, v] of Object.entries(lookVars(look))) el.style.setProperty(k, v);
+  paint(el, look, { gear, kid });
   wrap.querySelector('.name').textContent = name;
 
-  const p = { id, name, role: '', roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
+  const p = { id, name, role: '', gear, roleEl: wrap.querySelector('.role'), kid, parent, cwd, wrap, el, look, bubble: wrap.querySelector('.bubble'), status: wrap.querySelector('.status'),
     kidsBox: wrap.querySelector('.kids'), vacEl: wrap.querySelector('.vac'), stopEl: wrap.querySelector('.pal-stop'), tired: false, group: '', busy: false, errors: 0, log: [], action: 'idle', lastActive: Date.now(), asks: [], locks: [], preAsk: null, askBox: null, queued: [] };
   pets.set(id, p);
   (kid ? parent.kidsBox : $('yard')).appendChild(wrap);
@@ -305,17 +307,21 @@ function editRole(p) {
 }
 
 // ---------- burn-out and vacations ----------
-// When a pal's memory (Claude's context) is nearly full it looks burnt out and shows this button. The vacation is /compact.
-const SIGNS = [['Off to vacation,', 'be back soon!'], ['Out of office,', 'recharging…'], ['At the beach,', 'be right back!'], ['Gone fishing,', 'back in a bit!']];
+// When a pal's memory (Claude's context) is nearly full it looks burnt out and shows this button. The vacation is /compact:
+// the pal leaves the page and a sign keeps its spot (away.js). What the trip is called depends on the world.
 function showMemory(p, m) {
+  p.memory = m;
   p.tired = !!m.tired;
   p.el.toggleAttribute('data-tired', p.tired);
   p.vacEl.hidden = !p.tired; p.vacEl.disabled = !!m.booked;
-  p.vacEl.querySelector('b').textContent = m.booked ? '🧳 Vacation booked' : '🏖️ Give vacation';
-  p.vacEl.querySelector('small').textContent = m.booked ? 'leaves after this task' : `compact · memory ${m.full}% full`;
-  p.vacEl.title = m.booked ? '' : `${p.name}'s memory is ${m.full}% full. A vacation sums up the conversation (/compact) to make room.`;
-  renderHouse(p);
+  vacationButton(p); renderHouse(p);
   if (p.action === 'idle') setAction(p, 'idle');                               // the status line says so too
+}
+function vacationButton(p) {
+  const m = p.memory;
+  p.vacEl.querySelector('b').textContent = m.booked ? world().words.booked : world().words.give;
+  p.vacEl.querySelector('small').textContent = m.booked ? 'leaves after this task' : `compact · memory ${m.full}% full`;
+  p.vacEl.title = m.booked ? '' : `${p.name}'s memory is ${m.full}% full. This sums up the conversation (/compact) to make room.`;
 }
 async function giveVacation(p) {
   p.vacEl.disabled = true;
@@ -323,10 +329,9 @@ async function giveVacation(p) {
   catch (e) { toast(e.message); p.vacEl.disabled = false; }
 }
 function leaveForVacation(p) {
-  const sign = SIGNS[Math.floor(Math.random() * SIGNS.length)];
-  p.el.querySelectorAll('.p-vacation .sign').forEach((t, i) => { t.textContent = sign[i]; });
   p.busy = true; p.vacEl.hidden = true; p.bubble.classList.remove('show');
   setAction(p, 'vacation');
+  if (!p.homed) leave(p);                                                      // (from its house nobody sees it go)
 }
 function glow(p) {                                                             // the holiday glow (sparkles and a flower garland) lasts a little while
   clearTimeout(p.glowTimer);
@@ -339,7 +344,7 @@ function removePet(p) {
   if (groupFor === p) toggleGroupMenu(false);
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
   clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
-  p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes();
+  p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes(); forget(p);
   for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
   p.wrap.classList.add('leaving');
   setTimeout(() => p.wrap.remove(), 500);
@@ -355,15 +360,19 @@ function removePet(p) {
   renderEmpty(); wheel.refresh();
 }
 
+function showStatus(p) {
+  const text = p.action === 'vacation' ? world().words.away : ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
+  p.status.textContent = text ? plain(p.detail ? `${text} ${clip(p.detail, 28)}` : text) : '';
+  p.status.style.display = text ? '' : 'none';
+}
 function setAction(p, action, detail = '') {
   if (action === 'idle' && p.wfh && !p.busy) action = 'sleep';                  // done working from home: back to its nap
   clearTimeout(p.oopsTimer);
   if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
+  if (p.action === 'vacation' && action !== 'vacation') comeBack(p);
   p.action = action; p.detail = detail;
   p.el.dataset.action = action;
-  const text = ACTION_TEXT[action] || (action === 'idle' && p.tired ? '🥵 Burnt out' : '');
-  p.status.textContent = text ? (detail ? `${text} ${clip(detail, 28)}` : text) : '';
-  p.status.style.display = text ? '' : 'none';
+  showStatus(p);
   if (!p.kid) scheduleSleep(p);
   if (!p.kid) { watchHome(p); renderHouse(p); renderUnread(p); }
   if (wheel.owner() === p) wheel.refresh();                                    // (Sleep becomes Wake up, and so on)
@@ -395,11 +404,11 @@ function moveIn(p) {
   p.wrap.classList.add('homed');
   if (p === selected) renderDock();
   const h = Object.assign(document.createElement('div'), { className: 'house', tabIndex: 0, ariaLabel: p.name }); h.dataset.species = p.look.species; h.setAttribute('role', 'group');
-  h.innerHTML = `${houseSVG(p.look.species)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}">${petSVG(p.look, `h${svgN++}`, { head: true })}</div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
+  h.innerHTML = `${houseArt(p.look)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}"></div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
   h.querySelector('.house-name').textContent = p.name;
   const head = h.querySelector('.house-pet');
-  for (const [k, v] of Object.entries(lookVars(p.look))) head.style.setProperty(k, v);
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
+  paint(head, p.look, { gear: p.gear, head: true }); h.style.setProperty('--dress', p.look.dress);
   h.addEventListener('click', (e) => tapPal(p, e));
   h.querySelector('.pal-stop').onclick = (e) => { e.stopPropagation(); stopPal(p); };
   p.house = h; renderHouse(p); renderUnread(p); renderStop(p);
@@ -416,9 +425,10 @@ function houseRole(p, h = p.house) {
 // lights on and a WFH sign while the pal works from home, dark and 💤 while it naps
 function renderHouse(p) {
   const h = p.house; if (!h) return;
-  h.classList.toggle('wfh', !!p.wfh);
-  h.querySelector('.house-pet').dataset.action = p.wfh ? 'idle' : 'sleep';
-  h.querySelector('.house-z').textContent = p.wfh ? (p.asks.length ? '🙋 WFH' : 'WFH') : p.tired ? '🥵' : '💤';
+  const off = p.action === 'vacation', wfh = !!p.wfh && !off;                  // (while it sums up its memory nobody is home)
+  h.classList.toggle('wfh', wfh);
+  h.querySelector('.house-pet').dataset.action = wfh ? 'idle' : 'sleep';
+  h.querySelector('.house-z').textContent = off ? '🧳' : wfh ? plain(p.asks.length ? '🙋 WFH' : 'WFH') : p.tired ? '🥵' : '💤';
   houseRole(p);
 }
 function callToYard(p) {
@@ -439,16 +449,17 @@ function leaveHome(p) {
   if (p === selected) renderDock();
   layoutHomes();
   showPal(p);
+  if (p.action === 'vacation') leave(p);
 }
 // leave room on the left of the yard for the houses
 function layoutHomes() {
   arrangeGroups();
   // one scrollable column: it never gets wider, so the yard only moves over once
-  $('yard').style.left = $('homes').children.length ? '164px' : '';
+  $('yard').style.left = $('homes').children.length ? '164px' : ''; layoutSoon();
   for (const q of pets.values()) q.house?.classList.toggle('selected', q === selected);
 }
 // ---------- groups ----------
-// Pals in a group stand together in the yard (inside a dashed frame in the group's colour, with its name above each pal) and sleep
+// Pals in a group stand together in the yard (in a place in the group's colour that the world draws, with its name above it) and sleep
 // together in the house panel (in a dashed rectangle with the group name on top). Pals with no group come first.
 const groupOf = (p) => groups.find((g) => g.id === p.group) || null;
 function arrangeGroups() { arrangeYard(); arrangeHomes(); }
@@ -467,32 +478,37 @@ function arrangeYard() {
   });
   layoutFrames();
 }
-// One dashed frame per group, sized to all of its pals together, so the lines stay level even when one pal is working
-// (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one chip on the top edge.
-const yframes = new Map();   // group id -> frame
+// One place per group (bunting, neon, vines…), sized to all of its pals together and standing on the ground, so they stay level even when
+// one pal is working (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one button on the top edge.
+const PLACE_H = 432;
+const yframes = new Map();   // group id -> place
 function layoutFrames() {
   const yard = $('yard'), runs = new Map();
   for (const p of pets.values()) if (!p.kid && !p.homed && p.wrap.parentNode === yard && groupOf(p)) { if (!runs.has(p.group)) runs.set(p.group, []); runs.get(p.group).push(p); }
   for (const [id, f] of yframes) if (!runs.has(id)) { f.remove(); yframes.delete(id); }
-  // measure every group first, then give all the frames the same top and bottom, so they are level across the whole row
+  // measure every group first, then give all the places the same top and bottom, so they are level across the whole row
   const boxes = [...runs].map(([id, members]) => ({
     id, members, g: groupOf(members[0]),
     left: Math.min(...members.map((p) => p.wrap.offsetLeft - p.room)) - 7,
     right: Math.max(...members.map((p) => p.wrap.offsetLeft + p.wrap.offsetWidth + p.room)) + 7,
+    feet: Math.max(...members.map((p) => p.wrap.offsetTop + p.el.offsetTop + p.el.offsetHeight)),
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.wrap.offsetHeight)) + 6,
-    top: Math.min(...members.map((p) => p.wrap.offsetTop + 40)),
   }));
   if (!boxes.length) return;
-  const bottom = Math.max(...boxes.map((b) => b.bottom));
-  const top = Math.min(bottom - 392, ...boxes.map((b) => b.top));
+  const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
   for (const b of boxes) {
     let f = yframes.get(b.id);
-    if (!f) { f = document.createElement('div'); f.className = 'yframe'; yframes.set(b.id, f); }
+    if (!f) { 
+      f = Object.assign(document.createElement('div'), { className: 'place', innerHTML: '<div class="art"></div><button type="button" class="gtag" tabindex="-1"></button>' }); yframes.set(b.id, f);
+      f.querySelector('.gtag').onclick = (e) => { e.stopPropagation(); const p = [...pets.values()].find((q) => q.group === b.id && !q.kid); if (p) { select(selected?.group === b.id ? selected : p); setMode('group'); $('prompt').focus(); } };
+    }
     if (f.parentNode !== yard) yard.prepend(f);
-    Object.assign(f.style, { left: `${b.left}px`, top: `${top}px`, width: `${b.right - b.left}px`, height: `${bottom - top}px` });
+    const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low}`;
+    Object.assign(f.style, { left: `${b.left}px`, top: `${bottom - PLACE_H}px`, width: `${w}px`, height: `${PLACE_H}px` });
     f.style.setProperty('--g', b.g.color);
-    f.textContent = '';
-    f.append(Object.assign(document.createElement('span'), { className: 'gtag', textContent: b.g.name }));   // one name for the whole group, in the middle of the top edge
+    if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${PLACE_H}" aria-hidden="true">${world().place(w, PLACE_H, low)}</svg>`; }
+    const tag = f.lastChild; if (tag.textContent !== b.g.name) tag.textContent = b.g.name;
+    tag.title = `Write to everyone in ${b.g.name}`;
   }
 }
 let frameRaf = 0;
@@ -608,18 +624,26 @@ document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.com
 const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
-setupSky(); setupFence();
-setupThemes({ choose: (theme) => api('/api/prefs', { theme }).catch((e) => toast(e.message)), onError: (m) => toast(m) });
+setupWorlds(); setupSky(); setupWeather();
+const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
+setupThemes({ choose: (theme) => pref({ theme }), weather: (on) => pref({ weather: on }), portal: openPortal, onError: (m) => toast(m) });
+const portal = setupPortal({
+  travel: (id) => api('/api/prefs', { world: id }), look: tryWorld, onError: (m) => toast(m), coins: () => save.coins,
+  get: async (id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save }); await api('/api/world', { id }); },   // (the server takes the coins, so it has to know how many you have)
+});
+// Somewhere else: the pals are drawn again by worlds.js, here is what else belongs to a world
+document.addEventListener('worldchange', () => {
+  for (const p of pets.values()) {
+    if (p.status.textContent) showStatus(p);
+    if (p.kid) continue;
+    if (p.house) { const art = document.createElement('div'); art.innerHTML = houseArt(p.look); p.house.querySelector('.house-svg').replaceWith(art.firstElementChild); }
+    if (p.memory) vacationButton(p); renderHouse(p);
+  }
+  layoutFrames(); wheel.refresh(); if (!$('shop').hidden) renderShop();
+});
 
-const HOUSES = {
-  // each kind of pal sleeps in its own kind of home. The big window is .house-window (style.css); a .lamp is a small one that lights up with it.
-  cat: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="4" fill="#ffe3c2" stroke="#23202e" stroke-width="3"/><path d="M4 42 L50 8 L96 42 Z" fill="#ff9ec4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#a27be0" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="27" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><circle cx="82" cy="74" r="6" fill="#7ec8ff" stroke="#23202e" stroke-width="2"/><path d="M77 72 q5 4 10 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
-  dog: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="12" y="38" width="76" height="42" rx="3" fill="#d9a066" stroke="#23202e" stroke-width="3"/><path d="M22 52h56M22 66h56" stroke="#b9803f" stroke-width="2"/><path d="M4 42 L50 10 L96 42 Z" fill="#e8584f" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#4d8fd6" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><g transform="translate(50 27) rotate(-18)"><rect x="-9" y="-2.5" width="18" height="5" rx="2.5" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="-9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="-3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/><circle cx="9" cy="3" r="3.2" fill="#fff" stroke="#23202e" stroke-width="2"/></g></svg>`,
-  bunny: `<svg viewBox="0 0 100 86" class="house-svg"><path d="M2 82 Q6 22 50 20 Q94 22 98 82 Z" fill="#7fd45a" stroke="#23202e" stroke-width="3"/><path d="M14 70 Q20 44 40 36" fill="none" stroke="#a5e783" stroke-width="4" stroke-linecap="round"/><path d="M30 82 V58 a9 9 0 0 1 18 0 V82 Z" fill="#b9793f" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="34" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><path d="M78 46 q4-12 8-14 q-1 8 3 14" fill="#ff9f43" stroke="#23202e" stroke-width="2" stroke-linejoin="round"/><path d="M80 44 l-3-8 M84 44 l1-9" stroke="#3fae3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="60" r="4" fill="#fff" stroke="#23202e" stroke-width="1.5"/><circle cx="22" cy="60" r="1.5" fill="#ffd04d"/></svg>`,
-  bear: `<svg viewBox="0 0 100 86" class="house-svg"><rect x="70" y="10" width="12" height="22" fill="#9a9aa8" stroke="#23202e" stroke-width="3"/><rect x="10" y="34" width="80" height="46" rx="3" fill="#b9793f" stroke="#23202e" stroke-width="3"/><path d="M10 46h80M10 58h80M10 70h80" stroke="#8a5628" stroke-width="2.5"/><path d="M2 38 L50 8 L98 38 Z" fill="#6b4a33" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M30 80 V58 a9 9 0 0 1 18 0 V80 Z" fill="#5fa463" stroke="#23202e" stroke-width="3"/><circle cx="43.5" cy="68" r="1.8" fill="#ffd84d" stroke="#23202e" stroke-width="1"/><circle class="lamp" cx="50" cy="25" r="5" fill="#3b3350" stroke="#23202e" stroke-width="2.5"/><path d="M78 80 v-10 q0-3 3-3 h6 q3 0 3 3 v10 Z" fill="#ffc107" stroke="#23202e" stroke-width="2"/><path d="M78 69 q9 4 15 0" fill="none" stroke="#23202e" stroke-width="1.5"/></svg>`,
-};
+// The homes themselves are drawn by the world (houseArt in worlds.js).
 const MAILBOX = `<svg viewBox="0 0 50 62" class="mailbox-svg"><path d="M25 40 V60" stroke="#23202e" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#23202e" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#23202e" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="#5cb8ff" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="#2f6fc4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#23202e" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="#ff5a6e" stroke="#23202e" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
-const houseSVG = (species) => HOUSES[species] || HOUSES.cat;
 function scheduleSleep(p) {
   clearTimeout(p.sleepTimer);
   if (p.action === 'idle') p.sleepTimer = setTimeout(() => { if (!p.busy && p.action === 'idle') setAction(p, 'sleep'); }, 90_000);
@@ -874,7 +898,7 @@ async function sendToGroup(text, from) {
     const r = await api('/api/group/message', { id: selected.group, prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined });
     clearDraft(from);
     r.sent.map((id) => pets.get(id)).filter(Boolean).forEach((p, i) => setTimeout(() => {
-      throwPlane({ el: $('modeGroup').hidden ? $('go') : $('modeGroup') }, p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el });
+      sendMail({ el: $('modeGroup').hidden ? $('go') : $('modeGroup') }, p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el });
       say(p, '📣 Got it!', 3000);
     }, i * 250));
   } catch (err) { toast(err.message); }
@@ -1261,6 +1285,7 @@ setupKeys({
     { el: $('themeMenu'), close: () => { $('themeMenu').hidden = true; $('themeBtn').focus(); } },
     { el: $('newsCard'), close: () => { $('newsBtn').click(); $('newsBtn').focus(); } },
     { el: $('infoCard'), close: () => infoCard.show(false), quiet: true },
+    { el: $('tryBar'), close: () => portal.goBack(), quiet: true },
   ],
 });
 
@@ -1275,6 +1300,7 @@ const HATS = [
   { id: 'beret', name: 'Beret', e: '🎨', price: 30 }, { id: 'shades', name: 'Heart shades', e: '😎', price: 35 }, { id: 'sunhat', name: 'Sun hat', e: '👒', price: 35 },
   { id: 'santa', name: 'Santa hat', e: '🎅', price: 40 }, { id: 'witch', name: 'Witch hat', e: '🎃', price: 45 }, { id: 'tiara', name: 'Tiara', e: '💎', price: 55 },
   { id: 'halo', name: 'Halo', e: '😇', price: 70 },
+  ...YARD_HATS.map(([id, name, price, draw]) => ({ id, name, price, draw })),
 ];
 const HAT_IDS = HATS.map((h) => h.id);
 const OUTFITS = [
@@ -1284,17 +1310,26 @@ const OUTFITS = [
 ];
 const OUTFIT_IDS = OUTFITS.map((o) => o.id);
 let shopTab = 'hats', shopOwned = false;   // shopOwned: Dress up, only what you have
-// the shop is split in three sections; the section's own tabs are listed down the left side
-const SHOP_SECTIONS = [
+// Every world has its own shop. The Yard's has three sections; the section's own tabs are listed down the left side.
+// The things in items.js are tabs too: "gear:<slot>"
+const gearTabs = (w) => SHOPS[w].slots.filter((s) => w !== 'yard' || s.id !== 'hat').map((s) => [`gear:${s.id}`, s.name]);
+const TOOLS = { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] };
+const YARD_SECTIONS = [
   { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
-  { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes']] },
-  { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] },
+  { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes'], ...gearTabs('yard').map(([t, name]) => [t, `${{ 'gear:neck': '🧣', 'gear:back': '🎒', 'gear:buddy': '🐥' }[t] || '✨'} ${name}`])] },
+  TOOLS,
 ];
-const sectionOf = (tab) => SHOP_SECTIONS.find((sec) => sec.tabs.some(([t]) => t === tab)) || SHOP_SECTIONS[0];
+const sectionsHere = new Map([['yard', YARD_SECTIONS]]);
+function shopSections() {
+  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id) }, ...(w.whole ? [] : [TOOLS])]);   // (a world with drawings of its own shows no tools)
+  return sectionsHere.get(w.id);
+}
+const sectionOf = (tab) => shopSections().find((sec) => sec.tabs.some(([t]) => t === tab)) || shopSections()[0];
 function renderShopNav() {
   const cur = sectionOf(shopTab);
-  $('shopsecs').replaceChildren(...SHOP_SECTIONS.map((sec) => Object.assign(document.createElement('button'), {
-    type: 'button', className: sec.id === cur.id ? 'on' : '', textContent: sec.label,
+  $('shopsecs').hidden = shopSections().length < 2;
+  $('shopsecs').replaceChildren(...shopSections().map((sec) => Object.assign(document.createElement('button'), {
+    type: 'button', className: sec.id === cur.id ? 'on' : '', textContent: plain(sec.label),
     onclick: () => { shopTab = sec.remembered || sec.tabs[0][0]; renderShop(); },
   })));
   cur.remembered = shopTab;
@@ -1303,20 +1338,30 @@ function renderShopNav() {
   })));
 }
 const TOOL_KINDS = ['laptop', 'book', 'glass', 'hammer', 'flash'];   // what a pal holds while it works
+// What it wears changed: hang everything on it again, also on the one in the window of its house
+function redress(p) {
+  setGear(p.el, p.gear);
+  const head = p.house?.querySelector('.house-pet'); if (head) { for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k]; setGear(head, p.gear); }
+}
 // Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
 function renderShop() {
   const pal = selected && !selected.kid ? selected : null;
+  if (!sectionOf(shopTab).tabs.some(([t]) => t === shopTab)) shopTab = sectionOf(shopTab).tabs[0][0];   // (you came from another world)
+  const w = world().id, slot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
   const face = FACE_KINDS.includes(shopTab), clothes = shopTab === 'clothes';
   const key = face ? shopTab : clothes ? 'outfit' : 'hat';
-  const bag = face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
+  const bag = slot ? (save.gear ||= []) : face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
-  const list = face ? FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)) : clothes ? OUTFITS : HATS;
-  const has = (h) => h.price === 0 || bag.includes(face ? `${shopTab}:${h.id}` : h.id);
-  const worn = pal ? (pal.el.dataset[key] || (face ? 'default' : null)) : null;
+  const list = slot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...slot.items.map(([id, name, price, draw]) => ({ id, name, price, ...(slot.color ? { sw: true, fur: draw } : { draw }) }))] : face ? FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)) : clothes ? OUTFITS : HATS;
+  const keyOf = (h) => (slot ? `${w}:${slot.id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
+  const has = (h) => h.price === 0 || bag.includes(keyOf(h));
+  const worn = pal ? slot ? pal.gear?.[w]?.[slot.id] ?? null : (pal.el.dataset[key] || (face ? 'default' : null)) : undefined;
   const tool = TOOL_KINDS.includes(shopTab);
   $('shop').setAttribute('aria-label', shopOwned ? 'Dress up' : 'Shop');
+  $('shop').classList.toggle('gear', !!slot);
   $('shop').querySelector('h3').textContent = shopOwned && pal ? `🎩 Dress up ${pal.name}` : pal ? `🛍️ Shop · ${face ? 'give' : 'dress'} ${pal.name}${face ? (tool ? ' a new tool' : ' a new look') : ''}` : '🛍️ Shop · pick a pal first';
+  $('shop').querySelector('h3').textContent = plain($('shop').querySelector('h3').textContent);
   renderShopNav();
   const nodes = [];
   const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
@@ -1331,16 +1376,22 @@ function renderShop() {
     const owned = has(h);
     b.innerHTML = `<span class="e"></span><span class="t"></span>`;
     const eEl = b.querySelector('.e');
-    if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else eEl.textContent = h.e;   // plain fur colours show as a swatch
+    if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
     const t = b.querySelector('.t'); t.textContent = worn === h.id ? `${h.name} ✓` : h.name;
     if (!owned) { const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = `🪙${h.price}`; t.append(pr); }
     b.onclick = () => {
       if (!pal) return toast('Tap a pal first, then pick what it wears');
+      if (portal.trying()) return toast('You are only having a look. Get this world to shop here');
       if (!owned) {
         if (save.coins < h.price) return toast(`Need 🪙${h.price - save.coins} more coins`);
-        save.coins -= h.price; bag.push(face ? `${shopTab}:${h.id}` : h.id); toast(`You bought the ${h.name}!`);
+        save.coins -= h.price; bag.push(keyOf(h)); toast(`You bought the ${h.name}!`);
       }
-      pal.el.dataset[key] = h.id;
+      if (slot) {
+        pal.gear = { ...pal.gear, [w]: { ...pal.gear?.[w], [slot.id]: h.id } }; redress(pal);
+        api('/api/gear', { petId: pal.id, world: w, slot: slot.id, id: h.id }).catch((e) => toast(e.message));
+        persist(); renderStats(); renderShop(); return;
+      }
+      pal.el.dataset[key] = h.id; redress(pal);
       api(face ? '/api/face' : clothes ? '/api/outfit' : '/api/hat', face ? { petId: pal.id, kind: shopTab, id: h.id } : { petId: pal.id, [key]: h.id }).catch((e) => toast(e.message));
       persist(); renderStats(); renderShop();
     };
@@ -1351,6 +1402,7 @@ function renderShop() {
     if (more) { d.append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: `🛍️ ${more} more in the Shop`, onclick: () => openShop(false) })); nodes.push(d); }
   }
   $('items').replaceChildren(...nodes);
+  for (const s of $('items').querySelectorAll('.e > svg')) { const r = s.getBBox(); s.setAttribute('viewBox', `${r.x - 5} ${r.y - 5} ${r.width + 10} ${r.height + 10}`); }   // zoom in on the thing itself
 }
 function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); intoPanel(() => $('items').querySelector('.item.on, .item')); }
 const toggleShop = () => { if (!$('shop').hidden && !shopOwned) $('shop').hidden = true; else openShop(false); };
@@ -1538,10 +1590,10 @@ let firstHello = true;
 // ---------- /btw heads ----------
 // A quick side question: a second little head pops up beside the pal and answers in its own bubble.
 function headOf(p, action = 'idle') {                                          // a drawing of only its head, with its own hat and face
-  const pet = Object.assign(document.createElement('div'), { className: 'pet', innerHTML: petSVG(p.look, `b${svgN++}`, { head: true }) });
+  const pet = Object.assign(document.createElement('div'), { className: 'pet' });
   Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none' });
-  for (const [k, v] of Object.entries(lookVars(p.look))) pet.style.setProperty(k, v);
   for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
+  paint(pet, p.look, { gear: p.gear, head: true });
   return pet;
 }
 const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
@@ -1617,7 +1669,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) applyTheme(ev.look);
-    setPlace(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
+    setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
     serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
@@ -1631,10 +1683,10 @@ const handlers = {
     const now = Date.now();
     for (const sp of ev.pets) {
       const isNew = !pets.has(sp.id);
-      const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit });
+      const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit, gear: sp.gear });
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
-      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.special = sp.special; p.group = sp.group || '';
+      p.gear = sp.gear || {}; applyFace(p, sp); redress(p); showRole(p, sp.role); showMemory(p, sp); p.special = sp.special; p.group = sp.group || '';
       p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       const home = isNew ? atHome.has(sp.id) : p.homed;
       if (sp.busy) {
@@ -1672,7 +1724,7 @@ const handlers = {
       const pick = pets.get(saved) || [...pets.values()].filter((q) => !q.kid).sort((a, b) => b.lastActive - a.lastActive)[0];
       if (pick) { select(pick); setMode('continue'); if (!pick.busy) say(pick, 'Welcome back! 💕', 5000); }
     } else if (selected) select(pets.get(selected.id) || null);
-    renderStats(); renderEmpty();
+    renderStats(); renderEmpty(); portal.update(ev); if (!ev.worlds?.length) portal.starter();
   },
   skillLocked(ev) { const p = owner(ev); if (!p || p.locks.some((l) => l.id === ev.id)) return; p.locks.push({ id: ev.id, skill: ev.skill, args: ev.args }); renderLocks(p); },
   lockGone(ev) { const p = owner(ev); if (p) dropLock(p, ev.id); },
@@ -1692,10 +1744,16 @@ const handlers = {
     clearTimeout(h.leave);
     h.leave = setTimeout(() => btwLeave(h), Math.min(70_000, 20_000 + plain.length * 70));
   },
-  outfit(ev) { const p = pets.get(ev.petId); if (p && OUTFIT_IDS.includes(ev.outfit)) { p.el.dataset.outfit = ev.outfit; if (!$('shop').hidden) renderShop(); } },
+  outfit(ev) { const p = pets.get(ev.petId); if (p && OUTFIT_IDS.includes(ev.outfit)) { p.el.dataset.outfit = ev.outfit; redress(p); if (!$('shop').hidden) renderShop(); } },
   role(ev) { const p = pets.get(ev.petId); if (p && ev.role !== p.role) showRole(p, ev.role); },
-  face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); if (!$('shop').hidden) renderShop(); } },
-  hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; if (!$('shop').hidden) renderShop(); } },
+  face(ev) { const p = pets.get(ev.petId); if (p) { applyFace(p, ev); redress(p); if (!$('shop').hidden) renderShop(); } },
+  hat(ev) { const p = pets.get(ev.petId); if (p && HAT_IDS.includes(ev.hat)) { p.el.dataset.hat = ev.hat; redress(p); if (!$('shop').hidden) renderShop(); } },
+  gear(ev) { const p = pets.get(ev.petId); if (p) { p.gear = ev.gear; redress(p); if (!$('shop').hidden) renderShop(); } },
+  worlds(ev) {
+    if (ev.coins !== null) { save.coins = ev.coins; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} renderStats(); if (!$('shop').hidden) renderShop(); }
+    if (portal.update(ev) === ev.got) settle();
+    portal.welcome(ev.got);
+  },
   theme(ev) { applyTheme(ev); },
   blocked(ev) { news.blocked(ev.why); },
   news(ev) { news.update(ev.news, { error: ev.error }); },
@@ -1739,12 +1797,12 @@ const handlers = {
     setAction(a, ev.action, ev.detail);
   },
   manager(ev) { manager.update(ev.search); },
-  hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350 + (ev.nth || 0) * 300); },
+  hired(ev) { const p = owner(ev); if (p) setTimeout(() => sendMail({ el: $('manager') }, { el: p.el, pet: p.el }), 350 + (ev.nth || 0) * 300); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;
     p.busy = true; p.wfh = !!p.homed; setAction(p, 'think', '');
   },
-  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) throwPlane(end(a), end(b)); },
+  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) sendMail(end(a), end(b)); },
   say(ev) {
     const a = actorOf(ev); if (!a) return;
     if (!a.kid) say(a, ev.text);
@@ -1783,7 +1841,7 @@ const handlers = {
       notify(ev.ok ? `🌴 ${p.name} is back from vacation` : `⚠️ ${p.name} could not go on vacation`, ev.text || 'All refreshed and ready for more!', { tag: `done-${p.id}`, pal: p });
       if (ev.ok) { addJoy(10); persist(); }
       setAction(p, ev.ok ? 'fresh' : 'oops');
-      say(p, ev.ok ? "I'm back, and I feel brand new! 🌴" : `Oh no, my vacation did not work out: ${ev.text}`, 12_000);
+      say(p, ev.ok ? world().words.back : `Oh no, my vacation did not work out: ${ev.text}`, 12_000);
     } else if (ev.ok) {
       addXp(ev.reward.xp, ev.reward.coins); addJoy(10); save.tasks++; persist();
       setAction(p, 'cheer'); floatUp(p, '⭐', 3); floatUp(p, '🪙', 2);

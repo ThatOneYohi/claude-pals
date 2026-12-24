@@ -12,7 +12,7 @@
 //   send(from, to)                          how a message flies over (none: a paper plane) · gone, words: what the signs and buttons say
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { SHOPS, itemOf, YARD_HATS } from './items.js';
-import { group } from './drawing.js';
+import { group, seed } from './drawing.js';
 import { throwPlane } from './plane.js';
 import yard from './world-yard.js';
 import robot from './world-robot.js';
@@ -86,7 +86,9 @@ export function enter(id, sc) {
 }
 export function setupWorlds() {
   Object.assign(root.dataset, { world: now.id, scene });
-  document.getElementById('sky').after(box); build();
+  document.getElementById('bow').after(box); build();
+  const r = seed(7);                                                           // they come out with the stars
+  document.getElementById('fireflies').append(...Array.from({ length: 14 }, () => { const i = document.createElement('i'); i.className = 'spore'; i.style.cssText = `left:${(r() * 100).toFixed(1)}%;bottom:${(210 + r() * 200).toFixed(0)}px;--s:${(3 + r() * 3).toFixed(1)}px;--c:#ffe98a;--t:${(6 + r() * 7).toFixed(1)}s;--d:-${(r() * 12).toFixed(1)}s;--x:${((r() - .5) * 90).toFixed(0)}px`; return i; }));
   const watch = new MutationObserver(layoutSoon), yardEl = document.getElementById('yard');
   watch.observe(yardEl, { subtree: true, childList: true, attributeFilter: ['data-action', 'class', 'style'] });
   yardEl.addEventListener('scroll', layoutSoon); addEventListener('resize', layoutSoon);

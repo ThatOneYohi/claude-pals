@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-world="__WORLD__" data-scene="__SCENE__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐾%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="sky.css">
 <link rel="stylesheet" href="shopfront.css">
@@ -16,25 +16,23 @@
 <link rel="stylesheet" href="news.css">
 <link rel="stylesheet" href="tour.css">
 <link rel="stylesheet" href="wheel.css">
+<link rel="stylesheet" href="worlds.css">
+<link rel="stylesheet" href="yard.css">
+<link rel="stylesheet" href="robot.css">
+<link rel="stylesheet" href="trail.css">
+<link rel="stylesheet" href="bin.css">
 <link rel="stylesheet" href="theme-base.css">
 <link rel="stylesheet" href="__THEME__" id="theme">
 </head>
 <body data-hat="none">
 
 <div class="sky" id="sky" hidden><div class="stars"></div><div class="sun"></div><div class="moon"></div></div>
-<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div>
-<div class="sea"></div>
-<svg class="fence" id="fence" aria-hidden="true"><path class="rails"/><path class="posts"/></svg>
-<div class="hill back"></div>
-<div class="hill front"></div>
-<span class="flower f1" style="left:6%;bottom:11vh"></span>
-<span class="flower f2" style="left:14%;bottom:6vh"></span>
-<span class="flower f3" style="left:83%;bottom:9vh"></span>
-<span class="flower f4" style="left:93%;bottom:14vh"></span>
-<span class="flower f5" style="left:48%;bottom:3vh"></span>
+<div class="rainbow" id="bow"></div>
+<div class="fireflies" id="fireflies"></div>
+<canvas class="air" id="air" aria-hidden="true"></canvas>
 
 <header class="hud">
-  <h1 class="logo"><span class="a">Claude</span> <span class="b">Pals</span></h1>
+  <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-label="Claude Pals: go to another world" aria-haspopup="dialog" aria-controls="gate"><span class="vortex"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="peek" id="peek"></span><span class="logotip">Go to another world</span></button></h1>
   <button class="newsign" id="newsBtn" type="button" aria-label="A new version of Claude Pals" aria-haspopup="dialog" aria-controls="newsCard" aria-expanded="false" hidden>🎁 <span></span></button>
   <div class="hudright">
     <div class="stats">
@@ -118,6 +116,8 @@
 <div class="gmenu palmenu" id="palMenu" role="dialog" hidden></div>
 <div class="gmenu keyscard" id="keysCard" role="dialog" aria-label="Everything with the keyboard" hidden></div>
 <div class="wheel" id="wheel" role="menu" hidden></div>
+<div class="trybar" id="tryBar" role="region" aria-label="Having a look at a world" hidden></div>
+<dialog class="gate" id="gate" aria-labelledby="gateTitle"><h2 id="gateTitle">Where to?</h2><p class="gate-say" id="gateSay" hidden></p><div class="gate-row" id="worlds"></div><button class="close" id="gateClose" type="button">Stay here</button></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

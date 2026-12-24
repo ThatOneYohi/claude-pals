@@ -1,0 +1,47 @@
+/* Theme: Lava castle */
+/* What is not here comes from city.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: robot;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: lava;   /* the scenery in that world */
+
+  /* scenery */
+  --sky-cycle: 60%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --b1: #1c0a1e;   /* the sky, in seven bands from top to bottom */
+  --b2: #2b0d26;
+  --b3: #41122c;
+  --b4: #5e1a30;
+  --b5: #862a32;
+  --b6: #b84333;
+  --b7: #e8683a;
+  --f1: #ffb03d;   /* the floor: its edge… */
+  --f2: #ff6a2e;
+  --f3: #7a1f2a;
+  --f4: #2a1020;   /* …and its tiles */
+  --f5: #43202f;
+  --scene-text: #ffe3cf;   /* "Your yard is empty!" */
+
+  /* main colours */
+  --accent: #ff7a2e;   /* the Go! button, the selected pal */
+  --accent-light: #ff9d5c;
+  --accent-dark: #a83a10;
+  --accent-text: #ffb27d;
+  --accent-2: #ffd23d;   /* second colour: the logo, the box you type in */
+  --p1: #5e1a30;   /* the portal behind the logo */
+  --p2: #ffc53d;
+  --p3: #ff5a2e;
+
+  /* panels */
+  --panel: #38182b;   /* panels */
+  --panel-soft: #472038;
+  --chip: #5e2b45;
+  --chip-hover: #753757;
+  --line: #a34a55;
+  --selected: #6e2b3c;
+  --edge1: #8f3b4c;   /* the light and the dark edge of a panel */
+  --edge2: #210c1a;
+
+  /* messages */
+  --msg: #4d2540;   /* a pal's message */
+  --msg-you: #74333a;   /* your message */
+}

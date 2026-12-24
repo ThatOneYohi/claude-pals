@@ -1,6 +1,9 @@
 /* Theme: Night */
 /* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
 :root {
+  --world: yard;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: night;   /* the scenery in that world */
+
   color-scheme: dark;
 
   /* page */
@@ -13,12 +16,12 @@
   /* scenery */
   --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
   --sky-cycle: off;   /* it is always night here (on = the sky follows your computer's clock) */
-  --sky-top: #12143a;
-  --sky-mid: #2b2d68;
-  --sky-low: #5a4b8a;
+  --sky-top: #0b0a30;
+  --sky-mid: #2c1668;
+  --sky-low: #8a2f9c;
   --cloud: #6d6aa6;
   --hill-back: #2f5a55;
-  --hill-front: #244a45;
+  --hill-front: #1b2f63;
   --hill-edge: #3b7168;   /* the light rim on the front hill */
   --fence: #8f8bbd;
   --scene-text: #ffffff;   /* "Your yard is empty!" */

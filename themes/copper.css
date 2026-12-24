@@ -1,0 +1,48 @@
+/* Theme: Copper */
+/* What is not here comes from paper.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: bin;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: copper;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: dark;
+  --text: #f2dfbd;
+  --text-dim: #b3b89c;   /* small, less important text */
+  --link: #f2b47c;
+  --ink: #0c1f18;
+  --paper: #10271f;   /* the page, and everything on it */
+  --ln: #f2dfbd;   /* lines, faces and text */
+
+  /* scenery */
+  --sky-cycle: 14%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --scene-text: #b3b89c;   /* "Your yard is empty!" */
+
+  /* main colours */
+  --accent: #e79a57;   /* the Go! button, the selected pal */
+  --accent-light: #e79a57;
+  --accent-dark: #e79a57;
+  --accent-text: #f2b47c;
+  --on-accent: #10271f;
+  --accent-2: #e79a57;   /* second colour: the logo, the box you type in */
+  --p1: #f2dfbd;   /* the portal behind the logo */
+  --p2: #b8763f;
+  --p3: #10271f;
+
+  /* panels */
+  --panel: #10271f;   /* panels */
+  --panel-soft: #173228;
+  --chip: #1d3c30;
+  --chip-hover: #274b3d;
+  --line: #3e5f50;
+  --selected: #37503a;
+
+  /* messages */
+  --msg: #1d3c30;   /* a pal's message */
+  --msg-you: #4a4526;   /* your message */
+  --note: #4d4418;   /* waiting messages */
+  --bad: #5a2c22;   /* errors and Stop */
+  --good: #1f5338;   /* things that are on */
+  --code: #081610;   /* code blocks */
+  --code-text: #f2dfbd;
+}

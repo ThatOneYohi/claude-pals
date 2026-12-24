@@ -57,7 +57,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     hint();
   });
   setInterval(() => {
-    if (!kb() || document.activeElement !== body || wheel.isOpen() || !document.hasFocus() || body.classList.contains('touring')) return;
+    if (!kb() || $('gate').open || document.activeElement !== body || wheel.isOpen() || !document.hasFocus() || body.classList.contains('touring')) return;
     const list = was && seen(was.panel) ? all(was.panel) : [];
     if (list.length) goTo(list[Math.min(was.i, list.length - 1)] || list[0]); else toPal();
     numbers();
@@ -111,7 +111,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || wheel.isOpen() || body.classList.contains('touring')) return;
+    if ($('gate').open || e.defaultPrevented || e.isComposing || e.keyCode === 229 || wheel.isOpen() || body.classList.contains('touring')) return;
     const a = document.activeElement, typing = isTyping(a), p = palOf(a), mine = () => { useKeys(); e.preventDefault(); e.stopImmediatePropagation(); hint(); };
     if (e.key === 'Tab') {
       if (a === prompt && $('suggest').hidden && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { wide.set(!wide.on()); return mine(); }   // (Shift+Tab still leaves the box)

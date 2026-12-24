@@ -1,5 +1,7 @@
+/* Binary: only faces on a flat page. Whatever is filled with --pg melts into it, at any hour. */
+html[data-world="bin"] { --pg: color-mix(in srgb, var(--time-mid, #000) var(--time-mix, 0%), var(--paper)); --on: var(--ln); --panel: var(--pg); --sky-top: var(--pg); --sky-mid: var(--pg); --sky-low: var(--pg); }
 .hole [data-style="chip"] { --pg: #fff; --ln: #16181d; --on: #16181d; }
-[data-world="bin"] { background: var(--pg); }
+[data-world="bin"] body { background: var(--backdrop) center / cover no-repeat, var(--pg); }
 /* one flat colour: whatever is filled with --pg melts into the page, at any hour */
 .bus { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 [data-world="bin"] .bus { display: block; }
@@ -36,23 +38,22 @@
 [data-world="bin"] .logo :is(.a, .b) { color: var(--ln); }
 [data-world="bin"] .logo .b { color: var(--text-dim); }
 [data-world="bin"] .logobtn::after { border-color: var(--pg); }
-[data-world="bin"] :is(.dock, .stats, .tray) { background: var(--pg); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: none; }
+[data-world="bin"] :is(.dock, .stats, .panel, .askcard, .gmenu, .suggest, .btwbubble) { background: var(--pg); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: none; }
 [data-world="bin"] .stats { font-size: 14px; }
 [data-world="bin"] .stat { filter: grayscale(1); }
 [data-world="bin"] .bar { height: 5px; border: 0; border-radius: 3px; background: var(--line); }
 [data-world="bin"] .bar > i { background: var(--ln); border-radius: 3px; }
-[data-world="bin"] :is(.chip, .seg, .seg button, .row #prompt, .go, .tray button) { border-radius: 8px; box-shadow: none; }
+[data-world="bin"] :is(.chip, .seg, .seg button, .row #prompt, .go, .item, .shoptabs button, .shopsecs button, .hudbtn, .newsign, .x, .vac, .role, .pal-stop, .entry, .ask-btns button, .q-opt, .q-other, .toast) { border-radius: 8px; box-shadow: none; }
 [data-world="bin"] .seg { background: none; border: 1.5px solid var(--line); padding: 2px; }
 [data-world="bin"] .seg button { font-weight: 500; }
 [data-world="bin"] .seg button.on { background: var(--ln); color: var(--pg) !important; }
 [data-world="bin"] .row #prompt::placeholder { color: var(--text-dim); opacity: 1; }
 [data-world="bin"] .row #prompt { border-width: 1.5px; font-size: 16px; }
 [data-world="bin"] .go { background: var(--accent); font: 600 15px var(--font); text-shadow: none; }
-[data-world="bin"] #send { font-size: 14px; }
 [data-world="bin"] .name { font: 600 14px var(--mono); background: none; border: 0; outline: 0; padding: 1px 6px; border-radius: 5px; }
 [data-world="bin"] .pet-wrap.selected > .label .name { background: var(--ln); color: var(--pg); }
 [data-world="bin"] .status { background: none; font-size: 12.5px; font-weight: 400; color: var(--text-dim); margin-top: 2px; }
-[data-world="bin"] .pet-wrap[data-s="ask"] > .label .status { color: var(--accent-text); font-weight: 600; }
+[data-world="bin"] .pet-wrap:has(> .pet[data-action="ask"]) > .label .status { color: var(--accent-text); font-weight: 600; }
 [data-world="bin"] .kid .label .name { font-size: 10.5px; font-weight: 500; }
 [data-world="bin"] .kid .status { font-size: 10px; margin-top: 0; }
 [data-world="bin"] .bubble { border-width: 1.5px; border-radius: 10px; box-shadow: none; bottom: calc(100% - 118px); }
@@ -64,7 +65,6 @@
 [data-world="bin"] .shopfront::before { display: none; }
 [data-world="bin"] .shopfront { width: 116px; right: 33px; font-family: var(--mono); }
 [data-world="bin"] .manager { width: 112px; font-family: var(--mono); }
-[data-world="bin"] .hidden-note { font-weight: 500; }
 [data-world="bin"] .gone p { top: 45%; height: 36%; left: 23%; right: 23%; color: var(--ln); font: 500 13px/1.25 var(--mono); }
 [data-world="bin"] .gone small { color: var(--text-dim); }
 [data-world="bin"] .pet-wrap:hover .gone svg { transform: none; }
@@ -82,3 +82,4 @@
 @keyframes byte { 0% { opacity: 1; } 50% { opacity: .16; } }
 @keyframes chiplook { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
 @keyframes chipask { 50% { transform: translateY(-7px); } }
+[data-world="bin"] .empty { text-shadow: none; }

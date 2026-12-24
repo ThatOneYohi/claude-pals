@@ -145,7 +145,7 @@ SHOPS.bin = { title: 'Binary parts', slots: [
   { id: 'led', name: 'Colour', color: '--ledc', items: [['blue', 'Blue', 10, '#3b6cff'], ['red', 'Red', 10, '#f0483e'], ['green', 'Green', 10, '#1fae6a'], ['amber', 'Amber', 15, '#f0a020'], ['pink', 'Pink', 15, '#ef5da8'], ['violet', 'Violet', 15, '#8a5cf0'], ['cyan', 'Cyan', 20, '#19b3cf'], ['mono', 'No colour', 25, 'var(--ln)']] },
 ] };
 
-const slotOf = (world, slot) => SHOPS[world]?.slots.find((s) => s.id === slot);
+const slotOf = (world, slot) => (Object.hasOwn(SHOPS, world) ? SHOPS[world] : null)?.slots.find((s) => s.id === slot);
 export const itemOf = (world, slot, id) => slotOf(world, slot)?.items.find((i) => i[0] === id) || null;
 export const itemKnown = (key) => { const [w, s, id, more] = String(key).split(':'); return more === undefined && !!itemOf(w, s, id); };   // "world:slot:id", how bought things are remembered
 // What a pal wears: { robot: { top: 'siren' }, … }. Anything that is not (or no longer) sold is left out.
@@ -155,3 +155,6 @@ export function cleanGear(gear) {
   return out;
 }
 export const YARD_HATS = SHOPS.yard.slots.find((s) => s.id === 'hat').items;    // worn as a normal hat, instead of one of the others
+
+// What the next world costs when you have this many: the first one is free, then every one costs twice as much as the one before
+export const worldPrice = (have) => (have ? 100 * 2 ** (have - 1) : 0);

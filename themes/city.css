@@ -1,0 +1,64 @@
+/* Theme: City */
+/* The first theme of this world, and the full list of its settings. Anything another theme of this world leaves out comes from here. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: robot;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: city;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: dark;
+  --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;   /* the lettering */
+  --pixel: 'Press Start 2P', ui-monospace, Menlo, monospace;   /* the lettering of names and big buttons */
+  --text: #eaf2ff;
+  --text-dim: #a9b8dc;   /* small, less important text */
+  --link: #7fe3ff;
+  --ink: #070b1c;
+
+  /* scenery */
+  --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-cycle: on;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --b1: #2c6bd0;   /* the sky, in seven bands from top to bottom */
+  --b2: #3b82e0;
+  --b3: #559bec;
+  --b4: #78b6f4;
+  --b5: #9fd0fa;
+  --b6: #c9e9ff;
+  --b7: #fff0c6;
+  --f1: #8fa6d8;   /* the floor: its edge… */
+  --f2: #5f76b5;
+  --f3: #2a3568;
+  --f4: #232d5c;   /* …and its tiles */
+  --f5: #39467f;
+  --scene-text: #ffffff;   /* "Your yard is empty!" */
+
+  /* main colours */
+  --accent: #ff5d73;   /* the Go! button, the selected pal */
+  --accent-light: #ff8292;
+  --accent-dark: #a92a45;
+  --accent-text: #ff9aa8;
+  --on-accent: #1c0710;
+  --accent-2: #ffc53d;   /* second colour: the logo, the box you type in */
+  --p1: #2433a8;   /* the portal behind the logo */
+  --p2: #39ff6a;
+  --p3: #ffc53d;
+
+  /* panels */
+  --panel: #1e2752;   /* panels */
+  --panel-soft: #273163;
+  --chip: #34407c;
+  --chip-hover: #44539c;
+  --line: #5365b5;
+  --selected: #46366f;
+  --shadow: rgba(0,0,0,.5);
+  --edge1: #4658a8;   /* the light and the dark edge of a panel */
+  --edge2: #141b3d;
+
+  /* messages */
+  --msg: #2b3670;   /* a pal's message */
+  --msg-you: #5a2f55;   /* your message */
+  --note: #5c4d22;   /* waiting messages */
+  --bad: #6b2340;   /* errors and Stop */
+  --good: #1d5a45;   /* things that are on */
+  --code: #0c1230;   /* code blocks */
+  --code-text: #e2ebff;
+}

@@ -13,12 +13,12 @@ const B_SHOP = `<svg viewBox="0 0 200 224" aria-hidden="true"><g ${LN}><path d="
 const B_HAND = `<svg viewBox="0 0 200 178" aria-hidden="true"><g class="mg-arm"><path d="M76 34L76 112L95 96L108 124L122 118L109 90L134 88Z" ${LN} transform="translate(-6 0)"/></g><text x="96" y="160" text-anchor="middle" font-size="22" font-weight="600" fill="var(--ln)">manager</text></svg>`;
 
 const sign = () => `<rect x="42" y="96" width="116" height="116" rx="9" fill="none" stroke="var(--line)" stroke-width="2.500" stroke-dasharray="7 7"/>${[66, 88.7, 111.3, 134].map((v) => `<g fill="var(--line)"><circle cx="${v}" cy="84" r="3"/><circle cx="${v}" cy="224" r="3"/><circle cx="30" cy="${v + 54}" r="3"/><circle cx="170" cy="${v + 54}" r="3"/></g>`).join('')}`;
-const place = (w, h) => `<rect x="2" y="16" width="${w - 4}" height="${h - 20}" rx="12" fill="none" stroke="var(--g)" stroke-width="2"/>`;
+const place = (w, h, low = 0) => `<rect x="2" y="16" width="${w - 4}" height="${h - 20 + low}" rx="12" fill="none" stroke="var(--g)" stroke-width="2"/>`;
 
 // ---------- the traces: one line from every chip to a shared bus. A working chip's line is moving; its agents hang on their own chip ----------
 let busY = 0;
 const chipBox = (e) => {   // (a pal in its house: just above the roof)
-  if (e.matches('.house')) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top + 4 }; }
+  if (e.matches('.house, button')) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top + 4 }; }
   const r = e.getBoundingClientRect(), k = r.width / 200; return { x: r.left + r.width / 2, y: r.top + 184 * k, h: 72 * k, top: r.top + 112 * k, k }; };
 function layout() {
   const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter(({ pet }) => { const r = pet.getBoundingClientRect(); return r.right > 190 && r.left < innerWidth - 40; });   // (not the ones you have to scroll to)

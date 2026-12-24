@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WORLDS } from '../themes.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), builtin = path.join(root, 'themes');
 const settings = (css) => Object.fromEntries([...css.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2]]));
@@ -12,7 +13,7 @@ const base = settings(await readFile(path.join(builtin, 'meadow.css'), 'utf8'));
 
 test('the default theme sets every colour the page uses', async () => {
   const css = await readFile(path.join(root, 'public/style.css'), 'utf8') + await readFile(path.join(root, 'public/sky.css'), 'utf8');
-  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim']);   // set per pal, per group, per heart or by the clock
+  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim', 'gloom', 'starry']);   // set per pal, per group, per heart or by the clock
   for (const [, name] of css.matchAll(/var\(--([a-z0-9-]+)/g)) assert.ok(own.has(name) || name in base, `--${name} is missing from meadow.css`);
 });
 
@@ -20,10 +21,10 @@ test('built-in themes use known settings and are readable', async () => {
   const lum = (hex) => { const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((x) => { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   for (const f of await readdir(builtin)) {
-    const css = await readFile(path.join(builtin, f), 'utf8'), s = settings(css);
+    const css = await readFile(path.join(builtin, f), 'utf8'), s = settings(css), first = settings(await readFile(path.join(builtin, `${WORLDS[s.world].theme}.css`), 'utf8'));
     assert.match(css, /^\/\* Theme: .+ \*\//, f);
-    for (const k of Object.keys(s)) assert.ok(k in base, `${f}: unknown setting --${k}`);
-    const all = { ...base, ...s };
+    for (const k of Object.keys(s)) assert.ok(k in base || k in first, `${f}: unknown setting --${k}`);
+    const all = { ...base, ...first, ...s };
     for (const bg of ['panel', 'panel-soft', 'chip', 'chip-hover', 'selected', 'msg', 'msg-you', 'note', 'bad', 'good']) assert.ok(contrast(all.text, all[bg]) >= 4.5, `${f}: text on ${bg} is ${contrast(all.text, all[bg]).toFixed(1)}`);
     for (const [fg, bg] of [['text-dim', 'panel'], ['link', 'chip'], ['link', 'msg'], ['code-text', 'code']]) assert.ok(contrast(all[fg], all[bg]) >= 4.5, `${f}: ${fg} on ${bg} is ${contrast(all[fg], all[bg]).toFixed(1)}`);
   }
@@ -46,7 +47,7 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
 
   await writeFile(path.join(mine, 'my theme.css'), '/* Theme: Mine */ :root { --accent: #123456; }');
   const added = await until((e) => e.themes.some((x) => x.id === 'my theme'));
-  assert.deepEqual(added.themes.find((x) => x.id === 'my theme'), { id: 'my theme', name: 'Mine', own: true, colors: ['', '', '#123456'] });
+  assert.deepEqual(added.themes.find((x) => x.id === 'my theme'), { id: 'my theme', name: 'Mine', own: true, world: 'yard', scene: 'meadow', colors: ['', '', '#123456'] });
 
   assert.equal((await choose('my theme')).status, 200);
   const on = await until((e) => e.theme === 'my theme');
@@ -59,6 +60,24 @@ test('themes can be added, replaced, chosen and removed while the server runs', 
   await writeFile(path.join(mine, 'night.css'), '/* Theme: My night */ :root {}');     // same name as a built-in one: yours is used
   await until((e) => e.themes.some((x) => x.id === 'night' && x.own));
   assert.match(await css('night.css'), /My night/);
+
+  // a theme of yours for another world only has to list what it changes, and the portal goes back to the theme you had there
+  const post = (p, body) => fetch(`${url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': 'test' }, body: JSON.stringify(body) });
+  await post('/api/world', { id: 'yard' }); await post('/api/save', { save: { coins: 300 } }); for (const id of ['robot', 'trail']) assert.equal((await post('/api/world', { id })).status, 200);
+  await choose('my theme');
+  const go = (what) => fetch(`${url}/api/prefs`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': 'test' }, body: JSON.stringify(what) });
+  await writeFile(path.join(mine, 'my robots.css'), '/* Theme: Robots */ :root { --world: robot; --accent: #00ff00; }');
+  await until((e) => e.themes.some((x) => x.id === 'my robots' && x.world === 'robot' && x.scene === 'city'));
+  assert.match(await css('my%20robots.css'), /--b1:[\s\S]*#00ff00/);
+  await writeFile(path.join(mine, 'old sea.css'), '/* Theme: Sea */ :root { --sea: #3fb8cc; }');
+  await until((e) => e.themes.some((x) => x.id === 'old sea' && x.world === 'yard' && x.scene === 'beach'));
+  assert.equal((await go({ world: 'robot' })).status, 200); await until((e) => e.theme === 'city');
+  assert.match(await (await fetch(url)).text(), /<html lang="en" data-world="robot" data-scene="city">/, 'a reload starts in that world');
+  await go({ theme: 'lava' }); await go({ world: 'trail' }); await until((e) => e.theme === 'islands');
+  await go({ world: 'robot' }); await until((e) => e.theme === 'lava' && e.version);
+  assert.equal((await go({ world: 'moon' })).status, 404);
+  await go({ weather: false }); await until((e) => e.weather === false);
+  await go({ theme: 'my theme' }); await until((e) => e.theme === 'my theme');
 
   await rm(path.join(mine, 'my theme.css'));
   await until((e) => e.theme === 'meadow');                                             // the chosen one is gone: back to the default

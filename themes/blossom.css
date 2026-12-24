@@ -1,0 +1,48 @@
+/* Theme: Blossom */
+/* What is not here comes from islands.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: trail;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: blossom;   /* the scenery in that world */
+
+  /* scenery */
+  --sky-top: #a9c8f5;
+  --sky-mid: #f3d3ea;
+  --sky-low: #ffeef0;
+  --t-far: #c9bfe6;   /* the hills far away… */
+  --t-far2: #e6dcf4;
+  --t-hill: #f5c3d5;
+  --t-leaf: #f58fb6;   /* …the trees… */
+  --t-leafb: #ffaccb;
+  --t-leaf2: #ffd9e6;
+  --t-grass: #f0a3c2;   /* …the grass… */
+  --t-rock: #a9748a;
+  --t-rock2: #935f78;
+  --soil: #a9748a;   /* …and the ground */
+  --ground-tile: var(--ground-blossom);   /* the ground: morning, blossom, snow or cave */
+  --scene-text: #4e3560;   /* "Your yard is empty!" */
+
+  /* main colours */
+  --accent: #d9487f;   /* the Go! button, the selected pal */
+  --accent-light: #ef6f9f;
+  --accent-dark: #9e2a58;
+  --accent-text: #b8305f;
+  --accent-2: #7a5fc4;   /* second colour: the logo, the box you type in */
+  --p1: #c9558c;   /* the portal behind the logo */
+  --p2: #ffd3e1;
+  --p3: #a98be0;
+
+  /* panels */
+  --panel: #fff8fb;   /* panels */
+  --panel-soft: #ffeef4;
+  --chip: #ffdfe9;
+  --chip-hover: #ffcbdc;
+  --line: #f0b3c9;
+  --selected: #ffe3ec;
+  --wood: #8a4a68;   /* the frame around the message box */
+  --wood2: #ffd3e1;
+
+  /* messages */
+  --msg: #ffecf3;   /* a pal's message */
+  --msg-you: #ece2ff;   /* your message */
+}

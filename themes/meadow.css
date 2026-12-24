@@ -2,6 +2,9 @@
 /* The default, and the full list of settings. Anything another theme leaves out comes from here. */
 /* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
 :root {
+  --world: yard;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: meadow;   /* the scenery in that world */
+
   color-scheme: light;
 
   /* page */
@@ -13,16 +16,16 @@
 
   /* scenery */
   --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
-  --sky-cycle: on;   /* the sky follows your computer's clock: these are its colours by day (off = the same all day) */
+  --sky-cycle: on;   /* the sky follows your computer's clock: these are its colours by day (off = the same all day, 60% = more gently) */
   --sky-top: #7fd0ff;
   --sky-mid: #bfe8ff;
   --sky-low: #e9f8ff;
   --cloud: #ffffff;
   --hill-back: #a6e977;   /* the pals stand here */
-  --sea: transparent;   /* water behind the hill, up to the horizon */
+  --sea: transparent;   /* water up to the horizon. Set it, and the scenery is a beach */
   --hill-front: #86d65a;
   --hill-edge: #9be36d;   /* the light rim on the front hill */
-  --fence: #ffffff;   /* on the back hill (transparent = no fence) */
+  --fence: #ffffff;   /* transparent = no fence */
   --scene-text: #ffffff;   /* "Your yard is empty!" */
   --decor-1: '🌼';   /* the five little things on the grass: any emoji */
   --decor-2: '🌷';
