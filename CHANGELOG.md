@@ -7,7 +7,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ### Added
 - Click a pal and a wheel with everything you can do opens around it. Work comes first (Chat, Log, a side question, Stop, Card, Group, Sleep), and **🎈 Fun & more** has treats, dressing up, renaming its job, Terminal and Say bye. Every action keeps its own place: press on the pal, move towards the action and let go. The middle pets the pal.
 - You can do everything with the keyboard. Arrows go to what is on the screen, Enter opens it, Esc closes it, numbers pick an action in the wheel, and typing always lands in the message box. Press **?** on a pal or the **⌨️** button at the top to see all the keys.
-- A big writing view: the round **⤢** button in the message box (or Alt+↑) gives you room for a long message. Esc or a click outside makes it small again, and your text stays.
+- A big writing view: the round **⤢** button in the message box (or the Tab key) gives you room for a long message. Esc or a click outside makes it small again, and your text stays.
 - A red **✋ Stop** button under every pal that is working, also when another pal is selected.
 - The manager has a list of the folders you used before, like New pal: click **▾** next to its folder box.
 - Squads: when a job has big separate parts, the manager proposes two or three pals that work at the same time, and you hire them with one click. They share one plan, may message each other, and the lead puts the parts together. Prefer it cheaper? **🧍 One pal instead** is one click too. A line above the cards says why it is one pal or a squad.
@@ -47,6 +47,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
+- The Shop works with the keyboard: go to the building, press Enter, and the arrows move between the items.
 - The heads of sleeping pals no longer stick out of their houses: the houses have a real door and windows, a sleeping pal is out of sight, and its name no longer covers the house.
 - **⚡ Send now** no longer cancels your message when the pal was only waiting for background work, like a server it started. The pal starts on your message right away, and if a message does get cut off, the Log says so.
 - The hill always reaches the pals' feet, also near the edges and in small windows.

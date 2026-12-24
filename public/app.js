@@ -904,7 +904,7 @@ const wide = {
     if (open === wide.on()) return;
     document.body.classList.toggle('writing', open); $('writedim').hidden = !open;
     const b = $('wideBtn'), label = open ? 'Smaller' : 'Bigger writing view';
-    b.setAttribute('aria-pressed', String(open)); b.setAttribute('aria-label', label); b.title = `${label} (${open ? 'Esc' : 'Alt+↑'})`;
+    b.setAttribute('aria-pressed', String(open)); b.setAttribute('aria-label', label); b.title = `${label} (Tab)`;
     fitBox();
   },
 };
@@ -1176,7 +1176,7 @@ const WHEEL = {
   card(p) { select(p); infoCard.show(true); placeCards(); },
   wake(p) { select(p); wakeUp(p); chatWith(p); },
   terminal(p) { select(p); api('/api/terminal', { petId: p.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message)); },
-  dress(p) { select(p); openShop(true); intoPanel(() => $('items').querySelector('.item.on, .item')); },
+  dress(p) { select(p); openShop(true); },
 };
 function workItems(p) {
   const name = p.name, rest = p.homed ? (p.wfh ? { icon: '📣', label: 'Call', act: 'call', run: () => callToYard(p) } : null) : null;
@@ -1352,7 +1352,7 @@ function renderShop() {
   }
   $('items').replaceChildren(...nodes);
 }
-function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); }
+function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); intoPanel(() => $('items').querySelector('.item.on, .item')); }
 const toggleShop = () => { if (!$('shop').hidden && !shopOwned) $('shop').hidden = true; else openShop(false); };
 $('shopBtn').onclick = toggleShop; setupShopfront(toggleShop);
 function giveTreat(p) {
