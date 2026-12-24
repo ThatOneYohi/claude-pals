@@ -2,4 +2,7 @@
 import { readFileSync as read, writeFileSync } from 'node:fs';
 const at = (f) => new URL(f, import.meta.url), text = (f) => read(at(f), 'utf8');
 const js = ['face.js', 'pet.js', 'plane.js'].map((f) => text(`../public/${f}`).replace(/^import .*$/gm, '').replace(/^export /gm, '')).join('\n');
-writeFileSync(at('worlds.html'), text('worlds.src.html').replace('/*APP_CSS*/', () => text('../themes/meadow.css') + text('../public/style.css')).replace('/*APP_JS*/', () => js));
+// the app's own houses, shop and hand
+const cut = (f, re) => text(`../public/${f}`).match(re)[0];
+const town = `${cut('app.js', /^const HOUSES = \{[\s\S]*?^\};/m)}\n${cut('shopfront.js', /^const INK[\s\S]*?^<\/svg>`;/m)}\n${cut('manager.js', /^const HAND = `[\s\S]*?^<\/svg>.*`;/m)}`;
+writeFileSync(at('worlds.html'), text('worlds.src.html').replace('/*APP_CSS*/', () => text('../themes/meadow.css') + ['style', 'shopfront', 'manager'].map((f) => text(`../public/${f}.css`)).join('\n')).replace('/*APP_JS*/', () => `${js}\n${town}`));
