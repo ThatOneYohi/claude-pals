@@ -1,5 +1,5 @@
 // What the guide pal says when you type /explain. Written by hand (no Claude call, so it costs nothing and is always the same).
-// Keep both parts in step with the app when a feature is added.
+// Every new feature gets a TL;DR in both parts (the rule is in AGENTS.md).
 
 // 1. The tour: the guide hops around the page and shows each part (public/tour.js plays it).
 //    at: what to light up (a selector, or nothing) · demo: what happens there (see DEMOS in public/tour.js)
@@ -16,7 +16,10 @@ export const TOUR = [
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#termBtn', ifShown: true, text: "**⌨️ Terminal** opens a normal Claude in your Terminal, in this pal's folder. Handy for things that need a real terminal, like logging in to MCP servers." },
   { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour.' },
+  { at: '#infoBtn', text: "**🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click, and it comes back refreshed." },
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
+  { text: "Pals can **help each other**: tell one to ask another by name, and a **paper plane** flies over. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
+  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire.' },
   { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
@@ -105,6 +108,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
 - **😴 Sleep** sends a pal to its house right now.
 - **Click a napping pal or its house** for a small menu: **View logs** (it keeps napping; a blue number means unread messages), **Wake up** to continue the work, or **Say bye** (click twice). Sending it a message wakes it up too.
+- **Working from home:** when another pal writes to a pal that is in its house, the house **lights up** with a **WFH** sign and the pal works from there. After that it naps again. Click the house and choose **📣 Call to the yard** to bring it out, also in the middle of its work.
 - A **mailbox** at the house means there are messages you haven't read.
 - **👋 Say bye** (click twice) ends the session and removes the pal for good.
 - Pals and their chats are saved, so they are still here after a restart.

@@ -20,13 +20,14 @@ Docs are part of the change: update them in the same commit as the code. Write e
 
 | You changed | Update |
 |---|---|
-| Something users see or do | `guide.mjs` (the in-app `/explain` guide) + `CHANGELOG.md` |
+| Something users see or do | `guide.mjs` (the in-app `/explain` guide, see below) + `CHANGELOG.md` |
 | An environment variable | `docs/settings.md` + `CHANGELOG.md` |
 | Theme settings or behaviour | `docs/themes.md` + `CHANGELOG.md` |
 | Install, start or stop steps | `README.md` + `CHANGELOG.md` |
 | How the parts fit together, or a big design choice | `docs/how-it-works.md` |
 | Refactor, tests or typos only | nothing |
 
+- **Every new feature gets a TL;DR that the guide pal can tell.** In `guide.mjs`, add one or two plain sentences to `TOUR` (what it is and how to use it; extend a stop that fits, or add one) and the details to `GUIDE`. A feature without this is not finished. If a feature changes or goes away, update its TL;DR too.
 - `README.md` is a short front page. Details go in `docs/`.
 - Add a page to `docs/` only when a topic is too long for `guide.mjs`, and link it in `docs/README.md`.
 - Edit or delete outdated text instead of adding to it. Plain words, short sentences.
