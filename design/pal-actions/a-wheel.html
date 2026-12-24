@@ -926,6 +926,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 @media (max-width: 640px) { .tipline { display: none; } }
 
 .pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
+.wheel .slot.off { background: #e9edf0; border-color: #8d97a0; } .wheel .slot.off small { background: #66717b; } .wheel .slot.off:not(:focus-visible, :hover) { filter: grayscale(1); }
 
 /* ===== the manager's panel, suggestion: one window, a short list on the left, one pal at a time on the right ===== */
 .hirepanel { left: 18px; bottom: calc(var(--dock-top, 150px) + 8px); width: min(760px, calc(100vw - 36px)); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); z-index: 12; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
@@ -946,6 +947,14 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 .hirepanel { background: var(--panel); } .hp-head .seg button { white-space: nowrap; }
 @media (max-width: 640px) { .hp-head { flex-wrap: wrap; } .hp-head .x { order: 1; } .hp-head .seg + .seg { order: 2; width: 100%; } .hp-head .seg + .seg button { flex: 1; } .hp-head .seg button { padding: 4px 11px; font-size: 14px; } .hp-foot .idea { display: none; } }
 @media (max-width: 640px) { .hp-foot .go { margin-left: auto; } }
+/* ===== the shop window, suggestion: the pal in the mirror on the left, things on the right ===== */
+.shop.dresser { width: min(640px, calc(100vw - 36px)); max-width: none; top: auto; bottom: calc(var(--dock-top, 150px) + 8px); height: min(470px, calc(100vh - var(--dock-top, 150px) - 120px)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; z-index: 12; background: var(--panel); } .shop.dresser[hidden] { display: none; }
+.dresser .hp-body { grid-template-columns: 168px 1fr; } .dresser .hp-head .seg + .seg button { padding: 5px 10px; font-size: 14px; }
+.mirror { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; text-align: center; border-radius: 22px; padding: 8px; background: radial-gradient(circle at 50% 45%, #fff, var(--chip)); overflow: hidden; } .mirror .pet { width: 142px; margin-bottom: 4px; } .mirror b { font-size: 16px; } .mirror small { font-size: 12.5px; color: var(--text-dim); min-height: 34px; }
+.dresser .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: none; overflow: visible; padding: 2px; } .dresser h4 { margin: 10px 2px 5px; font-size: 14px; } .dresser h4:first-child { margin-top: 0; }
+.dresser .item { min-height: 78px; } .dresser .item .t { display: block; line-height: 1.15; } .dresser .item .pr { opacity: 1; } .dresser .item .pr.much { color: var(--text-dim); font-weight: 500; opacity: .7; } .dresser .item:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 1px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; padding: 2px; } .kinds .chip.on { background: var(--accent); color: var(--on-accent); } .purse { font-size: 16px; } .dresser .go:disabled { filter: grayscale(1); opacity: .55; }
+@media (max-width: 640px) { .shop.dresser { left: 10px; right: 10px; width: auto; bottom: 10px; height: auto; max-height: calc(100vh - 160px); z-index: 14; } .dresser .hp-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .mirror { flex-direction: row; justify-content: center; gap: 12px; padding: 4px 12px; } .mirror .pet { width: 84px; margin: 0; } .mirror small { min-height: 0; } }
 
 /* ===== the keyboard ===== */
 .tipline kbd, .keys kbd { font: 600 11.5px/1 var(--font); display: inline-block; min-width: 21px; padding: 4px 6px; border-radius: 7px; border: 2px solid var(--line); border-bottom-width: 3px; background: var(--panel); color: var(--text); text-align: center; }
@@ -1811,7 +1820,7 @@ async function fly(thing, from, to, { ms = 520, arc = 90, scale = 1 } = {}) {   
   await n.animate(steps, { duration: ms, easing: 'ease-in-out' }).finished; n.remove();
 }
 function headOf(p, size, action) {                                              // a little portrait
-  const d = el('div', { className: 'pet', innerHTML: petSVG(p.look, `f${uid++}`, { head: true }), data: { action: action || (p.home && !p.busy ? 'sleep' : 'idle'), mood: 'ok', hat: p.hat, species: p.look.species } });
+  const d = el('div', { className: 'pet', innerHTML: petSVG(p.look, `f${uid++}`, { head: true }), data: { action: action || (p.home && !p.busy ? 'sleep' : 'idle'), mood: 'ok', ...p.gear, hat: p.hat, species: p.look.species } });
   for (const [k, v] of Object.entries(lookVars(p.look))) d.style.setProperty(k, v); d.style.width = `${size}px`; return d;
 }
 function bodyOf(p) { const n = p.el.cloneNode(true); n.style.width = '150px'; return n; }
@@ -1920,7 +1929,7 @@ const ACT = {
     coins -= 5; joy = Math.min(100, joy + 15); $('coins').textContent = coins; if (from) await fly('🍰', from.x === undefined ? middle(from) : from, middle(place(p)));
     floatUp(p, '❤️', 4); hop(p); say(p, 'Yummy!! 🍰'); change();
   },
-  dress(p) { did('dress'); select(p); openShop(); },
+  dress(p) { did('dress'); select(p); openShop('dress'); },
   async nap(p) {
     if (!free(p)) return toast(`${p.name} is busy. Stop it first, or let it finish.`);
     did('nap'); p.bubble.classList.remove('show'); const from = p.from || middle(p.el), ghost = bodyOf(p); p.from = null; clearTimeout(p.endTimer); p.action = 'sleep'; p.home = true; change(); p.house.style.visibility = 'hidden'; p.house.scrollIntoView({ block: 'nearest' });
@@ -2006,7 +2015,7 @@ function placeCards() {
   for (const c of $('askdock').children) {
     if (innerWidth <= 900) { c.style.left = c.style.top = ''; continue; }
     const p = pals.find((q) => q.id === c.dataset.pal); if (!p) continue;
-    const r = place(p).getBoundingClientRect(), right = $('logpanel').hidden ? innerWidth - 10 : $('logpanel').getBoundingClientRect().left - 10;
+    const r = place(p).getBoundingClientRect(), side = [$('logpanel'), $('shop')].find((x) => !x.hidden && x.offsetWidth), right = side ? side.getBoundingClientRect().left - 10 : innerWidth - 10;   // a question is never under an open window
     const x = p.home ? r.right + 8 : r.left + r.width / 2 - c.offsetWidth / 2, y = p.home ? r.top : r.top + 14 - c.offsetHeight - (C.lift?.(p) || 0);
     c.style.left = `${Math.max(10, Math.min(x, right - c.offsetWidth))}px`; c.style.top = `${Math.max(104, y)}px`;
   }
@@ -2027,8 +2036,9 @@ function drawLog(p, helper) {
     el('div', { className: 'entries', tabIndex: 0 }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
 }
 const HATS = [['none', '🚫', 'No hat', 0], ['bow', '🎀', 'Bow', 10], ['party', '🥳', 'Party', 12], ['beanie', '🧶', 'Beanie', 14], ['crown', '👑', 'Crown', 60], ['flowers', '🌸', 'Flowers', 18]];
-function openShop() { $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
+function openShop(view = 'shop') { if (C.shop) return C.shop(view); $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
 function drawShop() {
+  if (C.shop) return C.shop();
   $('shop').replaceChildren(el('div', { className: 'phead' }, el('h3', { textContent: selected ? `🛍️ Dress up ${selected.name}` : '🛍️ Shop' }), btn('x', '✕', () => { $('shop').hidden = true; }, { ariaLabel: 'Close the shop' })),
     el('div', { className: 'items' }, ...HATS.map(([id, e, name, price]) => btn(`item ${selected?.hat === id ? 'on' : ''}`, [el('span', { className: 'e', textContent: e }), name, price ? el('span', { className: 'pr', textContent: `🪙${price}` }) : null].filter(Boolean), () => { if (!selected) return; if (coins < price) return toast(`Need 🪙${price - coins} more coins`); coins -= price; selected.hat = id; change(); hop(selected); }))), el('small', { textContent: 'The shop itself stays as it is today.' }));
 }
@@ -2098,26 +2108,30 @@ function start(concept) {
 
 // A: click a pal and everything you can do with it blooms around it. Every action has a fixed direction, so your hand learns it.
 let wheel = null;                                                              // { p, el, slots, more }
+// Page 1 is for work, most used first, clockwise from the top. Page 2 is for fun and rare things, with Say bye last.
+// Stop and Sleep never move: when one can't be used now it turns grey and says why.
 function mainSlots(p) {
-  const body = p.home ? (p.busy ? ['📣', 'Call', () => ACT.call(p), 'call'] : ['☀️', 'Wake up', () => ACT.wake(p), 'wake']) : p.busy ? ['✋', 'Stop', () => ACT.stop(p), 'stop'] : ['😴', 'Nap', () => ACT.nap(p), 'nap'];
-  return [['💬', 'Chat', () => chat(p), 'chat'], ['💭', 'Side question', () => ACT.btw(p), 'btw'], ['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => { ACT.dress(p); intoPanel(); }, 'dress'], body, ['🪪', 'Card', (s) => ACT.card(p, s), 'card'], ['🗂️', 'Group', (s) => ACT.group(p, s), 'group'], ['⋯', 'More', () => openWheel(p, true), 'more', true]];
+  const works = p.busy && p.action !== 'vacation', no = (text) => (s) => { toast(text); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); };
+  const stop = works ? ['✋', 'Stop', () => ACT.stop(p), 'stop'] : ['✋', 'Stop', no(`${p.name} isn't working, nothing to stop.`), 'stop', true, true];
+  const sleep = p.home ? (p.busy ? ['📣', 'Call', () => ACT.call(p), 'call'] : ['☀️', 'Wake up', () => ACT.wake(p), 'wake']) : free(p) ? ['😴', 'Sleep', () => ACT.nap(p), 'nap'] : ['😴', 'Sleep', no(`${p.name} is busy. Stop it first, or let it finish.`), 'nap', true, true];
+  return [['💬', 'Chat', () => chat(p), 'chat'], ['📜', 'Log', () => { ACT.log(p); intoPanel(); }, 'log'], ['💭', 'Side question', () => ACT.btw(p), 'btw'], stop, ['🪪', 'Card', (s) => ACT.card(p, s), 'card'], ['🗂️', 'Group', (s) => ACT.group(p, s), 'group'], sleep, ['🎈', 'Fun & more', () => openWheel(p, true), 'more', true]];
 }
-const moreSlots = (p) => [['📜', 'Log', () => { ACT.log(p); intoPanel(); }, 'log'], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye'], ['↩️', 'Back', () => openWheel(p), 'back', true]];
+const moreSlots = (p) => [['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => { ACT.dress(p); intoPanel(); }, 'dress'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye'], ['↩️', 'Back', () => openWheel(p), 'back', true]];
 // Chat: the cursor goes to the message box, set to this pal, and the box lights up so your eyes follow
 function chat(p) { ACT.talk(p); animate($('prompt'), [{ boxShadow: '0 0 0 0 #ff5fa2aa' }, { boxShadow: '0 0 0 14px #ff5fa200' }], { duration: 600, easing: 'ease-out' }); }
-const angle = (i, n) => (more(n) ? [0, 75, 150, 225, 315][i] : i * 45) * Math.PI / 180, more = (n) => n === 5;   // Back is where More was
+const angle = (i, n) => (more(n) ? [0, 60, 120, 180, 240, 315][i] : i * 45) * Math.PI / 180, more = (n) => n === 6;   // Back is where More was
 function closeWheel(back) { if (!wheel) return; const p = wheel.p; wheel.el.remove(); wheel = null; if (back) (p.home ? p.house : p.wrap).focus({ preventScroll: true }); placeCards(); }
 function spot(p) {                                                             // where the wheel goes: around the pal, but always fully on screen
-  const r = place(p).getBoundingClientRect(), R = innerWidth <= 560 ? 162 : 176, c = { x: r.left + r.width / 2, y: r.top + r.height * (p.home ? .4 : .56) };
+  const r = place(p).getBoundingClientRect(), R = innerWidth <= 560 ? 172 : 180, c = { x: r.left + r.width / 2, y: r.top + r.height * (p.home ? .4 : .56) };
   const under = innerWidth <= 900 && $('askdock').children.length ? Math.min($('askdock').getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 48;   // a small window: stay clear of a card that needs an answer
   const x = Math.max(R, Math.min(c.x, innerWidth - R)), y = Math.max(under + R, Math.min(c.y, innerHeight - R - 8)); return { x, y, away: p.home || Math.hypot(x - c.x, y - c.y) > 40 };
 }
 function openWheel(p, second = false, { keyboard = false } = {}) {
   closeWheel(); closePop(); const { x, y, away } = spot(p);
   const list = second ? moreSlots(p) : mainSlots(p), box = el('div', { className: 'wheel' }); box.setAttribute('role', 'menu'); box.setAttribute('aria-label', `Actions for ${p.name}`); box.style.left = `${x}px`; box.style.top = `${y}px`;
-  const slots = list.map(([icon, label, run, act, stay], i) => {
-    const s = btn(`slot act-${act}`, [icon, el('small', { textContent: label }), el('span', { className: 'key', textContent: i + 1 }), (act === 'log' || act === 'more') && p.unread ? el('span', { className: 'newdot', textContent: p.unread }) : null].filter(Boolean), () => choose(i), { data: { act } });
-    s.setAttribute('role', 'menuitem'); s.setAttribute('aria-label', label); s.style.setProperty('--i', i); s.style.setProperty('--x', `calc(var(--r) * ${Math.sin(angle(i, list.length)).toFixed(4)})`); s.style.setProperty('--y', `calc(var(--r) * ${(-Math.cos(angle(i, list.length))).toFixed(4)})`); s._run = run; s._stay = stay; return s;
+  const slots = list.map(([icon, label, run, act, stay, off], i) => {
+    const s = btn(`slot act-${act}${off ? ' off' : ''}`, [icon, el('small', { textContent: label }), el('span', { className: 'key', textContent: act === 'back' ? 8 : i + 1 }), act === 'log' && p.unread ? el('span', { className: 'newdot', textContent: p.unread }) : null].filter(Boolean), () => choose(i), { data: { act } });
+    s.setAttribute('role', 'menuitem'); s.setAttribute('aria-label', label); if (off) s.setAttribute('aria-disabled', 'true'); s.style.setProperty('--i', i); s.style.setProperty('--x', `calc(var(--r) * ${Math.sin(angle(i, list.length)).toFixed(4)})`); s.style.setProperty('--y', `calc(var(--r) * ${(-Math.cos(angle(i, list.length))).toFixed(4)})`); s._run = run; s._stay = stay; return s;
   });
   const hub = btn(`hub ${away ? 'face' : ''}`, away ? headOf(p, 78) : '', () => { ACT.pet(p); streak++; tip.hidden = false; tip.textContent = `${'💗'.repeat(Math.min(5, streak))} 💡 idea`; }, { title: `Pet ${p.name}` }); hub.setAttribute('aria-label', `Pet ${p.name}`);
   let streak = 0; const tip = el('div', { className: 'streak idea', hidden: true });
@@ -2134,7 +2148,7 @@ document.addEventListener('keydown', (e) => {
   if (!wheel || popEl) return; const n = wheel.slots.length, i = wheel.slots.indexOf(document.activeElement);
   const to = i >= 0 && /^Arrow/.test(e.key) ? steer(i, e.key) : -1;
   if (e.key.length === 1 && /\p{L}|\//u.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) { const p = wheel.p; closeWheel(); chat(p); return; }   // just start typing: the letter lands in the message box
-  if (to >= 0) wheel.slots[to].focus(); else if (/^Arrow/.test(e.key)) wheel.slots[Math.max(i, 0)].focus(); else if (e.key === '0') wheel.el.querySelector('.hub').click(); else if (/^[1-8]$/.test(e.key) && e.key <= n) choose(e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
+  if (to >= 0) wheel.slots[to].focus(); else if (/^Arrow/.test(e.key)) wheel.slots[Math.max(i, 0)].focus(); else if (e.key === '0') wheel.el.querySelector('.hub').click(); else if (/^[1-8]$/.test(e.key)) choose(more(n) && e.key === '8' ? n - 1 : more(n) && e.key >= n ? -1 : e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 // Arrows steer like a flick: one step around the ring in that direction, or straight across when both ways are as good
@@ -2161,9 +2175,26 @@ $('docktools').append(el('span', { className: 'tipline', id: 'tip' }));
 const wheelConcept = {
   keys: true, changed: () => settleSoon(), buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
   tap(p, e) { if (e.target.closest?.('.newdot, .mailbox')) return ACT.log(p); if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); if (!e.detail) openWheel(p); else setTimeout(() => openWheel(p), p.home || calm.matches ? 0 : 60); },
-  where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↓', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↖ More, or click the blue number or speech bubble', crew: 'Message box: 📣 and the group name', btw: 'Wheel ↗ (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel → (stays open for seconds)', dress: 'Wheel ↘', nap: 'Wheel ↓ (idle pal)', wake: 'Wheel ↓ (napping pal)', call: 'Wheel ↓ (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↙', group: 'Wheel ←', terminal: 'Wheel ↖ More', role: 'Wheel ↖ More', bye: 'Wheel ↖ More, then confirm', helper: 'Click the helper, or its name in the Log',
-    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, then the Standards tab', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ← Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
+  where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↘', talk: 'Wheel ↑ Chat, or just start typing while the wheel is open', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↗, or click the blue number or speech bubble', crew: 'Message box: 📣 and the group name', btw: 'Wheel → (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel ↖ Fun & more, then ↑ (stays open for seconds)', dress: 'Wheel ↖ Fun & more: only what you bought', nap: 'Wheel ← Sleep (idle pal)', wake: 'Wheel ← (sleeping pal)', call: 'Wheel ← (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↓', group: 'Wheel ↙', terminal: 'Wheel ↖ Fun & more', role: 'Wheel ↖ Fun & more', bye: 'Wheel ↖ Fun & more, last one, then confirm', helper: 'Click the helper, or its name in the Log',
+    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, then the Standards tab', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ↙ Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
 };
+const STOCK = (() => {
+const HATS = [
+  { id: 'none', name: 'No hat', e: '🚫', price: 0 }, { id: 'bow', name: 'Bow', e: '🎀', price: 10 },
+  { id: 'party', name: 'Party hat', e: '🎉', price: 20 }, { id: 'top', name: 'Top hat', e: '🎩', price: 30 }, { id: 'crown', name: 'Crown', e: '👑', price: 50 },
+  { id: 'glasses', name: 'Glasses', e: '👓', price: 25 }, { id: 'flowers', name: 'Flowers', e: '🌸', price: 40 }, { id: 'wizard', name: 'Wizard hat', e: '🧙', price: 60 },
+  { id: 'beanie', name: 'Beanie', e: '🧶', price: 15 }, { id: 'sprout', name: 'Sprout', e: '🌱', price: 15 }, { id: 'headphones', name: 'Headphones', e: '🎧', price: 30 },
+  { id: 'beret', name: 'Beret', e: '🎨', price: 30 }, { id: 'shades', name: 'Heart shades', e: '😎', price: 35 }, { id: 'sunhat', name: 'Sun hat', e: '👒', price: 35 },
+  { id: 'santa', name: 'Santa hat', e: '🎅', price: 40 }, { id: 'witch', name: 'Witch hat', e: '🎃', price: 45 }, { id: 'tiara', name: 'Tiara', e: '💎', price: 55 },
+  { id: 'halo', name: 'Halo', e: '😇', price: 70 },
+];
+const OUTFITS = [
+  { id: 'dress', name: 'Party dress', e: '👗', price: 0 }, { id: 'tee', name: 'Tee & shorts', e: '👕', price: 0 }, { id: 'overalls', name: 'Overalls', e: '👖', price: 25 }, { id: 'sailor', name: 'Sailor suit', e: '⚓', price: 30 },
+  { id: 'apron', name: 'Baking apron', e: '🍓', price: 30 }, { id: 'hoodie', name: 'Cozy hoodie', e: '🧥', price: 35 }, { id: 'raincoat', name: 'Raincoat', e: '☔', price: 40 },
+  { id: 'tutu', name: 'Ballet tutu', e: '🩰', price: 45 }, { id: 'cape', name: 'Hero cape', e: '🦸', price: 60 },
+];
+return { HATS, OUTFITS };
+})();
 // ---------- suggestion for the manager's panel ----------
 // Hire and Standards are two tabs of one window (no menu first). Pals to choose from are a short list; you read one at a time. One button, always in the same place.
 let hiring = false, hireTab = 'hire', phase = 'ask', job = '', pick = 0, plan = 'squad', stdSub = 'everyone', stepTimer;
@@ -2217,6 +2248,49 @@ function hireNow(list) {
 }
 $('manager').onclick = $('managerBtn2').onclick = openHire;
 document.addEventListener('pointerdown', (e) => { if (hiring && !e.target.closest('.hirepanel, .manager, #managerBtn2, .demo, .gmenu')) { hiring = false; hp.hidden = true; } });
+// ---------- suggestion for the shop: one window, two tabs ----------
+// Dress up: only what you bought, one click and the pal wears it. Shop: only what you don't have yet. A click tries it on, one button buys it.
+// The things for sale are the app's own lists. Bought things are yours for every pal, as today.
+const SECTIONS = [['wear', '👗 Wear', ['hat', 'outfit']], ['body', '🧸 Body', ['eyes', 'nose', 'mouth', 'skin', 'hair']], ['tools', '🧰 Tools', ['laptop', 'book', 'glass', 'hammer', 'flash']]];
+const KIND = { hat: '🎩 Hats', outfit: '👗 Clothes', eyes: '👀 Eyes', nose: '👃 Nose', mouth: '👄 Mouth', skin: '🎨 Skin', hair: '💇 Hair', laptop: '💻 Laptop', book: '📚 Books', glass: '🔍 Lens', hammer: '🔨 Hammer', flash: '🔦 Flashlight' };
+const HOLDS = { laptop: 'run', book: 'read', glass: 'search', hammer: 'edit', flash: 'web' };   // show a tool in its hands
+const bought = new Set(['hat:bow', 'hat:beanie', 'hat:flowers', 'outfit:overalls', 'outfit:hoodie', 'eyes:sparkle', 'laptop:kitty']);
+let shopView = 'shop', section = 'wear', kindOf = { wear: 'hat', body: 'eyes', tools: 'laptop' }, trying = null, shopFor = null, lastKind = 'hat';
+const stock = (kind, p) => (kind === 'hat' ? STOCK.HATS : kind === 'outfit' ? STOCK.OUTFITS : M_face.FACE[kind].filter((i) => M_face.faceFits(i, p.look.species, !!p.look.boy)));
+const mine = (kind, i) => !i.price || bought.has(`${kind}:${i.id}`), worn = (kind, p) => p.el.dataset[kind] || (kind === 'hat' ? 'none' : 'default');
+function wear(p, kind, id) { p.el.dataset[kind] = id; (p.gear ||= {})[kind] = id; if (kind === 'hat') p.hat = id; change(); hop(p); }
+function shopWindow(view) {
+  const box = $('shop'), p = selected || pals[0]; if (!p) return;
+  if (view) { shopView = view; trying = null; box.classList.add('dresser'); $('logpanel').hidden = true; if (hiring) closeHire(); box.hidden = false; } else if (shopFor === p.id) return;   // the yard changes all the time: only draw again for another pal
+  if (shopFor !== p.id) trying = null; drawShopWindow(p); if (view && byKey) goTo(box.querySelector('.item.on') || box.querySelector('.item'));
+}
+function drawShopWindow(p = selected) {
+  const box = $('shop'), at = box.contains(document.activeElement) ? document.activeElement.dataset.act : null, top = box.querySelector('.hp-main')?.scrollTop || 0, dress = shopView === 'dress', same = box.dataset.view === shopView + section + kindOf[section]; shopFor = p.id;
+  const seg = (items) => { const s = el('div', { className: 'seg' }); for (const [act, name, on, run] of items) { const b = btn(on ? 'on' : '', name, () => { run(); trying = null; drawShopWindow(); }, { data: { act } }); b.setAttribute('aria-pressed', on); s.append(b); } return s; };
+  const kind = kindOf[section], sale = (k) => stock(k, p).filter((i) => !mine(k, i));
+  const tile = (k, i) => { const on = dress ? worn(k, p) === i.id : trying?.i === i; const b = btn(`item ${on ? 'on' : ''}`, [el('span', { className: 'e' }, i.sw ? el('span', { className: 'sw', style: `background:${i.fur}` }) : i.e), el('span', { className: 't', textContent: i.name + (on && dress ? ' ✓' : '') }), dress ? null : el('span', { className: `pr ${coins < i.price ? 'much' : ''}`, textContent: `🪙${i.price}` })].filter(Boolean), () => {
+    lastKind = k; if (dress) wear(p, k, i.id); else trying = trying?.i === i ? null : { k, i }; drawShopWindow(p); }, { data: { act: `${k}-${i.id}` } }); b.setAttribute('aria-pressed', on); return b; };
+  // the mirror: the pal itself, with what you try on
+  const mirror = el('div', { className: 'pet', innerHTML: petSVG(p.look, `s${uid++}`), data: { outfit: p.look.boy ? 'tee' : 'dress', ...p.gear, hat: p.hat, species: p.look.species, mood: 'ok', action: HOLDS[trying?.k || (dress ? lastKind : kind)] || 'idle', ...(trying ? { [trying.k]: trying.i.id } : {}) } }); for (const [k, v] of Object.entries(lookVars(p.look))) mirror.style.setProperty(k, v);
+  const side = el('div', { className: 'mirror' }, mirror, el('b', { textContent: p.name }), el('small', { textContent: trying ? `Trying on: ${trying.i.name}` : dress ? 'Click and it wears it' : 'Click to try it on' }));
+  let main, foot;
+  if (dress) {
+    const kinds = Object.keys(KIND).filter((k) => stock(k, p).some((i) => i.price && mine(k, i)) || k === 'outfit');   // nothing bought of a kind: no heading for it
+    main = kinds.flatMap((k) => [el('h4', { textContent: KIND[k] }), el('div', { className: 'items' }, ...stock(k, p).filter((i) => mine(k, i)).map((i) => tile(k, i)))]);
+    foot = [el('small', { textContent: 'Only what you have. Every pal can wear it.' }), btn('go main-act', '✓ Done', () => { box.hidden = true; settleSoon(); }, { data: { act: 'done' } })];
+  } else {
+    const kinds = SECTIONS.find((s) => s[0] === section)[2], list = sale(kind), left = trying ? trying.i.price - coins : 0;
+    main = [el('div', { className: 'kinds' }, ...kinds.map((k) => { const b = btn(`chip ${k === kind ? 'on' : ''}`, KIND[k], () => { kindOf[section] = k; trying = null; drawShopWindow(p); }, { data: { act: `k-${k}` } }); b.setAttribute('aria-pressed', k === kind); return b; })), list.length ? el('div', { className: 'items' }, ...list.map((i) => tile(kind, i))) : el('p', { className: 'dim', textContent: '🎉 You have them all! Find them under Dress up.' })];
+    const buy = btn('go main-act', !trying ? 'Pick something' : left > 0 ? `🪙${left} short` : `Buy for 🪙${trying.i.price}`, () => {
+      const { k, i } = trying; coins -= i.price; $('coins').textContent = coins; bought.add(`${k}:${i.id}`); trying = null; lastKind = k; wear(p, k, i.id); toast(`🎉 ${p.name} wears the ${i.name}. It's in Dress up now.`); drawShopWindow(p); if (byKey) goTo(box.querySelector('.item') || box.querySelector('.kinds .on')); }, { data: { act: 'buy' }, disabled: !trying || left > 0 });
+    foot = [el('small', { textContent: left > 0 ? 'Finished tasks earn coins.' : trying ? 'Yours for good, for every pal.' : 'Trying on is free.' }), el('b', { className: 'purse', textContent: `🪙 ${coins}` }), buy];
+  }
+  box.setAttribute('aria-label', dress ? `Dress up ${p.name}` : 'Shop'); box.dataset.view = shopView + section + kindOf[section];
+  box.replaceChildren(el('div', { className: 'hp-head' }, seg([['v-dress', '🎩 Dress up', dress, () => { shopView = 'dress'; }], ['v-shop', '🛍️ Shop', !dress, () => { shopView = 'shop'; }]]), !dress && seg(SECTIONS.map(([id, name]) => [`c-${id}`, name, id === section, () => { section = id; }])), btn('x', '✕', () => { box.hidden = true; settleSoon(); }, { ariaLabel: 'Close' })),
+    el('div', { className: 'hp-body' }, side, el('div', { className: 'hp-main' }, ...main)), el('div', { className: 'hp-foot' }, ...foot));
+  if (same) box.querySelector('.hp-main').scrollTop = top; if (at) box.querySelector(`[data-act="${at}"]:not(:disabled)`)?.focus({ preventScroll: true });
+}
+wheelConcept.shop = shopWindow;
 // ---------- everything with the keyboard ----------
 // One rule: arrows go to what is there on the screen. Enter opens, Esc closes, and letters always go to the message box.
 //   top buttons  ↕  cards  ↕  pals and houses  ↕  a pal's own buttons  ↕  message box  ↕  folder, Manager, Shop
@@ -2232,7 +2306,7 @@ function near(from, list, key) {                                               /
   for (const n of list) { if (n === from) continue; const b = box(n), ahead = sign * (b.at - a.at); if (ahead < 5) continue; const gap = Math.max(b.lo - a.hi, a.lo - b.hi), cost = ahead + (gap > -4 ? 200 + 2 * gap : 0) + .3 * Math.abs((b.lo + b.hi - a.lo - a.hi) / 2); if (!best || cost < best.cost) best = { n, cost }; }
   return best?.n;
 }
-function intoPanel() { if (byKey) setTimeout(() => goTo($('logpanel').hidden ? $('shop').querySelector('.item') : $('logpanel').querySelector('.entries'))); }
+function intoPanel() { if (byKey) setTimeout(() => goTo($('logpanel').hidden ? $('shop').querySelector('.item.on') || $('shop').querySelector('.item') : $('logpanel').querySelector('.entries'))); }
 
 // If what you were on is gone (a card was answered, a pal moved into its house), carry on somewhere sensible: never nowhere
 let was = null; document.addEventListener('focusin', (e) => { const n = e.target, panel = n.closest('.panel'); was = panel ? { panel, i: all(panel).indexOf(n) } : null; const p = palOf(n); if (byKey && p && p !== selected && !wheel) select(p); hint(); });
@@ -2276,6 +2350,7 @@ document.addEventListener('keydown', (e) => {
   if (a.closest('.demo, .checks')) return;                                     // the mockup's own bar works as usual
   if (e.key === 'Tab' && popEl) { const list = all(popEl), i = list.indexOf(a); goTo(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]); return mine(); }
   if (e.key === 'Tab' && !e.shiftKey && palOf(a) && (!$('logpanel').hidden || !$('shop').hidden)) { intoPanel(); return mine(); }
+  if (a.closest('.shop') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('shop').querySelector('.main-act:not(:disabled)')?.click(); return mine(); }
   if (hiring && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('hirepanel').querySelector('.main-act:not(:disabled)')?.click(); return mine(); }
   if (e.metaKey || e.ctrlKey) return;
   if (/^Arrow/.test(e.key) && !e.shiftKey) { if (arrow(e, a, e.key)) mine(); return; }
@@ -2302,7 +2377,7 @@ function hint() {
   if (wheel) return say([['←', '↑', '→', '↓'], 'aim'], [['⏎'], 'do it'], [['a…'], 'just type'], [['esc'], 'close']);
   if (popEl) return say([['↑', '↓'], 'choose'], [['⏎'], 'do it'], [['esc'], 'close']);
   if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
-  if (a.closest('.panel')) return say([a.closest('.hirepanel') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : []), [['esc'], 'close']);
+  if (a.closest('.panel')) return say([a.closest('.hirepanel, .shop') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : a.closest('.shop') ? [[['⏎'], shopView === 'dress' ? 'wear' : 'try on'], [['⌘', '⏎'], shopView === 'dress' ? 'done' : 'buy']] : []), [['esc'], 'close']);
   if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
   if (a === $('prompt')) return a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
   say([['←', '↑', '→', '↓'], 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);

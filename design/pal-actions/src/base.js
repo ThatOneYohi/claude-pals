@@ -40,7 +40,7 @@ async function fly(thing, from, to, { ms = 520, arc = 90, scale = 1 } = {}) {   
   await n.animate(steps, { duration: ms, easing: 'ease-in-out' }).finished; n.remove();
 }
 function headOf(p, size, action) {                                              // a little portrait
-  const d = el('div', { className: 'pet', innerHTML: petSVG(p.look, `f${uid++}`, { head: true }), data: { action: action || (p.home && !p.busy ? 'sleep' : 'idle'), mood: 'ok', hat: p.hat, species: p.look.species } });
+  const d = el('div', { className: 'pet', innerHTML: petSVG(p.look, `f${uid++}`, { head: true }), data: { action: action || (p.home && !p.busy ? 'sleep' : 'idle'), mood: 'ok', ...p.gear, hat: p.hat, species: p.look.species } });
   for (const [k, v] of Object.entries(lookVars(p.look))) d.style.setProperty(k, v); d.style.width = `${size}px`; return d;
 }
 function bodyOf(p) { const n = p.el.cloneNode(true); n.style.width = '150px'; return n; }
@@ -149,7 +149,7 @@ const ACT = {
     coins -= 5; joy = Math.min(100, joy + 15); $('coins').textContent = coins; if (from) await fly('🍰', from.x === undefined ? middle(from) : from, middle(place(p)));
     floatUp(p, '❤️', 4); hop(p); say(p, 'Yummy!! 🍰'); change();
   },
-  dress(p) { did('dress'); select(p); openShop(); },
+  dress(p) { did('dress'); select(p); openShop('dress'); },
   async nap(p) {
     if (!free(p)) return toast(`${p.name} is busy. Stop it first, or let it finish.`);
     did('nap'); p.bubble.classList.remove('show'); const from = p.from || middle(p.el), ghost = bodyOf(p); p.from = null; clearTimeout(p.endTimer); p.action = 'sleep'; p.home = true; change(); p.house.style.visibility = 'hidden'; p.house.scrollIntoView({ block: 'nearest' });
@@ -235,7 +235,7 @@ function placeCards() {
   for (const c of $('askdock').children) {
     if (innerWidth <= 900) { c.style.left = c.style.top = ''; continue; }
     const p = pals.find((q) => q.id === c.dataset.pal); if (!p) continue;
-    const r = place(p).getBoundingClientRect(), right = $('logpanel').hidden ? innerWidth - 10 : $('logpanel').getBoundingClientRect().left - 10;
+    const r = place(p).getBoundingClientRect(), side = [$('logpanel'), $('shop')].find((x) => !x.hidden && x.offsetWidth), right = side ? side.getBoundingClientRect().left - 10 : innerWidth - 10;   // a question is never under an open window
     const x = p.home ? r.right + 8 : r.left + r.width / 2 - c.offsetWidth / 2, y = p.home ? r.top : r.top + 14 - c.offsetHeight - (C.lift?.(p) || 0);
     c.style.left = `${Math.max(10, Math.min(x, right - c.offsetWidth))}px`; c.style.top = `${Math.max(104, y)}px`;
   }
@@ -256,8 +256,9 @@ function drawLog(p, helper) {
     el('div', { className: 'entries', tabIndex: 0 }, ...(helper ? [['tool', 'Task: look for every use of the old button']] : [['you', 'Can you tidy up the header?'], ['pet', 'Sure! I looked at the header and moved the logo. Want me to do the menu too?'], ...p.log]).map(([k, t]) => el('div', { className: `entry ${k}`, textContent: t }))));
 }
 const HATS = [['none', '🚫', 'No hat', 0], ['bow', '🎀', 'Bow', 10], ['party', '🥳', 'Party', 12], ['beanie', '🧶', 'Beanie', 14], ['crown', '👑', 'Crown', 60], ['flowers', '🌸', 'Flowers', 18]];
-function openShop() { $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
+function openShop(view = 'shop') { if (C.shop) return C.shop(view); $('logpanel').hidden = true; $('shop').hidden = false; drawShop(); }
 function drawShop() {
+  if (C.shop) return C.shop();
   $('shop').replaceChildren(el('div', { className: 'phead' }, el('h3', { textContent: selected ? `🛍️ Dress up ${selected.name}` : '🛍️ Shop' }), btn('x', '✕', () => { $('shop').hidden = true; }, { ariaLabel: 'Close the shop' })),
     el('div', { className: 'items' }, ...HATS.map(([id, e, name, price]) => btn(`item ${selected?.hat === id ? 'on' : ''}`, [el('span', { className: 'e', textContent: e }), name, price ? el('span', { className: 'pr', textContent: `🪙${price}` }) : null].filter(Boolean), () => { if (!selected) return; if (coins < price) return toast(`Need 🪙${price - coins} more coins`); coins -= price; selected.hat = id; change(); hop(selected); }))), el('small', { textContent: 'The shop itself stays as it is today.' }));
 }

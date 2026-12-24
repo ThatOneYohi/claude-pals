@@ -20,3 +20,4 @@
 @media (max-width: 640px) { .tipline { display: none; } }
 
 .pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
+.wheel .slot.off { background: #e9edf0; border-color: #8d97a0; } .wheel .slot.off small { background: #66717b; } .wheel .slot.off:not(:focus-visible, :hover) { filter: grayscale(1); }

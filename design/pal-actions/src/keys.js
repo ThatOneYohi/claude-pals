@@ -13,7 +13,7 @@ function near(from, list, key) {                                               /
   for (const n of list) { if (n === from) continue; const b = box(n), ahead = sign * (b.at - a.at); if (ahead < 5) continue; const gap = Math.max(b.lo - a.hi, a.lo - b.hi), cost = ahead + (gap > -4 ? 200 + 2 * gap : 0) + .3 * Math.abs((b.lo + b.hi - a.lo - a.hi) / 2); if (!best || cost < best.cost) best = { n, cost }; }
   return best?.n;
 }
-function intoPanel() { if (byKey) setTimeout(() => goTo($('logpanel').hidden ? $('shop').querySelector('.item') : $('logpanel').querySelector('.entries'))); }
+function intoPanel() { if (byKey) setTimeout(() => goTo($('logpanel').hidden ? $('shop').querySelector('.item.on') || $('shop').querySelector('.item') : $('logpanel').querySelector('.entries'))); }
 
 // If what you were on is gone (a card was answered, a pal moved into its house), carry on somewhere sensible: never nowhere
 let was = null; document.addEventListener('focusin', (e) => { const n = e.target, panel = n.closest('.panel'); was = panel ? { panel, i: all(panel).indexOf(n) } : null; const p = palOf(n); if (byKey && p && p !== selected && !wheel) select(p); hint(); });
@@ -57,6 +57,7 @@ document.addEventListener('keydown', (e) => {
   if (a.closest('.demo, .checks')) return;                                     // the mockup's own bar works as usual
   if (e.key === 'Tab' && popEl) { const list = all(popEl), i = list.indexOf(a); goTo(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]); return mine(); }
   if (e.key === 'Tab' && !e.shiftKey && palOf(a) && (!$('logpanel').hidden || !$('shop').hidden)) { intoPanel(); return mine(); }
+  if (a.closest('.shop') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('shop').querySelector('.main-act:not(:disabled)')?.click(); return mine(); }
   if (hiring && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { $('hirepanel').querySelector('.main-act:not(:disabled)')?.click(); return mine(); }
   if (e.metaKey || e.ctrlKey) return;
   if (/^Arrow/.test(e.key) && !e.shiftKey) { if (arrow(e, a, e.key)) mine(); return; }
@@ -83,7 +84,7 @@ function hint() {
   if (wheel) return say([['←', '↑', '→', '↓'], 'aim'], [['⏎'], 'do it'], [['a…'], 'just type'], [['esc'], 'close']);
   if (popEl) return say([['↑', '↓'], 'choose'], [['⏎'], 'do it'], [['esc'], 'close']);
   if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
-  if (a.closest('.panel')) return say([a.closest('.hirepanel') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : []), [['esc'], 'close']);
+  if (a.closest('.panel')) return say([a.closest('.hirepanel, .shop') ? ['←', '↑', '→', '↓'] : ['↑', '↓'], a.closest('.log') ? 'read' : 'choose'], ...(a.closest('.hirepanel') ? [[['⌘', '⏎'], 'hire or save']] : a.closest('.shop') ? [[['⏎'], shopView === 'dress' ? 'wear' : 'try on'], [['⌘', '⏎'], shopView === 'dress' ? 'done' : 'buy']] : []), [['esc'], 'close']);
   if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
   if (a === $('prompt')) return a.value ? say([['⏎'], 'send'], [['esc'], 'to the pals']) : say([['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], mode === 'new' ? 'folder' : 'Manager, Shop']);
   say([['←', '↑', '→', '↓'], 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
