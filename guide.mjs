@@ -84,7 +84,7 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - You see a **paper plane** fly across the yard, and both Logs show the message with **✈️ From** or **✈️ To**.
 - The first message between two pals asks for your OK. After that those two can talk until the server restarts. **Always let pals message each other** stops the question for all pals (\`/allowed\` takes it back).
 - A message can start work for the pal that gets it, and that uses your Claude plan like any other task.
-- Two pals can send **10 messages**, then they pause until you say something to one of them. **✋ Stop** also keeps other pals from waking that pal up, until you talk to it again.
+- Two pals can send **10 messages**, then they pause until you say something to one of them. **✋ Stop** only ends what a pal is doing now: another pal can still write to it, and that wakes it up.
 - A pal can't approve anything for another pal: the cards still come to you. In \`readonly\` mode pals can't send messages.
 
 ## 💬 Slash commands
