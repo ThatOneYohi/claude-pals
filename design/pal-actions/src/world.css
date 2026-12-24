@@ -1,0 +1,25 @@
+
+/* ===== C: carry and give ===== */
+.pet-wrap, .house { touch-action: pan-x; } .pet-wrap .pet { cursor: grab; }
+.pal-btns { flex-wrap: wrap; }
+.toys { display: flex; gap: 6px; } .toy { border: 2.5px solid var(--line); border-radius: 15px; background: var(--panel-soft); padding: 3px 11px; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: grab; touch-action: none; transition: transform .12s; } .toy i { font-style: normal; font-size: 18px; vertical-align: -2px; }
+.toy:is(:hover, :focus-visible) { transform: translateY(-3px) rotate(-2deg); border-color: var(--accent); } .toy.on { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+.crave { font-size: 12px; font-weight: 700; padding: 2px 8px; background: #ffffffd9; }
+.veil { position: fixed; inset: var(--bar) 0 0; z-index: 20; background: rgba(28, 44, 84, .5); backdrop-filter: blur(3px); animation: fadein .2s both; } @keyframes fadein { from { opacity: 0; } }
+.map { position: fixed; z-index: 22; left: 0; right: 0; top: calc(var(--bar) + 20px); display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.map h2 { margin: 0; color: #fff; font-size: 21px; text-shadow: 0 2px 6px #0007; } .map .spots { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px 14px; max-width: 1000px; }
+.spot { pointer-events: auto; position: relative; width: 138px; padding: 8px 6px 9px; border: 3px solid var(--ink); border-radius: 24px; background: linear-gradient(#dff4ff, #f6fff0 62%, #b5ec8c 63%); box-shadow: 0 6px 0 rgba(0,0,0,.2); animation: spotin .32s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(var(--i) * 28ms); transition: scale .15s, background .15s; }
+@keyframes spotin { from { transform: translateY(-40px) scale(.6); opacity: 0; } }
+.spot svg { display: block; width: 92px; height: 78px; margin: 0 auto 6px; position: static; } .spot b { display: block; font-size: 15px; line-height: 1.15; } .spot small { display: block; font-size: 11.5px; line-height: 1.2; color: #3f4d59; } .spot b, .spot small { background: none; }
+.spot:is(:hover, :focus-visible, .aim):not(:disabled) { scale: 1.1; border-color: var(--accent); background: linear-gradient(#fff6c9, #fffdf0 62%, #ffd977 63%); outline: none; box-shadow: 0 0 0 5px #fff9, 0 8px 0 rgba(0,0,0,.2); }
+.spot:disabled { filter: grayscale(.85); opacity: .72; cursor: not-allowed; } .spot.to-gate { margin-left: 26px; background: linear-gradient(#ffe9ec, #fff7f5 62%, #e9b9a8 63%); }
+.held { position: fixed; left: 0; top: 0; width: 130px; z-index: 40; pointer-events: none; margin: 0; } .held .pet { width: 130px !important; }
+.held > .pet { animation: dangle .7s ease-in-out infinite alternate; transform-origin: 50% 10%; } @keyframes dangle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.lifted > .pet { opacity: .25; } .pet-wrap.up { z-index: 21; } .pet-wrap.up > .pet { animation: hover-up .8s ease-in-out infinite alternate; } @keyframes hover-up { from { transform: translateY(-6px); } to { transform: translateY(-18px); } }
+.cancel { pointer-events: auto; }
+body.giving .pet-wrap .pet, body.giving .house { animation: want .5s ease-in-out infinite alternate; } @keyframes want { to { transform: translateY(-7px); } }
+.pet-wrap.aim .name, .house.aim .house-name { background: var(--accent); color: #fff; } .pet-wrap.aim > .pet { transform: scale(1.06); } .yframe.aim { border-style: solid; border-width: 5px; }
+@media (max-width: 800px) {  .spot { width: 106px; padding: 6px 4px 7px; } .spot svg { width: 66px; height: 56px; margin-bottom: 4px; } .spot b { font-size: 13px; } .spot.to-gate { margin-left: 0; } .map .spots { gap: 9px; max-width: 350px; } .map h2 { font-size: 17px; } }
+@media (max-width: 640px) { #docktools, .toys { width: 100%; } .toy { flex: 1; min-width: 0; padding: 3px 2px 5px; } .toy i { display: block; line-height: 22px; } .toy span { font-size: 11.5px; } }
+.dragging, .dragging * { user-select: none !important; -webkit-user-select: none !important; cursor: grabbing !important; }
+@media (max-width: 640px) { :root { --yard-bottom: 206px; } .crave { display: none; } }

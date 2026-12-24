@@ -1,0 +1,20 @@
+
+/* ===== A: action wheel ===== */
+.wheel { position: fixed; z-index: 24; width: 0; height: 0; --r: 134px; }
+.wheel .ring { position: absolute; left: -172px; top: -172px; width: 344px; height: 344px; border-radius: 50%; box-sizing: border-box; border: 78px solid color-mix(in srgb, var(--panel) 62%, transparent); box-shadow: 0 0 0 3px var(--panel), 0 14px 40px var(--shadow); animation: ringin .22s ease-out both; pointer-events: auto; }
+@keyframes ringin { from { transform: scale(.3); opacity: 0; } }
+.wheel .slot { position: absolute; left: -33px; top: -36px; width: 66px; height: 66px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); font-size: 27px; line-height: 1; box-shadow: 0 4px 0 rgba(0,0,0,.16); transform: translate(var(--x), var(--y)); animation: slotin .26s cubic-bezier(.3,1.45,.5,1) both; animation-delay: calc(var(--i) * 14ms); transition: scale .12s, background .12s; }
+@keyframes slotin { from { transform: translate(0, 0) scale(.2); opacity: 0; } }
+.wheel .slot small { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 8px; border-radius: 10px; font-size: 11.5px; line-height: 15px; font-weight: 700; white-space: nowrap; background: var(--ink); color: #fff; }
+.wheel .slot:is(:hover, :focus-visible, .aim):not(:disabled) { scale: 1.14; background: #fff3b8; outline: none; z-index: 2; border-color: var(--accent); } .wheel .slot:is(:hover, :focus-visible, .aim) small { background: var(--accent); }
+.wheel .slot.act-stop { background: #ff6b74; } .wheel .slot.act-stop small { background: #a92c39; } .wheel .slot.act-bye { background: var(--bad); }
+.wheel .slot .key { position: absolute; left: -5px; top: -5px; width: 19px; height: 19px; border-radius: 50%; background: var(--chip); border: 2px solid var(--panel); font: 700 11px/15px var(--font); box-sizing: border-box; }
+.wheel .slot .newdot { position: absolute; right: -6px; top: -6px; }
+.wheel .hub { position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border-radius: 50%; border: 0; padding: 0; background: none; } .wheel .hub:focus-visible { outline-offset: -4px; }
+.wheel .hub.face { left: -48px; top: -48px; width: 96px; height: 96px; background: radial-gradient(circle at 50% 35%, #fff, var(--chip)); border: 3px solid var(--ink); display: grid; place-items: center; overflow: hidden; }
+.wheel .streak { position: absolute; left: -64px; top: 46px; width: 128px; text-align: center; font-size: 13px; background: #ffffffe6; padding: 1px 0; }
+.wheel .streak[hidden] { display: none; }
+@media (max-width: 560px) { .wheel { --r: 124px; } .wheel .ring { left: -160px; top: -160px; width: 320px; height: 320px; } .wheel .slot .key { display: none; } }
+@media (pointer: coarse) { .wheel .slot .key { display: none; } }
+.tipline { font-size: 12px; color: var(--text-dim); }
+@media (max-width: 640px) { .tipline { display: none; } }

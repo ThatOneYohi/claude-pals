@@ -1,0 +1,58 @@
+// A: click a pal and everything you can do with it blooms around it. Every action has a fixed direction, so your hand learns it.
+let wheel = null;                                                              // { p, el, slots, more }
+function mainSlots(p) {
+  const body = p.home ? (p.busy ? ['📣', 'Call', () => ACT.call(p), 'call'] : ['☀️', 'Wake up', () => ACT.wake(p), 'wake']) : p.busy ? ['✋', 'Stop', () => ACT.stop(p), 'stop'] : ['😴', 'Nap', () => ACT.nap(p), 'nap'];
+  return [['📜', 'Log', () => ACT.log(p), 'log'], ['💬', 'Side question', () => ACT.btw(p), 'btw'], ['🍰', 'Treat 🪙5', (s) => ACT.treat(p, s), 'treat', true], ['🎩', 'Dress up', () => ACT.dress(p), 'dress'], body, ['🪪', 'Card', (s) => ACT.card(p, s), 'card'], ['🗂️', 'Group', (s) => ACT.group(p, s), 'group'], ['⋯', 'More', () => openWheel(p, true), 'more', true]];
+}
+const moreSlots = (p) => [['↩️', 'Back', () => openWheel(p), 'back', true], ['⌨️', 'Terminal', () => ACT.terminal(p), 'terminal'], ['🏷️', 'Rename job', (s) => ACT.role(p, s), 'role'], ['👋', 'Say bye', (s) => ACT.bye(p, s), 'bye']];
+const angle = (i, n) => (more(n) ? [0, 72, 144, 252][i] : i * 45) * Math.PI / 180, more = (n) => n === 4;
+function closeWheel(back) { if (!wheel) return; const p = wheel.p; wheel.el.remove(); wheel = null; if (back) (p.home ? p.house : p.wrap).focus({ preventScroll: true }); placeCards(); }
+function spot(p) {                                                             // where the wheel goes: around the pal, but always fully on screen
+  const r = place(p).getBoundingClientRect(), R = innerWidth <= 560 ? 162 : 176, c = { x: r.left + r.width / 2, y: r.top + r.height * (p.home ? .4 : .56) };
+  const under = innerWidth <= 900 && $('askdock').children.length ? Math.min($('askdock').getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 48;   // a small window: stay clear of a card that needs an answer
+  const x = Math.max(R, Math.min(c.x, innerWidth - R)), y = Math.max(under + R, Math.min(c.y, innerHeight - R - 8)); return { x, y, away: p.home || Math.hypot(x - c.x, y - c.y) > 40 };
+}
+function openWheel(p, second = false, { keyboard = false } = {}) {
+  closeWheel(); closePop(); const { x, y, away } = spot(p);
+  const list = second ? moreSlots(p) : mainSlots(p), box = el('div', { className: 'wheel' }); box.setAttribute('role', 'menu'); box.setAttribute('aria-label', `Actions for ${p.name}`); box.style.left = `${x}px`; box.style.top = `${y}px`;
+  const slots = list.map(([icon, label, run, act, stay], i) => {
+    const s = btn(`slot act-${act}`, [icon, el('small', { textContent: label }), el('span', { className: 'key', textContent: i + 1 }), act === 'log' && p.unread ? el('span', { className: 'newdot', textContent: p.unread }) : null].filter(Boolean), () => choose(i), { data: { act } });
+    s.setAttribute('role', 'menuitem'); s.setAttribute('aria-label', label); s.style.setProperty('--i', i); s.style.setProperty('--x', `calc(var(--r) * ${Math.sin(angle(i, list.length)).toFixed(4)})`); s.style.setProperty('--y', `calc(var(--r) * ${(-Math.cos(angle(i, list.length))).toFixed(4)})`); s._run = run; s._stay = stay; return s;
+  });
+  const hub = btn(`hub ${away ? 'face' : ''}`, away ? headOf(p, 78) : '', () => { ACT.pet(p); streak++; tip.hidden = false; tip.textContent = `${'💗'.repeat(Math.min(5, streak))} 💡 idea`; }, { title: `Pet ${p.name}` }); hub.setAttribute('aria-label', `Pet ${p.name}`);
+  let streak = 0; const tip = el('div', { className: 'streak idea', hidden: true });
+  box.append(el('div', { className: 'ring' }), hub, tip, ...slots); document.body.append(box); wheel = { p, el: box, slots }; slots[keyboard || second ? (second ? 1 : 0) : 0].focus({ preventScroll: true }); placeCards();
+}
+function choose(i) {
+  const s = wheel?.slots[i]; if (!s) return; const p = wheel.p; if (s._stay) return s._run(s);
+  if (['card', 'group', 'role', 'bye'].includes(s.dataset.act)) { s._run(s); const spot = popFrom; if (spot) { popFrom = p.home ? p.house : p.wrap; } return closeWheel(); }   // its little window takes over
+  closeWheel(true); s._run(s);
+}
+document.addEventListener('pointerdown', (e) => { if (wheel && !e.target.closest('.wheel, .gmenu')) { const again = e.target.closest('.pet-wrap, .house'); wheel.shut = again; closeWheel(); shutBy = again; } else shutBy = null; }, true);
+let shutBy = null;
+document.addEventListener('keydown', (e) => {
+  if (!wheel || popEl) return; const n = wheel.slots.length, i = wheel.slots.indexOf(document.activeElement);
+  const go = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (go) wheel.slots[(i + go + n) % n].focus(); else if (/^[1-8]$/.test(e.key) && e.key <= n) choose(e.key - 1); else if (e.key === 'Escape') { if (more(n)) openWheel(wheel.p, false, { keyboard: true }); else closeWheel(true); } else if (e.key === 'Tab') closeWheel(true); else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+// Flick: press on a pal, move towards an action and let go. Mouse only: on a touch screen the same move scrolls the yard.
+let press = null;
+document.addEventListener('pointerdown', (e) => { const n = e.target.closest('.pet-wrap, .house'); press = n && e.button === 0 && e.pointerType === 'mouse' && !e.target.closest('.pill, .kid, .bubble') ? { p: pals.find((q) => q.wrap === n || q.house === n), x: e.clientX, y: e.clientY } : null; });
+document.addEventListener('pointermove', (e) => {
+  if (!press) return; const dx = e.clientX - press.x, dy = e.clientY - press.y, far = Math.hypot(dx, dy); if (!press.open && far < 12) return;
+  if (!press.open) { press.open = true; select(press.p, { show: false }); openWheel(press.p); }
+  const i = far > 45 ? Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) / 45) % 8 : -1; press.i = i; wheel?.slots.forEach((s, k) => s.classList.toggle('aim', k === i));
+});
+document.addEventListener('pointerup', () => { if (!press?.open) { press = null; return; } const { i, p } = press; p.dragged = true; setTimeout(() => { p.dragged = false; }, 50); press = null; if (i >= 0) choose(i); });
+document.addEventListener('dragstart', (e) => e.preventDefault());
+$('yard').addEventListener('scroll', () => { if (!wheel || wheel.p.home || press?.open) return; const { x, y, away } = spot(wheel.p), hub = wheel.el.querySelector('.hub'); wheel.el.style.left = `${x}px`; wheel.el.style.top = `${y}px`; if (away !== hub.classList.contains('face')) { hub.classList.toggle('face', away); hub.replaceChildren(away ? headOf(wheel.p, 78) : ''); } });
+
+const pills = (p) => [p.busy && p.action !== 'vacation' && btn('pill stop', '✋ Stop', () => ACT.stop(p), { data: { act: 'stop' }, ariaLabel: `Stop ${p.name}` }), p.tired && !p.home && btn('pill gold', p.booked ? '🧳 Vacation booked' : '🏖️ Give vacation', () => ACT.vacation(p), { disabled: p.booked, data: { act: 'vacation' } })].filter(Boolean);
+$('docktools').append(el('span', { className: 'tipline', textContent: 'Click a pal, or press and flick towards an action' }));
+start({
+  buttons: pills, homeButtons: pills, busyKeys: () => !!wheel, lift: (p) => (wheel?.p === p ? 60 : 0),
+  tap(p, e) { if (shutBy && (shutBy === p.wrap || shutBy === p.house)) { shutBy = null; return; } $('logpanel').hidden || drawLog(p); select(p); setTimeout(() => openWheel(p, false, { keyboard: !e.detail }), p.home || calm.matches ? 0 : 60); },
+  where: { answer: 'Card above the pal, always visible', question: 'Card above the pal (Clover asks after the first OK)', skill: 'Card above the pal (top bar: state "Locked skill")', stop: 'Red button under every busy pal, and wheel ↓', talk: 'Message box', queue: 'Message box, while the pal is busy', now: 'Message box, while the pal is busy', log: 'Wheel ↑, or click its speech bubble', btw: 'Wheel ↗ (fills in /btw)', pet: 'Middle of the wheel', treat: 'Wheel → (stays open for seconds)', dress: 'Wheel ↘', nap: 'Wheel ↓ (idle pal)', wake: 'Wheel ↓ (napping pal)', call: 'Wheel ↓ (pal working from home)', vacation: 'Gold button under a burnt out pal', card: 'Wheel ↙', group: 'Wheel ←', terminal: 'Wheel ↖ More', role: 'Wheel ↖ More', bye: 'Wheel ↖ More, then confirm', helper: 'Click the helper, or its name in the Log',
+    new: 'Message box: ✨ New pal', folder: 'Under the message box, with ✨ New pal', hire: 'Pointing hand, bottom left (small window: top right)', standards: 'Pointing hand, bottom left', shop: 'Shop building, bottom right (small window: top right)', alerts: 'Bell, top right', theme: 'Palette, top right', news: 'Gift, top right', groups: 'Wheel ← Group', commands: 'Type / in the message box', size: 'Top edge of the message box' },
+});
