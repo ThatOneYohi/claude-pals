@@ -18,3 +18,5 @@
 @media (pointer: coarse) { .wheel .slot .key { display: none; } }
 .tipline { font-size: 12px; color: var(--text-dim); }
 @media (max-width: 640px) { .tipline { display: none; } }
+
+.pet-wrap .newdot, .mailbox { cursor: pointer; } .pet-wrap .newdot:hover { background: #0f5fc4; }
