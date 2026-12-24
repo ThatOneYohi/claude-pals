@@ -22,7 +22,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE, TOUR } from './guide.mjs';
-import { scout, cleanCandidate, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, EVERYONE } from './manager.mjs';
+import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME } from './themes.mjs';
@@ -88,6 +88,12 @@ const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e
 const MAX_GROUPS = 12;
 const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
 const cleanGroupName = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+const tellGroups = () => emit({ type: 'groups', groups: state.groups, pets: Object.fromEntries([...pets.values()].map((q) => [q.id, q.group || ''])) });
+function makeGroup(name, color) {
+  const g = { id: randomUUID().slice(0, 8), name, color: GROUP_COLORS.includes(color) ? color : GROUP_COLORS.find((c) => !state.groups.some((x) => x.color === c)) || GROUP_COLORS[state.groups.length % GROUP_COLORS.length] };
+  state.groups.push(g);
+  return g;
+}
 const cleanGroups = (list) => (Array.isArray(list) ? list : []).filter((g) => g && typeof g.id === 'string' && cleanGroupName(g.name))
   .slice(0, MAX_GROUPS).map((g) => ({ id: g.id.slice(0, 12), name: cleanGroupName(g.name), color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0] }));
 
@@ -1005,7 +1011,7 @@ function freeName() {
 }
 
 // ---------- the manager: looks into a job, proposes pals, and you hire one (manager.mjs does the looking) ----------
-let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, candidates, sources, usd, error, stop }
+let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, reason, candidates, sources, usd, error, stop }, and for a team { team, solo }: its members are the candidates, solo is one pal for the whole job
 const showSearch = () => { if (!search) return null; const { stop, ...open } = search; return open; };
 const tellSearch = () => emit({ type: 'manager', search: showSearch() });
 
@@ -1054,10 +1060,11 @@ async function startScout(body) {
       if (search !== mine) return;
       if (r.error) Object.assign(mine, { phase: 'error', error: r.error });
       else {
+        if (r.team && MODE === 'readonly') r = { ...r, reason: 'One pal does it all: in read-only mode pals cannot work as a team.', candidates: [r.solo], team: undefined, solo: undefined };
         const looks = [];                                                       // every candidate looks different, and keeps its look when you hire it
         while (looks.length < r.candidates.length) { const l = randomLook(); if (!looks.includes(l)) looks.push(l); else if (pets.size + looks.length >= LOOK_COUNT) looks.push(l); }
-        Object.assign(mine, r, { phase: 'ready', candidates: r.candidates.map((c, i) => ({ ...c, palette: looks[i] })) });
-        desktopNotify('👉 The manager found someone', r.candidates.map((c) => c.title).join(', '));
+        Object.assign(mine, r, { phase: 'ready', candidates: r.candidates.map((c, i) => ({ ...c, palette: looks[i] })), ...(r.solo ? { solo: { ...r.solo, palette: looks[0] } } : {}) });
+        desktopNotify(r.team ? '👉 The manager put a squad together' : '👉 The manager found someone', r.candidates.map((c) => c.title).join(', '));
       }
       tellSearch();
     },
@@ -1065,21 +1072,43 @@ async function startScout(body) {
   tellSearch();
 }
 function endSearch() { search?.stop(); search = null; tellSearch(); }
+const groupNameFor = (name) => {                                               // two squads can have the same name; their groups can't, or @tags would mean both
+  const taken = (n) => state.groups.some((g) => g.name.toLowerCase() === n.toLowerCase()), base = cleanGroupName(name);
+  let n = 1, out = base; while (taken(out)) out = `${base.slice(0, 21).trim()} ${++n}`;
+  return out;
+};
+// Hires the one you picked ({ index } or { solo: true }), or with { team: true } the whole squad. Your changes come along: edit, or edits (one per member) and plan.
 function hire(body) {
-  const pick = search?.phase === 'ready' && search.id === body.id ? search.candidates[Number(body.index)] : null;
-  if (!pick) throw fail(404, 'That candidate is not there any more.');
-  const c = cleanCandidate({ ...pick, ...(body.edit && typeof body.edit === 'object' ? body.edit : {}) });
-  if (!c) throw fail(400, 'A pal needs a title, a brief, a model and an effort.');
-  if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
-  const pal = addPal(freeName(), search.folder, { palette: pick.palette, brain: cleanBrain({ model: c.model, effort: c.effort, prompt: hiredPrompt(c.title, c.instructions) }) });
-  if (pal.cwd !== DEFAULT_CWD) setFolders([pal.cwd, ...state.folders]);
-  setRole(pal, cleanRole(c.title), 'auto');
+  const open = search?.phase === 'ready' && search.id === body.id ? search : null, squad = body.team === true;
+  if (squad ? !open?.team : body.solo !== true && open?.team) throw fail(404, open ? 'Hire the squad, or the one pal instead.' : 'That candidate is not there any more.');
+  const picks = !open ? [] : squad ? open.candidates : [body.solo === true ? open.solo : open.candidates[Number(body.index)]].filter(Boolean);
+  if (!picks.length) throw fail(404, 'That candidate is not there any more.');
+  const edits = squad ? body.edits : [body.edit], folder = open.folder;
+  const crew = picks.map((pick, i) => { const e = edits?.[i], c = cleanCandidate({ ...pick, ...(e && typeof e === 'object' ? e : {}), owns: pick.owns }); return c && { ...c, palette: pick.palette }; });
+  if (crew.some((c) => !c)) throw fail(400, 'A pal needs a title, a brief, a model and an effort.');
+  const plan = squad ? String(body.plan ?? open.team.plan).trim().slice(0, MAX_PLAN) : '';
+  if (squad && !plan) throw fail(400, 'The squad needs a shared plan.');
+  const room = MAX_PETS - pets.size;                                            // everyone or nobody: half a squad is no use
+  if (room < crew.length) throw fail(429, squad ? `The squad needs ${crew.length} places and the yard has ${Math.max(0, room)}. Send a pal home first.` : 'The yard is full! Send a pal home first.');
+  const name = open.team?.name, group = squad && state.groups.length < MAX_GROUPS ? makeGroup(groupNameFor(name)) : null;
+  const team = crew.map((c) => {
+    const pal = addPal(freeName(), folder, { palette: c.palette, group: group?.id || '', brain: cleanBrain({ model: c.model, effort: c.effort, prompt: hiredPrompt(c.title, c.instructions) }) });
+    setRole(pal, cleanRole(c.title), 'auto');
+    return pal;
+  });
+  if (folder !== DEFAULT_CWD) setFolders([folder, ...state.folders]);
+  if (group) tellGroups();
+  if (squad) for (const a of team) for (const b of team) if (a !== b) a.friends.add(b.id);   // hiring them together is your OK that they message each other
   endSearch();
-  emit({ type: 'hired', petId: pal.id });
-  addLog(pal, 'you', c.brief);
-  emit({ type: 'start', petId: pal.id });
-  run(pal, c.brief);
-  return { petId: pal.id, name: pal.name };
+  const members = team.map((p, i) => ({ ...crew[i], name: p.name }));
+  team.forEach((pal, i) => {
+    const text = squad ? teamBrief({ name, plan }, members, i, crew[i].brief) : crew[i].brief;
+    emit({ type: 'hired', petId: pal.id, nth: i });
+    addLog(pal, 'you', text);
+    emit({ type: 'start', petId: pal.id });
+    run(pal, text);
+  });
+  return { petId: team[0].id, name: team[0].name, ...(squad ? { squad: team.map((p) => p.name) } : {}) };
 }
 
 async function startTask(body) {
@@ -1579,14 +1608,13 @@ const server = http.createServer(async (req, res) => {
           const name = cleanGroupName(body.name);
           if (!name) throw fail(400, 'Give the group a name.');
           if (state.groups.length >= MAX_GROUPS) throw fail(400, `That is plenty of groups (${MAX_GROUPS} at most).`);
-          const color = GROUP_COLORS.includes(body.color) ? body.color : GROUP_COLORS.find((c) => !state.groups.some((x) => x.color === c)) || GROUP_COLORS[state.groups.length % GROUP_COLORS.length];
-          out = { id: randomUUID().slice(0, 8), name, color }; state.groups.push(out);
+          out = makeGroup(name, body.color);
         } else if (!g) throw fail(404, 'That group is not there any more.');
         else if (act === 'rename') { const name = cleanGroupName(body.name); if (!name) throw fail(400, 'Give the group a name.'); g.name = name; }
         else if (act === 'color') { if (!GROUP_COLORS.includes(body.color)) throw fail(400, 'Not one of the group colours.'); g.color = body.color; }
         else if (act === 'delete') { state.groups = state.groups.filter((x) => x !== g); for (const q of pets.values()) if (q.group === g.id) q.group = ''; }
         else throw fail(400, 'Unknown group action.');
-        persistSoon(); emit({ type: 'groups', groups: state.groups, pets: Object.fromEntries([...pets.values()].map((q) => [q.id, q.group || ''])) });
+        persistSoon(); tellGroups();
       }
       else if (url.pathname === '/api/pet-group') {                            // put a pal in a group ('' = no group)
         const pet = pets.get(String(body.petId)), id = String(body.groupId || '');

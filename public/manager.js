@@ -1,4 +1,4 @@
-// The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply. You hire one.
+// The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply: you hire one. Or a squad does, for a job with big separate parts: you hire them all at once.
 // You can also write down your standards, by subject (dev, qa…), which it works into the pals they are about.
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { money } from './info.js';
@@ -31,6 +31,7 @@ const STD_KEY = 'claudePals.standards';
 const subjectName = (n) => n.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 24).trim();
 
 const PRICE = { haiku: '💸', sonnet: '💸💸', opus: '💸💸💸', fable: '💸💸💸💸' };
+const SQUAD_TITLE = '👉 This one needs a squad!';
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const btn = (className, textContent, onclick, more = {}) => el('button', { type: 'button', className, textContent, onclick, ...more });
@@ -156,24 +157,49 @@ export function setupManager({ api, toast, folder, hired, menu }) {
   const applied = (lines) => lines && el('div', { className: 'mg-applied', title: "The manager's own summary. The full prompt is under “See or change the prompt”." },
     el('b', { textContent: '📏 From your standards' }),
     lines.length ? el('ul', {}, ...lines.map((t) => el('li', { textContent: t }))) : el('p', { textContent: 'Nothing in them fits this job.' }));
-  function candidate(c, i) {
-    const brief = el('textarea', { rows: 9, value: c.brief, maxLength: 12000 }), how = el('textarea', { rows: 5, value: c.instructions, maxLength: 6000 });
+  // A card with one pal. role: its place in a squad (the squad has one button for everybody), otherwise the card has its own Hire button.
+  function candidate(c, i, { role, solo } = {}) {
+    const brief = el('textarea', { rows: 9, value: c.brief, maxLength: 45000 }), how = el('textarea', { rows: 5, value: c.instructions, maxLength: 20000 });
     const model = select('Model', Object.keys(PRICE), c.model), effort = select('Effort', ['low', 'medium', 'high', 'xhigh', 'max'], c.effort), tags = el('div', { className: 'mg-tags' });
     const val = (f) => f.querySelector('select').value;
     const retag = () => tags.replaceChildren(el('span', { textContent: `🧠 ${cap(val(model))}` }), el('span', { textContent: `${cap(val(effort))} effort` }), el('span', { textContent: PRICE[val(model)], title: 'How expensive the model is, from 💸 (cheapest) to 💸💸💸💸' }));
     model.onchange = effort.onchange = retag; retag();
-    const hire = btn('ask-yes', '🤝 Hire', () => attempt(hire, async () => {
-      const r = await api('/api/manager/hire', { id: search.id, index: i, edit: { brief: brief.value, instructions: how.value, model: val(model), effort: val(effort) } });
-      draft = { task: '', folder: null }; show(false); hired(r);
-    }));
-    return el('article', { className: 'mg-card' }, i === 0 && search.candidates.length > 1 && el('span', { className: 'mg-best', textContent: '⭐ My pick' }), face(c, i), el('h4', { textContent: c.title }), tags,
-      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }), applied(c.applied),
+    const edit = () => ({ brief: brief.value, instructions: how.value, model: val(model), effort: val(effort) });
+    const hire = !role && btn('ask-yes', '🤝 Hire', () => attempt(hire, () => sign({ ...(solo ? { solo: true } : { index: i }), edit: edit() })));
+    const card = el('article', { className: 'mg-card' }, role ? el('span', { className: 'mg-best', textContent: role }) : !solo && i === 0 && search.candidates.length > 1 && el('span', { className: 'mg-best', textContent: '⭐ My pick' }), face(c, i), el('h4', { textContent: c.title }), tags,
+      el('p', { textContent: c.approach }), c.why && el('p', { className: 'mg-why', textContent: `💡 ${c.why}` }), role && el('p', { className: 'mg-owns', title: 'Only this pal changes these', textContent: `📂 ${c.owns.join(', ')}` }), applied(c.applied),
       el('details', {}, el('summary', { textContent: 'See or change the prompt' }), el('label', { className: 'mg-field' }, 'The job', brief), el('label', { className: 'mg-field' }, 'How it works', how), el('div', { className: 'mg-pair' }, model, effort)), hire);
+    return Object.assign(card, { edit });
+  }
+  async function sign(what) {
+    const r = await api('/api/manager/hire', { id: search.id, ...what });
+    draft = { task: '', folder: null }; show(false); hired(r);
+    if (r.squad) toast(`🎉 Squad assembled: ${r.squad.join(', ')}!`);
+  }
+  const because = (icon) => search.reason && el('p', { className: 'mg-reason', textContent: `${icon} ${search.reason}` });
+  // A squad: everyone in a slot, hired with one click. Or one pal for the whole job. Both stay on the page, so switching keeps your changes.
+  function squadView() {
+    const { team, candidates: crew, solo } = search;
+    const cards = crew.map((c, i) => candidate(c, i, { role: i ? '🧩 Member' : '🚩 Lead' })), plan = el('textarea', { rows: 7, value: team.plan, maxLength: 8000 });
+    const swap = (one) => {
+      squad.hidden = one; alone.hidden = !one; panel.style.setProperty('--n', one ? 1 : crew.length); panel.scrollTop = 0;
+      panel.querySelector('.mg-head h3').textContent = one ? '👉 One pal does it all' : SQUAD_TITLE; (one ? alone : squad).querySelector('.mg-swap').focus({ preventScroll: true });
+    };
+    const hire = btn('ask-yes', `🤝 Hire the squad (${crew.length})`, () => attempt(hire, () => sign({ team: true, plan: plan.value, edits: cards.map((c) => c.edit()) })));
+    const squad = el('section', { className: 'mg-squad', ariaLabel: `Squad: ${team.name}` },
+      el('div', { className: 'mg-banner' }, el('span', { textContent: '🛡️' }), el('h4', { textContent: team.name }), el('small', { textContent: `Squad of ${crew.length}` })), because('💡'),
+      el('div', { className: 'mg-cards' }, ...cards.map((c) => el('div', { className: 'mg-slot' }, c))),
+      el('details', { className: 'mg-plan' }, el('summary', { textContent: '🗺️ See or change the shared plan' }), plan),
+      el('div', { className: 'mg-foot' }, hire, btn('chip mg-swap', '🧍 One pal instead', () => swap(true)),
+        el('small', { textContent: 'They start together and can message each other without asking you first. A squad uses several times the tokens of one pal.' })));
+    const alone = el('section', { className: 'mg-squad', hidden: true, ariaLabel: 'One pal instead' }, el('div', { className: 'mg-cards' }, candidate(solo, crew.length, { solo: true })),
+      el('div', { className: 'mg-foot' }, btn('chip mg-swap', '🛡️ Back to the squad', () => swap(false))));
+    return [squad, alone];
   }
   function readyView() {
     const again = btn('chip', '↩︎ Change the job', () => { draft = { task: search.task, folder: search.folder }; api('/api/manager/end', {}).catch((e) => toast(e.message)); });
     const links = search.sources.map((s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title }));
-    return [el('p', { className: 'mg-job', textContent: search.task }), el('div', { className: 'mg-cards' }, ...search.candidates.map(candidate)),
+    return [el('p', { className: 'mg-job', textContent: search.task }), ...(search.team ? squadView() : [because('🧍'), el('div', { className: 'mg-cards' }, ...search.candidates.map((c, i) => candidate(c, i)))]),
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
       el('div', { className: 'mg-foot' }, again, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
@@ -182,7 +208,7 @@ export function setupManager({ api, toast, folder, hired, menu }) {
     if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
-    panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
+    panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: search?.team ? SQUAD_TITLE : '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
   }
   panel.addEventListener('keydown', (e) => {                                   // keys typed here must never answer a permission card
     if (e.key === 'Escape') { show(false); opener.focus({ preventScroll: true }); }
@@ -192,7 +218,7 @@ export function setupManager({ api, toast, folder, hired, menu }) {
   function choose(e) {
     opener = e.currentTarget;
     if (!panel.hidden) return show(false);
-    const hire = { busy: 'Still looking: see how it goes', ready: `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
+    const hire = { busy: 'Still looking: see how it goes', ready: search?.team ? 'A squad is waiting for you' : `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
     mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.drafts.size ? 'You have unsaved changes' : 'What I expect of pals', () => show(true, 'standards')]], () => mark()));
   }
   hand.onclick = choose;
@@ -207,7 +233,7 @@ export function setupManager({ api, toast, folder, hired, menu }) {
       if (search?.phase === 'error') draft = { task: search.task, folder: search.folder };
       hand.dataset.state = search?.phase || '';
       badge.hidden = search?.phase !== 'ready'; badge.textContent = search?.candidates?.length || '';
-      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast('👉 The manager found someone. Click the hand!');
+      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast(search.team ? '👉 The manager put a squad together. Click the hand!' : '👉 The manager found someone. Click the hand!');
       if (!panel.hidden && view === 'hire') draw();                            // (the standards editor is left alone while you type)
     },
   };

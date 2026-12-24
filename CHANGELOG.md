@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Squads: when a job has big separate parts, the manager proposes two or three pals that work at the same time, and you hire them with one click. They share one plan, may message each other, and the lead puts the parts together. Prefer it cheaper? **🧍 One pal instead** is one click too. A line above the cards says why it is one pal or a squad.
 - Tag a pal or a group: type **@** in the message box and pick a name from the small list above it. The pal you write to then knows who you mean: the job and folder of a pal, or who is in a group.
 - A **🎁 Update available** sign next to the logo when there is a new version. Click it to see what changed, or let the guide pal tell you the short version. **⬆️ Update now** gets it and restarts Claude Pals, as long as nobody is working. It checks GitHub at the start and every 6 hours; [`PALS_NO_UPDATE_CHECK`](docs/settings.md) turns that off.
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.

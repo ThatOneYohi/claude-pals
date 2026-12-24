@@ -1653,7 +1653,7 @@ const handlers = {
     setAction(a, ev.action, ev.detail);
   },
   manager(ev) { manager.update(ev.search); },
-  hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350); },
+  hired(ev) { const p = owner(ev); if (p) setTimeout(() => throwPlane({ el: $('manager') }, { el: p.el, pet: p.el }), 350 + (ev.nth || 0) * 300); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;
     p.busy = true; p.wfh = !!p.homed; setAction(p, 'think', '');
