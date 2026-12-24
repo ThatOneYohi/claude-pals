@@ -32,6 +32,8 @@ Every pal's Claude starts with this server as an extra MCP server, with the tool
 ## How the manager hires
 The manager is not a pal but one short Claude run that ends with a list of candidates in a fixed format. It has its own small prompt, no MCP servers and only tools to read and search, so it starts with a fraction of what a normal session loads. It runs with `--restricted`, which keeps its file tools inside the folder of the job: a web page it reads can't talk it into opening your other files. The search lives in the server's memory, so every open page shows it, and it is gone after a restart. The pal you hire is a normal session, started with the model, effort and instructions of its candidate. Those are saved with the pal, so it keeps them when it continues later. Pals you make yourself use your own Claude Code settings.
 
+Your standards are kept in `standards.md` in the data folder, and read again for every search. They go to the manager on standard input with the job, between their own markers, so they can't be taken for a command-line flag or change the tools and the answer format. The manager rewrites them for each candidate's prompt. The hired pal never sees the document itself.
+
 ## How a salary is counted
 Claude reports the tokens and cost of the whole session with every result, also after a session is resumed. So the server keeps the latest report instead of adding them up. When a session starts over, the old total is kept and counting goes on from there.
 

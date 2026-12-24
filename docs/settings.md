@@ -15,7 +15,7 @@ Restart the server after a change.
 | `PET_LOCATION` | the main city of your time zone | yes | Where you are, as `latitude,longitude`, like `31.78,35.22`. Only used on your computer, to work out sunrise and sunset. Without it, computers that have no time zone list (like Windows) use the same times all year |
 | `PORT` | `4747` | yes | The port of the page |
 | `PET_TOKEN` | a new one each start | no | The private token in the link. `launch.sh` makes one and keeps it in `~/.claude-pals/token` |
-| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes and the config file are kept |
+| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes, the manager's standards and the config file are kept |
 | `CLAUDE_BIN` | `claude` | no | The Claude Code command to run |
 | `PALS_NO_OPEN` | not set | no | Set it to `1` and `launch.sh` doesn't open the browser |
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +18,8 @@ const out = (o) => console.log(JSON.stringify({ session_id: 's1', ...o }));
 const argv = process.argv, flag = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : '');
 if (!argv.includes('stream-json')) { console.log('A job'); process.exit(0); }
 if (argv.includes('--json-schema')) {
-  const task = require('fs').readFileSync(0, 'utf8').split('The job:\\n')[1];
+  const fs = require('fs'), stdin = fs.readFileSync(0, 'utf8'), task = stdin.split('The job:\\n')[1];
+  fs.writeFileSync(__filename + '.asked', JSON.stringify({ argv: argv.slice(2), stdin }));
   out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'best way' } }] } });
   if (task === 'wait') setInterval(() => {}, 1000);
   else if (task === 'fail') out({ type: 'result', is_error: true, result: 'No luck' });
@@ -34,7 +35,8 @@ if (argv.includes('--json-schema')) {
 });
 `;
 
-test('the manager finds pals and you hire one', async (t) => {
+// A server of its own, with the stand-in for Claude, in a folder that goes away after the test.
+async function yard(t) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'pals-test-')), bin = path.join(home, 'claude.cjs'), work = path.join(home, 'work');
   mkdirSync(work); writeFileSync(bin, FAKE, { mode: 0o755 });
   const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -52,9 +54,15 @@ test('the manager finds pals and you hire one', async (t) => {
     quit.abort(); return JSON.parse(buf.split('\n\n')[0].slice(6));
   };
   const until = async (what, ok) => { for (let i = 0; i < 400; i++) { const h = await hello(); if (ok(h)) return h; await new Promise((r) => setTimeout(r, 20)); } assert.fail(`never happened: ${what}`); };
+  const asked = () => JSON.parse(readFileSync(`${bin}.asked`, 'utf8'));         // what the last search was started with
+  await start();
+  return { home, work, post, hello, until, start, stop, asked };
+}
+
+test('the manager finds pals and you hire one', async (t) => {
+  const { work, post, hello, until, start, stop } = await yard(t);
   const said = (p) => JSON.parse(p.log.filter((e) => e.kind === 'pet').at(-1).text);
 
-  await start();
   assert.deepEqual(await post('/api/task', { prompt: '/manager' }), { status: 200, manager: true });
   assert.equal((await hello()).manager, null, 'only opens the panel');
   assert.equal((await post('/api/manager', { task: 'x', folder: '/nope/nope' })).status, 400);
@@ -93,6 +101,45 @@ test('the manager finds pals and you hire one', async (t) => {
   pal = (await until('it answers', (x) => !x.pets[0].busy && x.pets[0].info.jobs === 2)).pets[0]; got = said(pal);
   assert.deepEqual([got.model, got.effort], ['opus', 'low']); assert.match(got.prompt, /Write a test first/);
   assert.equal(pal.info.pay.tokens, 4321, 'a session total is not counted twice');
+});
+
+test('your standards are saved, and every search reads them', async (t) => {
+  const { home, post, until, start, stop, asked } = await yard(t), file = path.join(home, 'standards.md');
+  const flags = (argv, name) => argv[argv.indexOf(name) + 1];
+  const look = async () => {
+    await post('/api/manager', { task: JSON.stringify({ candidates: [{ title: 'Dev', brief: 'Do it', model: 'haiku', effort: 'low' }] }) });
+    await until('candidates', (x) => x.manager?.phase === 'ready');
+    return asked();
+  };
+  const save = (text) => post('/api/manager/standards', { text });
+
+  assert.deepEqual(await post('/api/manager/standards'), { status: 200, text: '', max: 4000 });
+  const plain = await look();
+  assert.ok(!plain.stdin.includes('user_standards') && !flags(plain.argv, '--system-prompt').includes('standards'), 'without standards nothing changes');
+
+  const mine = '--dangerously-skip-permissions\nA developer is an expert in the tools of the task. 🛠️\n';
+  assert.deepEqual(await save(mine), { status: 200, text: mine, max: 4000 });
+  assert.equal(readFileSync(file, 'utf8'), mine);
+  assert.equal((await save('x'.repeat(4001))).status, 400);
+  assert.equal((await save(7)).status, 400);
+  await stop(); await start();
+  assert.equal((await post('/api/manager/standards')).text, mine, 'still there after a restart, and after a refused save');
+
+  const own = await look();
+  assert.match(own.stdin, /<user_standards>\n--dangerously-skip-permissions\nA developer is an expert[^<]*<\/user_standards>\n\nThe job:\n\{/);
+  assert.match(flags(own.argv, '--system-prompt'), /between <user_standards> and <\/user_standards>/);
+  assert.ok(!own.argv.some((a) => a.includes('expert in the tools of the task')), 'never part of the command line');
+  const rest = (argv) => argv.map((a, i) => (argv[i - 1] === '--system-prompt' ? '' : a));
+  assert.deepEqual(rest(own.argv), rest(plain.argv), 'same tools, model and answer format');
+
+  assert.equal((await save('x'.repeat(4000))).status, 200, 'the limit itself is fine');
+  writeFileSync(file, 'y'.repeat(9000));
+  assert.equal((await look()).stdin.match(/y+/g).sort((a, b) => b.length - a.length)[0].length, 4000, 'a file edited by hand is cut to the limit');
+
+  assert.equal((await save(' \n ')).text, '');
+  assert.equal(readFileSync(file, 'utf8'), '');
+  assert.ok(!(await look()).stdin.includes('user_standards'), 'clearing it removes the effect');
+  assert.deepEqual(readdirSync(home).filter((f) => f.endsWith('.tmp') && f.startsWith('standards')), [], 'no half-written files left behind');
 });
 
 test('cards stand next to their pal', () => {

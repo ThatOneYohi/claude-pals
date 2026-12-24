@@ -1,4 +1,5 @@
 // The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply. You hire one.
+// You can also write down your standards, which it works into every pal it proposes.
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { money } from './info.js';
 
@@ -16,6 +17,11 @@ const HAND = `<svg viewBox="0 0 200 178" aria-hidden="true">
   <g class="mg-sign" stroke="${INK}" stroke-width="3"><rect x="22" y="140" width="132" height="35" rx="13" fill="#fff8ea"/><text x="88" y="165" text-anchor="middle" stroke="none">Manager</text></g>
 </svg><span class="mg-badge" hidden></span>`;
 
+const EXAMPLE = `For example:
+When you hire a developer, don't just say "you're a senior developer". Say "you're a senior developer expert in …" and name the tools this job needs.
+Every pal checks its work before it says it is done.`;
+const STD_KEY = 'claudePals.standards';
+
 const PRICE = { haiku: '💸', sonnet: '💸💸', opus: '💸💸💸', fable: '💸💸💸💸' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -29,13 +35,65 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, folder, hired }) {
+export function setupManager({ api, toast, folder, hired, menu }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
-  let search = null, draft = { task: '', folder: null };
+  let search = null, draft = { task: '', folder: null }, view = 'hire', opener = hand;
+  // standards: what the server has (null until loaded), and what you typed but haven't saved. That is kept in the browser, so a reconnect or reload can't lose it.
+  const std = { saved: null, draft: null, max: 0, error: '', saving: false, sync() {} };
+  try { std.draft = localStorage.getItem(STD_KEY); } catch {}
+  const keep = (text) => { std.draft = text; try { if (text === null) localStorage.removeItem(STD_KEY); else localStorage.setItem(STD_KEY, text); } catch {} };
   hand.innerHTML = HAND;
   const badge = hand.querySelector('.mg-badge');
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
-  const show = (open) => { panel.hidden = !open; hand.setAttribute('aria-expanded', String(open)); if (open) { draw(); panel.querySelector('textarea')?.focus(); } };
+  const mark = (inMenu = false) => hand.setAttribute('aria-expanded', String(inMenu || !panel.hidden));
+  const show = (open, what = 'hire') => {
+    view = what; panel.hidden = !open; mark();
+    if (!open) return;
+    draw(); panel.querySelector('textarea')?.focus();
+    if (view === 'standards') load();
+  };
+
+  async function load() {
+    try {
+      const r = await api('/api/manager/standards', {});
+      Object.assign(std, { saved: r.text, max: r.max, error: '' });
+      if (std.draft === r.text) keep(null);
+    } catch (e) { std.error = `Could not load your standards: ${e.message}. Close this and open it again to retry.`; }
+    std.sync();
+  }
+  async function save() {
+    const sent = std.draft;
+    if (sent === null || std.saving || sent.length > std.max) return;
+    std.saving = true; std.sync();
+    try {
+      const r = await api('/api/manager/standards', { text: sent });
+      std.saved = r.text;
+      if (std.draft === sent) keep(null);                                      // (you may have typed on while it saved)
+      toast(r.text ? '📏 Saved. New searches follow your standards.' : '🧹 Cleared. The manager hires as before.');
+    } catch (e) { toast(e.message); }
+    std.saving = false; std.sync();
+  }
+  function standardsView() {
+    const box = el('textarea', { className: 'mg-standards', rows: 10, placeholder: EXAMPLE, value: std.draft ?? std.saved ?? '', ariaLabel: 'Your standards' });
+    const error = el('p', { className: 'mg-error' }), count = el('small'), state = el('small', { role: 'status' });
+    const keepIt = btn('go', '💾 Save', () => { box.focus(); save(); }), undo = btn('chip', '↩︎ Undo changes', () => { keep(null); std.sync(); box.focus(); });
+    std.sync = () => {
+      const changed = std.draft !== null, loaded = std.saved !== null;
+      if (!changed && loaded && box.value !== std.saved) box.value = std.saved;
+      box.readOnly = !changed && !loaded;                                       // (not before we know what is saved)
+      if (std.max) box.maxLength = std.max;
+      error.hidden = !std.error; error.textContent = std.error;
+      count.textContent = std.max ? `${box.value.length.toLocaleString('en')} / ${std.max.toLocaleString('en')} characters` : '';
+      state.textContent = changed ? '✏️ Not saved yet' : !loaded ? '⏳ Loading…' : std.saved ? '✅ Saved. New searches follow this.' : 'Nothing here: the manager hires as usual.';
+      keepIt.disabled = !changed || std.saving || !std.max || box.value.length > std.max;
+      undo.hidden = !changed;
+    };
+    box.oninput = () => { keep(box.value === std.saved ? null : box.value); std.sync(); };
+    box.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } };
+    std.sync();
+    return [el('p', { textContent: 'How should the pals I bring you be set up and behave? I read this before every search and work it into each pal\'s prompt.' }), error, box,
+      el('div', { className: 'mg-foot' }, state, count), el('div', { className: 'mg-foot' }, keepIt, undo, el('small', { textContent: 'Empty it and save to switch it off.' }))];
+  }
 
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
@@ -70,19 +128,29 @@ export function setupManager({ api, toast, folder, hired }) {
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
       el('div', { className: 'mg-foot' }, again, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
+  const head = (title) => el('div', { className: 'mg-head' }, el('h3', { textContent: title }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' }));
   function draw() {
+    if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
-    panel.replaceChildren(el('div', { className: 'mg-head' }, el('h3', { textContent: { ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: '👉 Who do we hire?' }[phase] }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' })), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
+    panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
   }
   panel.addEventListener('keydown', (e) => {                                   // keys typed here must never answer a permission card
-    if (e.key === 'Escape') show(false);
+    if (e.key === 'Escape') { show(false); opener.focus({ preventScroll: true }); }
     if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
   });
-  hand.onclick = () => show(panel.hidden);
-  document.getElementById('managerBtn').onclick = hand.onclick;
+  // Clicking the hand (or the Manager button) offers its two things. With the panel open, it closes it.
+  function choose(e) {
+    opener = e.currentTarget;
+    if (!panel.hidden) return show(false);
+    const hire = { busy: 'Still looking: see how it goes', ready: `${search?.candidates?.length} waiting for you`, error: 'The last search did not work out' }[search?.phase] || 'Give me a job';
+    mark(menu(e, [['🤝', 'Hire', hire, () => show(true)], ['📏', 'Standards', std.draft === null ? 'What I expect of pals' : 'You have unsaved changes', () => show(true, 'standards')]], () => mark()));
+  }
+  hand.onclick = choose;
+  document.getElementById('managerBtn').onclick = choose;
   return {
     open: () => show(true),
+    unsaved: () => std.draft !== null,
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;
       if (JSON.stringify(s ?? null) === old) return;                           // (a reconnect: keep what you are typing)
@@ -90,8 +158,8 @@ export function setupManager({ api, toast, folder, hired }) {
       if (search?.phase === 'error') draft = { task: search.task, folder: search.folder };
       hand.dataset.state = search?.phase || '';
       badge.hidden = search?.phase !== 'ready'; badge.textContent = search?.candidates?.length || '';
-      if (search?.phase === 'ready' && was === 'busy' && panel.hidden) toast('👉 The manager found someone. Click the hand!');
-      if (!panel.hidden) draw();
+      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast('👉 The manager found someone. Click the hand!');
+      if (!panel.hidden && view === 'hire') draw();                            // (the standards editor is left alone while you type)
     },
   };
 }

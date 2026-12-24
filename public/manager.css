@@ -29,6 +29,8 @@
 .managerpanel :is(textarea, input, select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-soft); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
 .managerpanel textarea { resize: vertical; }
 .managerpanel :is(textarea, input, select):focus { outline: none; border-color: var(--accent-2); }
+.managerpanel textarea.mg-standards { min-height: 120px; }
+.managerpanel textarea:read-only { opacity: .6; }
 .mg-field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; }
 .managerpanel > .go { align-self: flex-end; } .managerpanel > .chip { align-self: flex-start; }
 .managerpanel .mg-job { max-height: 3.9em; overflow: hidden; font-size: 13px; color: var(--text-dim); max-width: 700px; }
