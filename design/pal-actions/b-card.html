@@ -886,6 +886,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 
 .ask-btns .ask-always { padding: 3px 8px; font-size: 12.5px; }
 .qcard-gap, .askcard .q-other { margin-bottom: 8px; } .askcard .ask-title { overflow-wrap: anywhere; }
+.pet-wrap:not(.leaving) { animation: none; }
+.gtag { top: auto; bottom: -13px; }   /* on the bottom edge: the cards that need an answer are above the pals */
 
 /* ===== B: character card ===== */
 :root { --yard-bottom: 236px; }
@@ -1799,7 +1801,10 @@ function makePal(name, look, o = {}) {
   p.wrap.onclick = (e) => { if (!e.target.closest('button')) tap(e); };
   p.wrap.onkeydown = (e) => { if (e.target === p.wrap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); C.tap(p, e); } };
   p.house.onclick = tap; p.bubble.onclick = (e) => { e.stopPropagation(); openLog(p); };
-  pals.push(p); if (p.busy) work(p, true); return p;
+  frameWatch.observe(p.wrap); pals.push(p); if (p.busy) work(p, true);
+  // it pops in, but its box keeps its real size, so the group frame can be measured at any moment
+  for (const n of [p.el, p.wrap.querySelector('.label')]) animate(n, [{ transform: 'translateY(60px) scale(.1)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+  return p;
 }
 const free = (p) => !p.busy && !p.asks.length;                                  // only a free pal can nap
 const wfh = (p) => p.home && p.busy;
@@ -1822,18 +1827,11 @@ function draw(p) {
     p.kids.replaceChildren(...p.helpers.map((h, i) => { const look = LOOKS[(i * 5 + 3) % 16], k = el('button', { type: 'button', className: 'kid clickable', onclick: (e) => { e.stopPropagation(); did('helper'); openLog(p, h); } });
       k.innerHTML = `<div class="pet" data-action="${i ? 'read' : 'search'}" data-outfit="${look.boy ? 'tee' : 'dress'}" data-species="${look.species}">${petSVG(look, `k${uid++}`)}</div><div class="label"><span class="name">${h}</span></div>`;
       for (const [a, v] of Object.entries(lookVars(look))) k.firstChild.style.setProperty(a, v); k.setAttribute('aria-label', `Helper ${h}: see what it does`); return k; }));
-    placeHelpers(p.wrap, p.kids);
+    const room = placeHelpers(p.wrap, p.kids); if (room) p.wrap.style.setProperty('--room', `${room + 12}px`);   // (the pals here are 20px narrower than in the app)
   }
 }
 const frames = new Map();
-function change() {
-  const small = innerWidth <= 640; if (small !== ($('homes').parentNode === $('yard'))) { if (small) $('yard').prepend($('homes')); else $('yard').before($('homes')); }   // no room at the side: the houses stand in the row
-  const at = (p) => groups.findIndex((g) => g.id === p.group), order = [...pals].sort((a, b) => at(a) - at(b));
-  for (const p of order) { const box = p.home ? $('homes') : $('yard'), node = p.home ? p.slot : p.wrap, other = p.home ? p.wrap : p.slot; other.remove(); if (node.parentNode !== box) box.append(node); }
-  const want = order.filter((p) => !p.home).map((p) => p.wrap), have = [...$('yard').querySelectorAll('.pet-wrap')];
-  if (want.some((w, i) => w !== have[i])) $('yard').append(...want);
-  pals.forEach(draw);
-  $('yard').style.left = $('homes').children.length && innerWidth > 640 ? '150px' : '';
+function layoutFrames() {
   for (const g of groups) {
     const list = pals.filter((p) => !p.home && p.group === g.id); let f = frames.get(g.id);
     if (!list.length) { f?.remove(); frames.delete(g.id); continue; }
@@ -1843,6 +1841,17 @@ function change() {
     Object.assign(f.style, { left: `${l - o.left + Y.scrollLeft - 4}px`, width: `${r - l + 8}px`, top: `${t - o.top}px`, height: `${b - t + 4}px` }); f.style.setProperty('--g', g.color); f.firstChild.textContent = g.name;
   }
   for (const [id, f] of frames) if (!groups.some((g) => g.id === id)) { f.remove(); frames.delete(id); }
+}
+const frameWatch = new ResizeObserver(() => layoutFrames());                    // a pal got taller or shorter, or the window changed
+function change() {
+  const small = innerWidth <= 640; if (small !== ($('homes').parentNode === $('yard'))) { if (small) $('yard').prepend($('homes')); else $('yard').before($('homes')); }   // no room at the side: the houses stand in the row
+  const at = (p) => groups.findIndex((g) => g.id === p.group), order = [...pals].sort((a, b) => at(a) - at(b));
+  for (const p of order) { const box = p.home ? $('homes') : $('yard'), node = p.home ? p.slot : p.wrap, other = p.home ? p.wrap : p.slot; other.remove(); if (node.parentNode !== box) box.append(node); }
+  const want = order.filter((p) => !p.home).map((p) => p.wrap), have = [...$('yard').querySelectorAll('.pet-wrap')];
+  if (want.some((w, i) => w !== have[i])) $('yard').append(...want);
+  pals.forEach(draw);
+  $('yard').style.left = $('homes').children.length && innerWidth > 640 ? '150px' : '';
+  layoutFrames();
   drawDock(); drawCards(); if (!$('shop').hidden) drawShop();
   $('coins').textContent = coins; $('joybar').style.width = `${joy}%`; $('xpbar').style.width = `${xp}%`;
   drawDemo(); C.changed?.();

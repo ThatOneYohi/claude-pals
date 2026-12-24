@@ -68,3 +68,5 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 
 .ask-btns .ask-always { padding: 3px 8px; font-size: 12.5px; }
 .qcard-gap, .askcard .q-other { margin-bottom: 8px; } .askcard .ask-title { overflow-wrap: anywhere; }
+.pet-wrap:not(.leaving) { animation: none; }
+.gtag { top: auto; bottom: -13px; }   /* on the bottom edge: the cards that need an answer are above the pals */
