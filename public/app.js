@@ -893,11 +893,29 @@ window.addEventListener('keydown', (e) => {
 // ---------- the size of the message box: it grows with the text, and the round button in it opens a wide view to write at ease ----------
 const growsItself = CSS.supports('field-sizing', 'content');
 function fitBox() {
-  const box = $('prompt');
+  const box = $('prompt'); paintTags();
   if (growsItself) return;
   box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 6}px`;   // (6: its border)
 }
 $('prompt').addEventListener('input', fitBox);
+// A text box can't colour a part of its text, so the @tags get their colour from a copy of the text right behind it. Same names as in the Log.
+function paintTags() {
+  const box = $('prompt'), marks = $('marks'), all = box.value.includes('@') ? tagList() : [];
+  marks.replaceChildren(...(all.length ? splitTags(box.value, all.map((t) => t.name)) : []).map((t) => {
+    if (!t.name) return t.text;
+    const m = Object.assign(document.createElement('mark'), { textContent: t.text }), color = all.find((x) => x.name.toLowerCase() === t.name.toLowerCase())?.color;
+    if (color) m.style.setProperty('--g', color);
+    return m;
+  }), '\n');
+  lineUpTags();
+}
+function lineUpTags() {                                                        // the copy breaks its lines and scrolls where the box does
+  const box = $('prompt'), marks = $('marks'), css = getComputedStyle(box);
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'padding']) marks.style[k] = css[k];
+  marks.style.width = `${box.clientWidth + 6}px`; marks.scrollTop = box.scrollTop;   // (6: its border; a scrollbar takes room too)
+}
+$('prompt').addEventListener('scroll', () => { $('marks').scrollTop = $('prompt').scrollTop; });
+new ResizeObserver(lineUpTags).observe($('prompt'));
 const wide = {
   on: () => document.body.classList.contains('writing'),
   set(open) {                                                                  // (your text and the place you were at stay as they are)

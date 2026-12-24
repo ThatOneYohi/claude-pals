@@ -186,7 +186,7 @@ button { cursor: pointer; }
 .chip[hidden] { display: none; }
 .row { display: flex; align-items: flex-end; gap: 10px; }
 /* grows with the text up to 40vh; the wide writing view is in wheel.css */
-#prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40vh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: var(--panel); }
+#prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40vh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: none; position: relative; }
 #prompt:focus { border-color: var(--accent-2); }
 .go { min-height: 46px; border: 0; border-radius: 22px; padding: 0 24px; font-weight: 700; font-size: 17px; color: var(--on-accent); background: linear-gradient(var(--accent-light), var(--accent)); box-shadow: 0 5px 0 var(--accent-dark); }
 .go:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
