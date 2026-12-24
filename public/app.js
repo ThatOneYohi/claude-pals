@@ -12,6 +12,7 @@ import { setupSky, setPlace } from './sky.js';
 import { setupFence } from './fence.js';
 import { setupShopfront } from './shopfront.js';
 import { setupNews } from './news.js';
+import { splitTags, openTag, matchTags } from './tags.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -963,10 +964,10 @@ $('notifyBtn').onclick = async () => {
 $('termBtn').onclick = () => selected && api('/api/terminal', { petId: selected.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message));
 $('stopBtn').onclick = () => selected && api('/api/stop', { petId: selected.id }).catch((e) => toast(e.message));
 
-// ---------- "/" autocomplete for skills & commands ----------
+// ---------- autocomplete: "/" for skills & commands, "@" to tag a pal or a group ----------
 const KIND_TAG = { skill: '⚡ skill', command: '⌘ command', builtin: '🔧 built-in' };
 const cmdCache = new Map();   // target -> { at, list }
-let sg = { items: [], i: 0, open: false, seq: 0 };
+let sg = { items: [], i: 0, open: false, seq: 0, tag: null };   // tag: the @tag being typed (see openTag), null for a command
 
 async function loadCommands() {
   const target = mode === 'continue' && selected && !selected.kid ? { petId: selected.id } : { cwd: $('cwd').value.trim() || undefined };
@@ -986,9 +987,41 @@ function matchScore(c, q) {
   if (c.desc.toLowerCase().includes(q)) return 3;
   return 9;
 }
+// everyone you can tag (a pal doesn't need a tag for itself)
+function tagList(but = null) {
+  const pals = [...pets.values()].filter((p) => !p.kid && !p.special);
+  return [...pals.filter((p) => p !== but).map((p) => ({ kind: 'pal', name: p.name, desc: p.role || 'No job yet' })),
+    ...groups.map((g) => ({ kind: 'group', name: g.name, color: g.color, desc: pals.filter((p) => p.group === g.id).map((p) => p.name).join(', ') || 'Nobody is in it yet' }))];
+}
 function hideSuggest() { sg.open = false; sg.seq++; $('suggest').hidden = true; }
+// The @ list: small, right above the @ you are typing. It reads from the bottom up, so the first one is closest to your text (style.css turns it around).
+function renderTags() {
+  const box = $('suggest'), input = $('prompt');
+  box.className = 'suggest tags';
+  box.replaceChildren(...sg.items.map((t, i) => {
+    const row = Object.assign(document.createElement('div'), { className: `sg ${t.kind}${i === sg.i ? ' on' : ''}`, title: t.desc });
+    row.setAttribute('role', 'option'); row.dataset.i = i; if (t.color) row.style.setProperty('--g', t.color);
+    row.append(Object.assign(document.createElement('span'), { className: 'sg-name', textContent: t.name }), Object.assign(document.createElement('span'), { className: 'sg-desc', textContent: t.desc }));
+    return row;
+  }));
+  box.hidden = false; sg.open = true;
+  const at = charSpot(input, sg.tag.at), field = input.getBoundingClientRect(), dock = box.offsetParent, d = dock.getBoundingClientRect();
+  const left = Math.max(8, Math.min(at.x - 14, innerWidth - box.offsetWidth - 8)), line = Math.max(field.top, Math.min(at.y, field.bottom - 30));
+  box.style.left = `${left - d.left - dock.clientLeft}px`; box.style.bottom = `${d.bottom - dock.clientLeft - line + 4}px`;
+  box.querySelector('.sg.on')?.scrollIntoView({ block: 'nearest' });
+}
+// Where a character of a text box is on the screen (its top left corner): the browser doesn't tell, so measure a copy of the box
+function charSpot(input, i) {
+  const css = getComputedStyle(input), copy = document.createElement('div'), mark = document.createElement('span'), r = input.getBoundingClientRect();
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'padding']) copy.style[k] = css[k];
+  Object.assign(copy.style, { position: 'fixed', left: 0, top: 0, visibility: 'hidden', boxSizing: 'border-box', width: `${input.clientWidth}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+  mark.textContent = input.value.slice(i) || '@'; copy.append(input.value.slice(0, i), mark); document.body.append(copy);
+  const m = mark.getClientRects()[0]; copy.remove();
+  return { x: r.left + input.clientLeft + m.left, y: r.top + input.clientTop + m.top - input.scrollTop };
+}
 function renderSuggest(q) {
-  const box = $('suggest');
+  if (sg.tag) return renderTags();
+  const box = $('suggest'); box.className = 'suggest'; box.style.left = box.style.bottom = '';
   box.replaceChildren(...sg.items.map((c, idx) => {
     const row = document.createElement('div');
     row.className = 'sg' + (idx === sg.i ? ' on' : ''); row.setAttribute('role', 'option'); row.dataset.i = idx;
@@ -1009,19 +1042,32 @@ function renderSuggest(q) {
   box.querySelector('.sg.on')?.scrollIntoView({ block: 'nearest' });
 }
 async function updateSuggest() {
-  const v = $('prompt').value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
-  if (!m) return hideSuggest();
+  const box = $('prompt'), v = box.value, m = /^\/(\S*)$/.exec(v);   // only while you are still typing the command word
+  if (!m) {
+    const tag = box.selectionStart === box.selectionEnd ? openTag(v.slice(0, box.selectionStart)) : null;
+    const all = tag ? tagList(mode === 'continue' ? selected : null) : [], items = ['pal', 'group'].flatMap((kind) => matchTags(all.filter((t) => t.kind === kind), tag?.q));   // pals first
+    if (!items.length) return hideSuggest();
+    Object.assign(sg, { seq: sg.seq + 1, items, i: 0, tag });
+    return renderSuggest(tag.q);
+  }
   const q = m[1].toLowerCase(), seq = ++sg.seq;
   let list; try { list = await loadCommands(); } catch { return hideSuggest(); }
   if (seq !== sg.seq) return;                               // you kept typing; a newer lookup owns the popup
   sg.items = list.map((c) => [matchScore(c, q), c]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 60);
-  sg.i = 0;
+  sg.i = 0; sg.tag = null;
   if (!sg.items.length) return hideSuggest();
   renderSuggest(q);
 }
 function chooseSuggest(idx) {
   const c = sg.items[idx]; if (!c) return;
-  const input = $('prompt'); input.value = `/${c.name} `; input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  const input = $('prompt');
+  if (sg.tag) {
+    const { at, q } = sg.tag, end = at + 1 + q.length, gap = /^\s/.test(input.value.slice(end)) ? '' : ' ';
+    input.focus(); input.setSelectionRange(at, end);
+    if (!document.execCommand('insertText', false, `@${c.name}${gap}`)) { input.setRangeText(`@${c.name}${gap}`, at, end, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
+    return hideSuggest();
+  }
+  input.value = `/${c.name} `; input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   hideSuggest();
 }
 $('prompt').addEventListener('input', updateSuggest);
@@ -1031,13 +1077,14 @@ $('suggest').addEventListener('mousemove', (e) => { const r = e.target.closest('
 
 $('prompt').addEventListener('keydown', (e) => {
   if (sg.open && !e.isComposing) {
-    const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(/^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
-    if (e.key === 'ArrowDown') return move(1);
-    if (e.key === 'ArrowUp') return move(-1);
+    const move = (d) => { e.preventDefault(); sg.i = (sg.i + d + sg.items.length) % sg.items.length; renderSuggest(sg.tag ? sg.tag.q : /^\/(\S*)$/.exec($('prompt').value)?.[1].toLowerCase() || ''); };
+    if (e.key === 'ArrowDown') return move(sg.tag ? -1 : 1);                      // (the @ list goes from the bottom up)
+    if (e.key === 'ArrowUp') return move(sg.tag ? 1 : -1);
     if (e.key === 'Escape') { e.preventDefault(); return hideSuggest(); }
     if (e.key === 'Tab') { e.preventDefault(); return chooseSuggest(sg.i); }
-    // Enter completes the highlighted skill; if you already typed it in full, Enter sends it
-    if (e.key === 'Enter' && !e.shiftKey && $('prompt').value.trim() !== `/${sg.items[sg.i]?.name}`) { e.preventDefault(); return chooseSuggest(sg.i); }
+    // Enter completes the highlighted one; if you already typed it in full, Enter sends the message
+    const typed = sg.tag ? tagList().some((t) => t.name.toLowerCase() === sg.tag.q.trim()) : $('prompt').value.trim() === `/${sg.items[sg.i]?.name}`;
+    if (e.key === 'Enter' && !e.shiftKey && !typed) { e.preventDefault(); return chooseSuggest(sg.i); }
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
   if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line
@@ -1283,6 +1330,16 @@ function entryNode(p, en) {
     d.append(Object.assign(document.createElement('b'), { textContent: en.from ? `✈️ From ${en.from}` : `✈️ To ${en.to}` }), en.text);
     return d;
   }
+  if (en.kind === 'you') {                                                       // your @tags get a colour
+    const all = tagList();
+    d.append(...splitTags(en.text, all.map((t) => t.name)).map((t) => {
+      if (!t.name) return t.text;
+      const el = Object.assign(document.createElement('span'), { className: 'tagged', textContent: t.text }), color = all.find((x) => x.name.toLowerCase() === t.name.toLowerCase())?.color;
+      if (color) { el.classList.add('group'); el.style.setProperty('--g', color); }
+      return el;
+    }));
+    return d;
+  }
   if (en.kind !== 'pet') { d.textContent = en.text; return d; }
   d.classList.add('md');                                                         // a pal's message: show the Markdown formatting
   let frag = mdCache.get(en); if (!frag) { frag = renderMarkdown(en.text); mdCache.set(en, frag); }
@@ -1491,7 +1548,7 @@ const handlers = {
       const p = makePet(sp.id, sp.name, { cwd: sp.cwd, palette: sp.palette, pick: false, hat: sp.hat, outfit: sp.outfit });
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
-      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.group = sp.group || '';
+      applyFace(p, sp); showRole(p, sp.role); showMemory(p, sp); p.special = sp.special; p.group = sp.group || '';
       p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       const home = isNew ? atHome.has(sp.id) : p.homed;
       if (sp.busy) {
@@ -1533,7 +1590,7 @@ const handlers = {
   },
   skillLocked(ev) { const p = owner(ev); if (!p || p.locks.some((l) => l.id === ev.id)) return; p.locks.push({ id: ev.id, skill: ev.skill, args: ev.args }); renderLocks(p); },
   lockGone(ev) { const p = owner(ev); if (p) dropLock(p, ev.id); },
-  created(ev) { makePet(ev.petId, ev.name, { cwd: ev.cwd, palette: ev.palette, outfit: ev.outfit }); },
+  created(ev) { makePet(ev.petId, ev.name, { cwd: ev.cwd, palette: ev.palette, outfit: ev.outfit }).special = ev.special; },
   btwStart(ev) { const p = owner(ev); if (p) btwHead(p, ev.id, ev.q); },
   btwDone(ev) {
     const p = owner(ev); if (!p) return;

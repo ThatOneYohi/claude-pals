@@ -17,7 +17,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `guide.mjs`: the words of `/explain`: the steps of the tour, and the full guide for the Log.
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
 - `update.mjs`: asks git if there is a newer version on GitHub, and gets it when you press Update now.
-- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign. `face.js` (eyes, hair, tools…) is used by both the page and the server.
+- `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `fence.js` draws the fence along the hill, `shopfront.js` draws the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
 ## What happens when you send a task
@@ -29,6 +29,8 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 
 ## How pals message each other
 Every pal's Claude starts with this server as an extra MCP server, with the tools `list_pals` and `message_pal`. A key per pal, passed in the environment, tells the server who is writing. `message_pal` returns right away. The message starts a new task for a pal that is free, or is queued for one that is busy, marked as coming from a pal and not from you. An answer travels back the same way, so no pal ever waits for another and they can't block each other. An `ask` permission rule makes Claude bring the first message to you as a card, and the server checks the approval again before it delivers.
+
+When you tag a pal or a group with `@`, the server adds a short note below your message for Claude: who each tag is, with job and folder. The Log keeps only what you typed. A tag does not send anything by itself and does not replace your OK.
 
 ## How the manager hires
 The manager is not a pal but one short Claude run that ends with a list of candidates in a fixed format. It has its own small prompt, no MCP servers and only tools to read and search, so it starts with a fraction of what a normal session loads. It runs with `--restricted`, which keeps its file tools inside the folder of the job: a web page it reads can't talk it into opening your other files. The search lives in the server's memory, so every open page shows it, and it is gone after a restart. The pal you hire is a normal session, started with the model, effort and instructions of its candidate. Those are saved with the pal, so it keeps them when it continues later. Pals you make yourself use your own Claude Code settings.

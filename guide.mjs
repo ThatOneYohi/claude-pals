@@ -18,7 +18,7 @@ export const TOUR = [
   { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour.' },
   { at: '#infoBtn', text: "**🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click, and it comes back refreshed." },
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
-  { text: "Pals can **help each other**: tell one to ask another by name, and a **paper plane** flies over. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
+  { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
   { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. Under **📏 Standards** you write how you expect your pals to work.' },
   { at: '#homeBtn', text: "**👋 Say bye** ends a pal's session and removes it **for good**. It asks you to click twice, so you never lose a pal by accident. For a short break, use Sleep.", demo: 'wave' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** cheers everyone up.', demo: 'coins' },
@@ -84,6 +84,8 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 
 ## ✈️ Pals helping each other
 - Pals can message each other. Just ask: "ask Biscuit what the API returns, then build the page for it". They can work in different folders.
+- **Tag with @:** type \`@\` in the message box and start a name. Pick a pal or a group from the small list above it (↑↓, then Tab or Enter): pals are at the bottom, closest to your text, and groups have their own colour. The pal you write to then knows who you mean: the job and folder of each tagged pal, and who is in a tagged group.
+- A tag alone sends nothing to the tagged pals. Say what you want, like "tell @Biscuit the API is ready" or "ask everyone in @Front end what is left".
 - You see a **paper plane** fly across the yard, and both Logs show the message with **✈️ From** or **✈️ To**.
 - The first message between two pals asks for your OK. After that those two can talk until the server restarts. **Always let pals message each other** stops the question for all pals (\`/allowed\` takes it back).
 - A message can start work for the pal that gets it, and that uses your Claude plan like any other task.
