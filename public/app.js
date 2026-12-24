@@ -346,7 +346,7 @@ function removePet(p) {
     if (next && unreadOf(next).length) $('logpanel').hidden = true;             // (you didn't ask for its mail: leave it unread)
     if (next) select(next); else { selected = null; renderDock(); renderLog(); }
     clearDraft(p.id);                                                          // (now that the box shows someone else's)
-  }
+  } else renderDock();                                                         // (its group may be smaller now)
   renderEmpty();
 }
 
@@ -634,7 +634,7 @@ function poke(p) {
 }
 
 function select(p) {
-  if (p !== selected) { logFocus = null; if (selected) selected.newMark = null; }
+  if (p !== selected) { logFocus = null; if (selected) selected.newMark = null; if (mode === 'group') mode = 'continue'; }   // (clicking a pal means that pal)
   selected = p;
   try { if (p && !p.kid) localStorage.setItem(SEL_KEY, p.id); } catch {}
   for (const q of pets.values()) { q.wrap.classList.toggle('selected', q === p); q.house?.classList.toggle('selected', q === p); }
@@ -657,9 +657,18 @@ $('yard').addEventListener('wheel', (e) => {
 // ---------- dock ----------
 let mode = 'continue';
 function setMode(m) { mode = m; renderDock(); }
+// The group you can write to all at once: the selected pal's, when it isn't alone in it -> { g, members } or null
+function crewOf(p) {
+  const g = p && !p.kid && groupOf(p), members = g ? [...pets.values()].filter((q) => !q.kid && q.group === g.id) : [];
+  return members.length > 1 ? { g, members } : null;
+}
 function renderDock() {
   const hasSel = !!selected && !selected.kid;
   if (!hasSel) mode = 'new';
+  const crew = crewOf(selected);
+  if (mode === 'group' && !crew) mode = 'continue';
+  $('modeGroup').hidden = !crew; $('modeGroup').classList.toggle('on', mode === 'group');
+  if (crew) { $('modeGroup').textContent = `📣 ${crew.g.name}`; $('modeGroup').title = `Write to everyone in ${crew.g.name}: ${crew.members.map((q) => q.name).join(', ')}`; $('modeGroup').style.setProperty('--g', crew.g.color); }
   syncDraft();
   $('modeContinue').disabled = !hasSel;
   $('selName').textContent = hasSel ? selected.name : '…';
@@ -676,9 +685,9 @@ function renderDock() {
   if (!hasSel || selected !== homeFor) resetHome();
   const busyTarget = mode === 'continue' && hasSel && selected.busy;   // a busy pal can still be talked to
   $('go').disabled = false;
-  $('go').textContent = busyTarget ? 'Queue' : 'Go!';
+  $('go').textContent = mode === 'group' ? `Tell all ${crew.members.length}` : busyTarget ? 'Queue' : 'Go!';
   $('nowBtn').hidden = !busyTarget; $('hint').hidden = !busyTarget;
-  $('prompt').placeholder = mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
+  $('prompt').placeholder = mode === 'group' ? `Tell everyone in ${crew.g.name}…` : mode === 'new' ? 'Give a new pal a task…' : hasSel ? (busyTarget ? `Add something for ${selected.name} while it works…` : `Tell ${selected.name} what to do next…`) : 'What should we do today?';
   renderQueued();
   renderAttention();
   fitBox();
@@ -708,6 +717,7 @@ function renderEmpty() { $('empty').style.display = [...pets.values()].some((p) 
 
 $('modeContinue').onclick = () => setMode('continue');
 $('modeNew').onclick = () => setMode('new');
+$('modeGroup').onclick = () => { setMode('group'); $('prompt').focus(); };
 // ---------- pictures: paste (or drop) a screenshot; it shows as a thumbnail, the box gets "[Image #1]" to refer to it ----------
 const attached = [];                       // { n, type, data (base64), url (for the thumbnail) }
 let imgN = 0;
@@ -735,7 +745,7 @@ function storeDrafts() {
   try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).filter(([, text]) => text)))); } catch {}
 }
 function syncDraft() {                                                         // called whenever the pal or the mode may have changed
-  const key = mode === 'continue' && selected && !selected.kid ? selected.id : 'new';
+  const key = mode === 'group' ? `group:${selected.group}` : mode === 'continue' && selected && !selected.kid ? selected.id : 'new';
   if (key === draftKey) return;
   const box = $('prompt');
   if (draftKey && (box.value || attached.length)) drafts.set(draftKey, { text: box.value, images: [...attached] });
@@ -816,6 +826,7 @@ async function send(now = false, asNew = false) {                               
   if (!text && !attached.length) return;
   if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
   const target = !asNew && mode === 'continue' && selected && !selected.kid ? selected : null, from = draftKey;
+  if (!asNew && mode === 'group') return sendToGroup(text, from);
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
@@ -835,6 +846,19 @@ async function send(now = false, asNew = false) {                               
     }
   } catch (err) { toast(err.message); }
   $('nowBtn').disabled = false;
+  renderDock();
+}
+// To everyone in the selected pal's group. Who is working reads it after its step, the others start on it right away.
+async function sendToGroup(text, from) {
+  $('go').disabled = true;
+  try {
+    const r = await api('/api/group/message', { id: selected.group, prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined });
+    clearDraft(from);
+    r.sent.map((id) => pets.get(id)).filter(Boolean).forEach((p, i) => setTimeout(() => {
+      throwPlane({ el: $('modeGroup').hidden ? $('go') : $('modeGroup') }, p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el });
+      say(p, '📣 Got it!', 3000);
+    }, i * 250));
+  } catch (err) { toast(err.message); }
   renderDock();
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); send(false); });
@@ -970,6 +994,7 @@ const cmdCache = new Map();   // target -> { at, list }
 let sg = { items: [], i: 0, open: false, seq: 0, tag: null };   // tag: the @tag being typed (see openTag), null for a command
 
 async function loadCommands() {
+  if (mode === 'group') return [];                                             // (commands go to one pal at a time)
   const target = mode === 'continue' && selected && !selected.kid ? { petId: selected.id } : { cwd: $('cwd').value.trim() || undefined };
   const key = JSON.stringify(target);
   const hit = cmdCache.get(key);
@@ -1096,13 +1121,14 @@ $('prompt').addEventListener('keydown', (e) => {
 });
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
+$('modeGroup').addEventListener('click', updateSuggest);
 
 // cards that need an answer, and the information card, stay next to their pal (beside.js)
 const placeCards = setupBeside({
   cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: c._beside.house || c._beside.wrap })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: selected.house || selected.wrap }] : [])],
   pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
 });
-const manager = setupManager({ api, toast, folder: () => (mode === 'continue' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
+const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   menu: (e, choices, done) => {                                                // choices: [icon, label, note, what it does]
     const from = e.currentTarget;
@@ -1332,6 +1358,7 @@ function entryNode(p, en) {
   }
   if (en.kind === 'you') {                                                       // your @tags get a colour
     const all = tagList();
+    if (en.group) d.append(Object.assign(document.createElement('b'), { className: 'toall', textContent: `📣 To everyone in ${en.group}` }));
     d.append(...splitTags(en.text, all.map((t) => t.name)).map((t) => {
       if (!t.name) return t.text;
       const el = Object.assign(document.createElement('span'), { className: 'tagged', textContent: t.text }), color = all.find((x) => x.name.toLowerCase() === t.name.toLowerCase())?.color;
@@ -1578,7 +1605,7 @@ const handlers = {
       if (p.asks.length) { p.preAsk = p.preAsk || { action: 'think', text: '💭 Thinking' }; setAction(p, 'ask'); }
       else if (p.action === 'ask') setAction(p, p.busy ? 'think' : 'idle');
     }
-    for (const k of [...drafts.keys()]) if (k !== 'new' && !pets.has(k)) clearDraft(k);
+    for (const k of [...drafts.keys()]) if (k !== 'new' && !pets.has(k) && !groups.some((g) => k === `group:${g.id}`)) clearDraft(k);
     arrangeGroups();
     if (firstHello) {
       firstHello = false;

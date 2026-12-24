@@ -15,7 +15,7 @@ export const TOUR = [
   { at: '#logpanel', text: 'Click a pal to open its **📜 Log**: the whole conversation. A pal with **news** holds up a **blue flag** until you read it. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#termBtn', ifShown: true, text: "**⌨️ Terminal** opens a normal Claude in your Terminal, in this pal's folder. Handy for things that need a real terminal, like logging in to MCP servers." },
-  { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour.' },
+  { at: '#groupBtn', text: '**🗂️ Group** keeps pals that belong together side by side, inside a frame with a name and a colour. Click one of them and pick **📣** at the bottom to write to the whole group at once.' },
   { at: '#infoBtn', text: "**🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click, and it comes back refreshed." },
   { at: '#sleepBtn', text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house to read the log or wake the pal up. Zzz… oh! I'm awake!", demo: 'nap' },
   { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house to call it to the yard." },
@@ -123,6 +123,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 ## 🗂️ Groups
 - **🗂️ Group** puts the selected pal in a group (make one, rename it, change its colour, delete it).
 - Grouped pals stand together inside a dashed frame with the group's name on top. When they sleep, their houses sit together in a dashed rectangle with the name.
+- **📣 Write to everyone:** click a pal in a group (or a squad) and pick **📣** with the group's name, next to **Ask**. Your message goes to each of them: who is free starts on it, who is working reads it after the current step. Every one of them uses tokens to read it. Commands like \`/compact\` still go to one pal at a time.
 
 ## 🎩 Shop, coins and treats
 - Finished tasks earn **XP** (levels) and **🪙 coins**. The ❤️ bar is happiness: a **🍰 Treat** (5 coins) cheers up your pals.

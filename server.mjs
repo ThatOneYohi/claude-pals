@@ -578,10 +578,10 @@ function clearQueued(pet) {
 
 // A message for a pal that is busy. "now" interrupts the current step first (like pressing Esc and then typing),
 // otherwise Claude reads it after the step it is on (like typing while it works in the terminal).
-// from: the pal that wrote it, when it isn't you
-function pushMessage(pet, text, now, images, from) {
-  const log = (extra) => (from ? addLog(pet, 'mail', text, { ...extra, from: from.name }) : addLog(pet, 'you', text + imageNote(images), extra));
-  const sent = from ? wrapMail(from.name, text) : withTags(pet, text);
+// from: the pal that wrote it, when it isn't you · group: you sent it to everyone in this group
+function pushMessage(pet, text, now, images, from, group) {
+  const log = (extra) => (from ? addLog(pet, 'mail', text, { ...extra, from: from.name }) : addLog(pet, 'you', text + imageNote(images), { ...extra, ...(group ? { group: group.name } : {}) }));
+  const sent = from ? wrapMail(from.name, text) : withTags(pet, text) + (group ? groupNote(group, pet) : '');
   if (!pet.proc || !pet.stdinOpen || pet.stopping) { // Claude is just wrapping up, or you stopped it: this becomes the next task
     log({});
     pet.followups.push({ text: sent, images });
@@ -1111,6 +1111,28 @@ function hire(body) {
   return { petId: team[0].id, name: team[0].name, ...(squad ? { squad: team.map((p) => p.name) } : {}) };
 }
 
+// ---------- one message from you to everyone in a group ----------
+const inGroup = (g) => [...pets.values()].filter((p) => p.group === g.id && !p.special);
+// Below the message, so nobody passes it on to pals that have it already. The Log keeps what you typed.
+const groupNote = (g, me) => `\n\n[Added by Claude Pals: the user sent this to everyone in the group "${g.name}": ${inGroup(g).map((p) => (p === me ? `${p.name} (you)` : p.name)).join(', ')}. Each of them got it, so don't pass it on. Do only what concerns your own work. If nothing does, say so in one line.]`;
+function messageGroup(body) {
+  const g = state.groups.find((x) => x.id === String(body.id)), members = g ? inGroup(g) : [], images = cleanImages(body.images);
+  if (!members.length) throw fail(404, 'There is nobody in that group any more.');
+  const text = String(body.prompt || '').trim() || (images.length ? 'Please take a look at the attached picture.' : '');
+  if (!text) throw fail(400, 'Say something first!');
+  if (text.length > 20000) throw fail(400, 'That is a lot to say at once.');
+  if (/^\/[\w:.-]+(?:\s|$)/.test(text)) throw fail(400, `${text.split(/\s/)[0]} goes to one pal at a time. Pick a pal for it.`);
+  for (const pet of members) {
+    youSpoke(pet);
+    if (pet.busy) { pushMessage(pet, text, false, images, null, g); continue; }
+    addLog(pet, 'you', text + imageNote(images), { group: g.name });
+    if (!pet.role) giveRole(pet);
+    emit({ type: 'start', petId: pet.id });
+    run(pet, withTags(pet, text) + groupNote(g, pet), false, images);
+  }
+  return { sent: members.map((p) => p.id) };
+}
+
 async function startTask(body) {
   let prompt = String(body.prompt || '').trim();
   let lockPet = null, lockId = null;
@@ -1476,7 +1498,7 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
-const NOT_NOW = new Set(['/api/task', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
+const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
 // Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
 function whyNot() {
   const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
@@ -1558,10 +1580,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       if (req.method !== 'POST') throw fail(405, 'POST only');
       if (!authed(req, url)) throw fail(401, 'Open the link printed in the terminal (it has the token).');
-      const body = await readJson(req, url.pathname === '/api/task' ? 30_000_000 : 1_000_000);
+      const body = await readJson(req, ['/api/task', '/api/group/message'].includes(url.pathname) ? 30_000_000 : 1_000_000);
       let out = { ok: true };
       if (updating && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
+      else if (url.pathname === '/api/group/message') out = messageGroup(body);
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
       else if (url.pathname === '/api/manager/hire') out = hire(body);

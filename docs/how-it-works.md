@@ -32,6 +32,8 @@ Every pal's Claude starts with this server as an extra MCP server, with the tool
 
 When you tag a pal or a group with `@`, the server adds a short note below your message for Claude: who each tag is, with job and folder. The Log keeps only what you typed. A tag does not send anything by itself and does not replace your OK.
 
+**📣** sends your message to every pal in a group. The server delivers it to each one as a normal message from you, with a note that the others have it too, so they don't pass it on.
+
 ## How the manager hires
 The manager is not a pal but one short Claude run that ends with a list of candidates in a fixed format, and one line on why it is one pal or a team. It has its own small prompt, no MCP servers and only tools to read and search, so it starts with a fraction of what a normal session loads. It runs with `--restricted`, which keeps its file tools inside the folder of the job: a web page it reads can't talk it into opening your other files. The search lives in the server's memory, so every open page shows it, and it is gone after a restart. The pal you hire is a normal session, started with the model, effort and instructions of its candidate. Those are saved with the pal, so it keeps them when it continues later. Pals you make yourself use your own Claude Code settings.
 
