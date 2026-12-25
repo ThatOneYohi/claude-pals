@@ -44,6 +44,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- With the Log open, a click on a pal shows its Log. A pal with unread messages opens its Log on the first click too. Click again, or double-click, for the wheel.
 - With the shop open, a click on a pal only selects it, so you can dress the next one. Click it again for its wheel.
 - The menus now look like the world you are in: bunting in the Yard, an arcade cabinet for the robots, wood and grass on the Critter Trail, and a thin line with a cursor in Binary. That goes for the Log, Hire, Standards, Groups, Shop, Settings and every other menu, with the colours of your theme. The title of a menu stays in sight while you scroll, what you picked has a ✓ or a bar next to its colour, and the list of keys fits on a phone.
 - The cards that ask for your OK stand next to their pal instead of in the top right corner.
@@ -52,7 +53,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.
 - The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
 - In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.
-- Clicking a pal no longer opens its Log by itself: pick **📜 Log** in its wheel, or click the blue number to go straight there. A napping pal keeps sleeping until you choose **☀️ Wake up**.
+- Clicking a pal opens its wheel, and its Log is one of the actions there: **📜 Log**. A napping pal keeps sleeping until you choose **☀️ Wake up**.
 - The buttons under the message box are gone. What you do with one pal is in its wheel, and Alerts and Theme are round buttons in the top right corner.
 - The Log and the Shop have a **✕** to close them.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.

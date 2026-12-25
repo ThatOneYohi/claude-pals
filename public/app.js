@@ -1263,11 +1263,18 @@ function openWheel(p, more = false, { focus = true } = {}) {
     hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
 }
 function tapPal(p, e) {
-  const was = p === selected; select(p);
+  const was = p === selected, news = unreadOf(p).length > 0; select(p);
   if (e.target.closest('.newdot, .mailbox')) return openLog();
-  if (!$('shop').hidden && !was) return;                                       // the shop is open: the first click only picks who to dress
+  if (!$('shop').hidden) { if (!was) return; }                                 // the shop is open: the first click only picks who to dress
+  else if ($('logpanel').hidden ? news : !was || logFocus) { openLog(); justOpened = { p, at: Date.now(), x: e.clientX, y: e.clientY }; return; }   // the Log is open, or there is something to read: the first click shows its Log
   openWheel(p);
 }
+// The Log may open right over the pal. The second half of a double click then lands on the Log, but it was meant for the pal.
+let justOpened = null;
+$('logpanel').addEventListener('click', (e) => {
+  const j = justOpened; justOpened = null;
+  if (j && Date.now() - j.at < 500 && Math.hypot(e.clientX - j.x, e.clientY - j.y) < 12) { e.preventDefault(); e.stopPropagation(); openWheel(j.p); }
+}, true);
 wheel.flick((n) => { const at = !n.closest('button, input, .kid, .bubble, .btws, .newdot, .mailbox') && n.closest('.pet-wrap, .house'); return at ? [...pets.values()].find((p) => !p.kid && stand(p) === at) : null; },
   (p) => { select(p); openWheel(p); });
 
