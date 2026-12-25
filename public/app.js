@@ -1544,7 +1544,7 @@ function markSeen() {
   renderUnread(p); api('/api/read', { petId: p.id }).catch(() => {});
 }
 $('entries').addEventListener('scroll', () => { markSeen(); renderNewBtn(); });
-$('logNew').onclick = () => { $('entries').scrollTop = $('entries').scrollHeight; };
+$('logNew').onclick = () => { logView.hold = false; $('entries').scrollTop = $('entries').scrollHeight; };
 window.addEventListener('focus', markSeen);
 document.addEventListener('visibilitychange', markSeen);
 const newLine = Object.assign(document.createElement('div'), { className: 'newline', textContent: 'New' });
@@ -1660,7 +1660,7 @@ function renderLog() {
   const p = selected && !selected.kid ? selected : null, f = p ? logFocus : null;
   $('logtitle').textContent = f ? `🐣 ${f.label}` : p ? `📜 ${p.name}'s log` : '📜 Log';
   const box = $('entries'), list = p ? (f ? p.log.filter((e) => e.actor === f.id) : p.log) : [], viewId = p ? p.id + (f ? ':' + f.id : '') : null;
-  const stick = !p || viewId !== logView.id || box.scrollHeight - box.scrollTop - box.clientHeight < 90;   // don't yank you down while you're reading up
+  const stick = !p || viewId !== logView.id || !logView.hold && box.scrollHeight - box.scrollTop - box.clientHeight < 90;   // don't yank you down while you're reading up
   const same = !!p && logView.id === viewId && logView.entries.length <= list.length && logView.entries.every((e, k) => e === list[k]);
   if (!same) {
     logView = { id: viewId, entries: [...list], nodes: list.map((en) => entryNode(p, en)) };
@@ -1710,26 +1710,30 @@ function btwHead(p, id, q) {
   const pet = headOf(p, 'think'); el.querySelector('.btwtag').before(pet);
   const bubble = el.querySelector('.btwbubble');
   bubble.textContent = '💭 …'; bubble.classList.add('show');
-  if (q) el.title = `Side question: ${q}`;
-  const h = { el, pet, bubble, key, timer: 0, leave: 0, pal: p };
+  el.title = `${q ? `Side question: ${q}\n` : ''}Click to see it in the Log`;
+  const h = { el, pet, bubble, key, q, timer: 0, leave: 0, pal: p };
   let dots = 0; h.timer = setInterval(() => { bubble.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
-  // the bubble opens the log at this answer; the little head itself sends it away
-  el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.btwbubble') && h.text) showBtwInLog(p, h); else btwLeave(h); });
+  // the bubble or the head: the log opens at this question, and once it is answered the head is done
+  el.addEventListener('click', (e) => { e.stopPropagation(); showBtwInLog(p, h); if (h.text) btwLeave(h); });
   box.append(el); btwHeads.set(key, h);
   return h;
 }
-// Open the pal's log and scroll to the side question's answer (and its question just above it).
+// Open the pal's log at the side question's answer, or at the question while the answer is still coming.
 function showBtwInLog(p, h) {
   select(p); logFocus = null;
   $('logpanel').hidden = false; $('shop').hidden = true;
-  const en = p.log.findLast((e) => (e.kind === 'pet' || e.kind === 'err') && (e.text === h.text || e.text === `💭 (btw) ${h.text}`));
+  const answer = h.text && p.log.findLast((e) => (e.kind === 'pet' || e.kind === 'err') && (e.text === h.text || e.text === `💭 (btw) ${h.text}`));
+  const en = answer || p.log.findLast((e) => e.kind === 'you' && (h.q ? e.text === `/btw ${h.q}` : e.text.startsWith('/btw ')));
   if (en) { expanded.add(en); logView.id = null; }            // a long answer opens in full, and the list is rebuilt for that
   renderLog(); renderNow();
+  h.follow = !h.text;                                         // the answer is shown when it comes
   const node = en && logView.nodes[logView.entries.indexOf(en)];
   if (!node) return;
-  node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  logView.hold = true;                                        // a working pal keeps writing: stay here, don't follow it down
+  node.scrollIntoView({ block: node.offsetHeight > $('entries').clientHeight * .8 ? 'start' : 'center' });
   node.classList.remove('hit'); void node.offsetWidth; node.classList.add('hit');
 }
+for (const e of ['wheel', 'touchmove', 'pointerdown', 'keydown']) $('entries').addEventListener(e, () => { logView.hold = false; }, { passive: true });   // (you scroll yourself again)
 function btwLeave(h) {
   clearInterval(h.timer); clearTimeout(h.leave);
   btwHeads.delete(h.key);
@@ -1845,6 +1849,7 @@ const handlers = {
     h.el.querySelector('.btwtag').textContent = ev.ok ? 'btw' : 'btw ✗';
     clearTimeout(h.leave);
     h.leave = setTimeout(() => btwLeave(h), Math.min(70_000, 20_000 + plain.length * 70));
+    if (h.follow && logView.hold && p === selected && !$('logpanel').hidden) { showBtwInLog(p, h); btwLeave(h); }
   },
   outfit(ev) { const p = pets.get(ev.petId); if (p && OUTFIT_IDS.includes(ev.outfit)) { p.el.dataset.outfit = ev.outfit; redress(p); if (!$('shop').hidden) renderShop(); } },
   role(ev) { const p = pets.get(ev.petId); if (p && ev.role !== p.role) showRole(p, ev.role); },

@@ -120,7 +120,7 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 
 ## 💬 Slash commands
 Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
-- \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the bubble to jump to it in the Log.
+- \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the head or its bubble to jump to it in the Log, also while the answer is still coming.
 - \`/mcp\` lists the MCP servers a pal can use.
 - \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
 - \`/manager job\` asks the manager to find someone for a job.
