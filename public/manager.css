@@ -65,7 +65,7 @@
 .mg-plan { font-size: 13px; } .mg-plan summary { cursor: pointer; color: var(--link); font-weight: 600; } .mg-plan textarea { margin-top: 8px; }
 .mg-squad .mg-reason { max-width: none; }
 .mg-squad > .mg-foot { position: sticky; bottom: -16px; z-index: 1; background: var(--panel); padding: 6px 0; }
-.mg-squad .mg-foot .ask-yes { border: 0; border-radius: 16px; padding: 10px 20px; font: inherit; font-weight: 700; color: #fff; }
+.mg-squad .mg-foot .ask-yes { border: 0; padding: 10px 20px; font: inherit; font-weight: 700; color: #fff; }
 .mg-links { font-size: 12px !important; max-width: 700px; } .mg-links a { color: var(--link); }
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 

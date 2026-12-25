@@ -1,0 +1,64 @@
+/* The look of every menu: the panels (.panel), the small windows (.gmenu) and the cards that ask you something (.askcard).
+   The selectors are here, once. A world only sets the --m- values below in its own file, and a new menu that uses these classes gets the look by itself. */
+body {
+  --m-line: var(--line); --m-width: 3px; --m-round: 22px; --m-ring: 0 0 #0000;                                          /* the frame: its colour, width, corners, and what runs around it */
+  --m-bar: var(--panel); --m-bar-text: var(--text); --m-bar-top: 10px; --m-bar-line: 2px solid var(--line); --m-size: 17px; --m-title: 700 1em/1.25 var(--font);   /* the title bar */
+  --m-round-m: 16px; --m-round-s: 12px; --m-dot: 50%;                                                                  /* corners: cards; buttons and fields; a group's colour */
+  --m-msg: 16px 16px 16px 5px; --m-you: 16px 16px 5px 16px; --m-msg-edge: 0 0 #0000;                                   /* a message in the Log, and yours */
+  --m-card: var(--panel-soft); --m-stage: none;                                                                        /* someone to hire: the card, and what the pal stands in */
+  --m-open: menupop; --m-open-time: .32s; --m-open-ease: cubic-bezier(.3,1.5,.5,1); --m-deal: menudeal; --m-tick: linear;   /* how a menu opens, how a card is dealt, how things move */
+}
+/* the room inside a menu, and beside its title */
+.panel, .gmenu:is(.infocard, .newscard, .keyscard) { --py: 14px; --px: 16px; --title-x: 16px; } .gmenu { --py: 8px; --px: 8px; --title-x: 12px; }
+
+/* the frame */
+:is(.panel, .gmenu) { padding: var(--py) var(--px); border: var(--m-width) solid var(--m-line); border-radius: var(--m-round); box-shadow: var(--m-ring), 0 12px 30px var(--shadow); }
+.askcard { border-width: var(--m-width) var(--m-width) var(--m-width) 9px; border-top-color: var(--m-line); border-right-color: var(--m-line); border-bottom-color: var(--m-line); border-radius: var(--m-round-m); box-shadow: var(--m-ring), 0 12px 30px var(--shadow); }
+.askdock { padding: 8px; }   /* (room for the ring) */
+/* (scale, translate and rotate, not transform: some menus use that to stand in the middle) */
+:is(.panel, .gmenu, .askcard) { animation: var(--m-open) var(--m-open-time) var(--m-open-ease) backwards; }
+
+/* the title bar. It stays in sight when the menu scrolls */
+:is(.loghead, .mg-head, .gm-head, .ic-name, .newscard > h4) { position: sticky; z-index: 2; top: calc(-1 * var(--py)); flex: none; display: flex; align-items: center; gap: 8px; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) 8px; padding: var(--m-bar-top) var(--title-x) 9px;
+  color: var(--m-bar-text); background: var(--m-bar); border-bottom: var(--m-bar-line); border-radius: calc(var(--m-round) - var(--m-width)) calc(var(--m-round) - var(--m-width)) 0 0; }
+:is(.loghead h3, .mg-head h3, .gm-head, .ic-name, .newscard > h4) { font: var(--m-title); font-size: var(--m-size); }
+.gmenu > .gm-head { font-size: max(11px, calc(var(--m-size) * .86)); }
+:is(.loghead, .mg-head) h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(.loghead, .mg-head) :is(.chip, .x) { color: var(--text); }
+
+:is(.panel, .gmenu, .askcard) ::placeholder { color: var(--text-dim); opacity: 1; }
+
+/* corners */
+:is(.panel, .gmenu, .askcard) :is(.chip, .x, .go, .gm-ico, .gm-row, .gm-input, .entry-btn, .qnow, .switch, .pm-item, input, textarea, select, .ask-yes, .ask-btns button, .ask-body, .q-opt, .shoptabs button, .mg-error, .mg-reason, .mg-applied, .mg-tags span, .mg-best, .mg-banner, .nw-cmd code, .nw-tip, .nw-error), .lognew, .md pre { border-radius: var(--m-round-s); }
+:is(.item, .shopsecs button, .lognow, .mg-card) { border-radius: var(--m-round-m); }
+.mg-slot { border-radius: calc(var(--m-round-m) + 2px); }
+.gm-dot { border-radius: var(--m-dot); }
+
+/* the Log */
+.entry { border-radius: var(--m-msg); }
+.entry:not(.tool, .you, .mail) { box-shadow: var(--m-msg-edge); }
+:is(.entry.you, .entry.mail.in) { border-radius: var(--m-you); }
+
+/* the ones you can hire: dealt like cards, each on a small stage of this world */
+.managerpanel { overflow-x: hidden; }   /* (a card may swing past the edge) */
+.mg-card { background: var(--m-card); transition: translate .2s, border-color .2s; }
+.mg-card, .mg-slot > .mg-card { animation-name: var(--m-deal); }
+.mg-card:is(:hover, :focus-within) { translate: 0 -3px; }
+.mg-card .pet { width: auto; margin: 0; padding: 8px calc(50% - 42px) 2px; background: var(--m-stage); border-radius: var(--m-round-s); }
+/* looking for someone: a strip that runs until there is news (the steps under it say what happens) */
+.mg-steps::before { content: ''; height: 10px; border-radius: var(--m-round-s); background: repeating-linear-gradient(90deg, var(--accent) 0 12px, var(--chip) 12px 20px); animation: menurun .8s var(--m-tick) infinite; }
+
+/* what is chosen also has a mark, not only a colour */
+.mg-subjects .chip.on::before { content: '✓ '; }
+.q-opt.on b::after { content: ' ✓'; }
+.shoptabs button.on { box-shadow: inset 5px 0 0 var(--accent); }
+
+:is(.panel, .gmenu, .askcard) :is(button, input, textarea, select, summary, a):focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-2) 60%, var(--text)); outline-offset: 1px; }
+.gm-pick:focus-visible, .pm-item:focus-visible { outline-offset: -2px !important; }
+:is(.loghead, .mg-head) :is(.chip, .x):focus-visible { outline-color: var(--m-bar-text); }
+
+@keyframes menupop { from { opacity: 0; scale: .94; translate: 0 12px; } }
+@keyframes menudeal { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes menurun { to { background-position: 20px 0; } }
+@media (prefers-reduced-motion: reduce) { .mg-card { translate: none !important; } }
+@media (max-width: 480px) { .shop .items { grid-template-columns: repeat(2, 1fr); } }   /* (three do not fit) */

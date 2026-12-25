@@ -79,7 +79,8 @@
 .kb :is(.name, .house-name)[data-num]::before { content: attr(data-num); display: inline-block; min-width: 17px; margin: 0 5px 0 -5px; border-radius: 6px; background: #23202e; color: #fff; font-size: 11px; line-height: 17px; text-align: center; vertical-align: 1px; }
 .kb .house-name[data-num]::before { min-width: 14px; line-height: 14px; font-size: 10px; margin: 0 3px 0 -3px; }
 .keyscard { display: block; width: min(720px, calc(100vw - 16px)); max-height: calc(100vh - 90px); padding: 14px 18px; font-size: 14px; columns: 300px; column-gap: 26px; }
-.keyscard .gm-head { column-span: all; font-size: 15px; padding: 0 0 4px; }
+.keyscard .gm-head { column-span: all; }
+@media (max-width: 640px) { .keyscard { columns: auto; max-height: calc(100vh - 125px); } }   /* (one column that scrolls down) */
 .keyscard h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); break-after: avoid; }
 .keyscard p { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; margin: 0; padding: 3px 0; line-height: 1.25; break-inside: avoid; } .keyscard kbd + kbd { margin-left: 3px; }
 @media (hover: none) and (pointer: coarse) { #keysBtn { display: none; } }

@@ -1,5 +1,12 @@
 /* The Yard. Its colours are mixed from the theme's own, so every theme repaints it. */
 [data-world="yard"] body { --y-leaf: color-mix(in srgb, var(--hill-front) 52%, #2f8f5b); --y-leaf2: color-mix(in srgb, var(--hill-front) 78%, #3da866); --y-leaf3: color-mix(in srgb, var(--hill-back) 70%, #fff); --y-wood: color-mix(in srgb, #9a6a45 78%, var(--sky-mid)); --y-shade: color-mix(in srgb, var(--hill-front) 60%, #1d5a48); --y-mount: color-mix(in srgb, var(--sky-mid) 66%, #7c9fd0); --y-snow: color-mix(in srgb, var(--sky-low) 70%, #fff); --y-hill3: color-mix(in srgb, var(--hill-back) 38%, var(--sky-mid)); --y-hill2: color-mix(in srgb, var(--hill-back) 68%, color-mix(in srgb, var(--hill-front) 60%, #4fb3a0)); --y-far: color-mix(in srgb, var(--y-leaf) 58%, var(--sky-mid)); --y-far2: color-mix(in srgb, var(--y-leaf2) 60%, var(--sky-low)); --y-band: color-mix(in srgb, var(--hill-back) 82%, #fff); --y-band2: color-mix(in srgb, var(--hill-front) 80%, #3c7a45); --y-pond: color-mix(in srgb, var(--sky-top) 82%, #2f8fd0); --y-core: #ffd95e; --y-wall: color-mix(in srgb, #fff4e2 82%, var(--sky-mid)); --y-sail: color-mix(in srgb, #fff 86%, var(--sky-mid)); --y-tuft: color-mix(in srgb, var(--hill-front) 78%, #2c7a4a); --y-cloud2: color-mix(in srgb, var(--cloud) 72%, var(--sky-top)); }
+/* its menus: a hedge around them, and bunting under the top like over a group */
+[data-world="yard"] body {
+  --y-flags: linear-gradient(var(--m-line), var(--m-line)) 0 0 / 100% 2px no-repeat, conic-gradient(from -32deg at 50% 100%, var(--accent) 63.5deg, transparent 64.5deg) 0 1px / 54px 13px repeat-x, conic-gradient(from -32deg at 50% 100%, var(--accent-2) 63.5deg, transparent 64.5deg) 18px 1px / 54px 13px repeat-x, conic-gradient(from -32deg at 50% 100%, var(--y-core) 63.5deg, transparent 64.5deg) 36px 1px / 54px 13px repeat-x;
+  --m-line: color-mix(in srgb, var(--hill-edge) 80%, var(--panel)); --m-width: 4px; --m-round: 26px; --m-round-m: 20px; --m-round-s: 14px;
+  --m-bar: var(--y-flags), color-mix(in srgb, var(--hill-front) 14%, var(--panel)); --m-bar-top: 21px; --m-bar-line: 2px dashed var(--m-line);
+  --m-stage: radial-gradient(75% 34% at 50% 100%, var(--hill-back) 97%, transparent), linear-gradient(var(--sky-top), var(--sky-low)); --m-deal: ydeal; --m-open-time: .38s;
+}
 .shut { display: none; }
 [data-action="sleep"] .shut { display: block; }
 [data-action="sleep"] .look:has(.shut) .blink { display: none; }
@@ -54,3 +61,4 @@
 @keyframes ywing { to { transform: scaleX(.35); } }
 @keyframes yfly { 20% { transform: translate(60px, -40px); } 45% { transform: translate(150px, 10px); } 70% { transform: translate(70px, 46px); } }
 @keyframes flagl { from { transform: skewX(-7deg); } to { transform: skewX(8deg); } }
+@keyframes ydeal { from { opacity: 0; transform: perspective(700px) rotateY(80deg) scale(.9); } 60% { opacity: 1; transform: perspective(700px) rotateY(-9deg) scale(1.03); } to { opacity: 1; transform: none; } }

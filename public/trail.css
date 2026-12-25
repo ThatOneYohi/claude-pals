@@ -26,6 +26,19 @@
 .trailw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 324px; background: var(--ground-tile) 0 0 / 240px 324px repeat-x, linear-gradient(transparent 60px, var(--soil) 60px); }
 [data-world="trail"] .dock { border: 4px solid var(--wood); box-shadow: 0 0 0 4px var(--wood2), 0 0 0 8px var(--wood), 0 14px 26px var(--shadow); border-radius: 22px; }
 [data-world="trail"] .stats { border-color: var(--wood); }
+/* its menus: the frame of the message box, a plank for the title, and cards like a piece of the path */
+[data-world="trail"] body {
+  --t-turf: radial-gradient(circle at 9px 3px, var(--t-grass) 8.5px, #0000 9px) 0 0 / 18px 12px repeat-x, linear-gradient(var(--t-grass), var(--t-grass)) 0 0 / 100% 5px no-repeat;
+  --m-line: var(--wood); --m-width: 4px; --m-round: 20px; --m-round-m: 16px; --m-round-s: 11px; --m-dot: 70% 10% 70% 10%;
+  --m-ring: 0 0 0 4px var(--wood2), 0 0 0 7px var(--wood);
+  --m-bar: linear-gradient(#0000 30%, color-mix(in srgb, var(--wood) 22%, #0000) 30% 34%, #0000 34% 74%, color-mix(in srgb, var(--wood) 16%, #0000) 74% 78%, #0000 78%), var(--wood2); --m-bar-text: color-mix(in srgb, var(--wood) 72%, #000); --m-bar-line: 4px solid var(--wood);
+  --m-msg: 5px 16px 16px 16px; --m-you: 16px 5px 16px 16px;
+  --m-card: var(--t-turf), var(--panel-soft); --m-stage: radial-gradient(70% 26% at 50% 100%, var(--t-grass) 97%, #0000), linear-gradient(var(--sky-top), var(--sky-low));
+  --m-open: plank; --m-open-time: .5s; --m-open-ease: ease-out; --m-deal: tdeal;
+}
+[data-world="trail"] :is(.loghead, .mg-head, .gm-head, .ic-name, .newscard > h4)::before { content: ''; flex: none; width: 13px; height: 15px; border-radius: 90% 8% 90% 8%; background: var(--t-leaf); border: 2px solid var(--m-bar-text); box-sizing: border-box; rotate: 12deg; transform-origin: 0 100%; animation: leadwave 2.6s ease-in-out infinite alternate; }
+[data-world="trail"] .mg-card { border-color: var(--wood); padding-top: 20px; }
+[data-world="trail"] .mg-card:hover { border-color: var(--accent); }
 @media (max-width: 560px) { .trailw .floor { height: 402px; } }
 [data-world="trail"] .logo { -webkit-text-stroke-color: #1f3f45; }
 [data-world="trail"] .logo .a { color: #ffd95e; }
@@ -75,6 +88,8 @@
 .glow { opacity: .75; }
 [data-action="sleep"] .glow { opacity: 0; }
 .puffmail { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; }
+@keyframes plank { from { opacity: 0; translate: 0 -26px; rotate: -2.5deg; } 45% { opacity: 1; translate: 0 5px; rotate: 1.2deg; } 72% { translate: 0 -2px; rotate: -.5deg; } }
+@keyframes tdeal { from { opacity: 0; transform: translateY(-70px) rotate(-5deg); } 55% { opacity: 1; transform: translateY(0) scale(1.04, .94); } 78% { transform: translateY(-7px) scale(.99, 1.01); } to { opacity: 1; transform: none; } }
 @keyframes fall { to { transform: translate(var(--x), 105vh) rotate(500deg); } }
 @keyframes steam { 0% { opacity: 0; transform: translateY(8px); } 30% { opacity: .95; } 100% { opacity: 0; transform: translate(-6px, -34px); } }
 @keyframes rain { from { transform: translateY(-8px); opacity: 1; } to { transform: translateY(26px); opacity: 0; } }
