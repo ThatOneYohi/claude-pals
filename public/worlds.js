@@ -30,11 +30,14 @@ export const plain = (text) => (now.plain ? text.replace(/^[^\p{L}\p{N}*]+/u, ''
 // The bones (arms, head, blink, laptop, clock, "!", Zzz) are always the ones in pet.js. A world only swaps the body on them.
 // opts: gear (what it wears, by world), head (only its head), kid (an agent), world (another one than this page's)
 let serial = 0;
+// opts.round: a portrait for a round frame. The middle (always x 100), its height and how much fits around it: ears, antennas and hats stay in, and the body runs on to the edge.
+const PORTRAIT = { yard: [80, 204], robot: [80, 204], bunny: [84, 232], trail: [92, 224], bin: [146, 208] };
 export function paint(el, look, opts = {}) {
   el._paint = { look, opts };
   const w = opts.world || now, n = Math.max(0, LOOKS.indexOf(look)), id = `w${serial++}`, kind = w.kind?.(n);
   el.innerHTML = w.whole ? w.whole(n) : petSVG(look, id, { head: opts.head });
   if (w.whole && opts.head) el.querySelector('.pet-svg').setAttribute('viewBox', '24 76 152 156');
+  if (opts.round) { const [y, d] = PORTRAIT[['yard', 'robot'].includes(w.id) && look.species === 'bunny' ? 'bunny' : w.id]; el.querySelector('.pet-svg').setAttribute('viewBox', `${100 - d / 2} ${y - d / 2} ${d} ${d}`); }
   for (const [k, v] of Object.entries({ ...lookVars(look), '--own': look.dress })) el.style.setProperty(k, v);
   for (const [k, v] of [['style', w.style], ['kind', kind]]) if (v) el.dataset[k] = v; else delete el.dataset[k];
   if (w.extra) el.querySelector('.look').append(...group('', w.extra.look).childNodes);

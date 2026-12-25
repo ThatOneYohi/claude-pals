@@ -20,7 +20,7 @@
 .hub { position: absolute; left: calc(50% - 58px); top: calc(50% - 58px); width: 116px; height: 116px; border-radius: 50%; border: 0; padding: 0; background: none; }
 .hub:focus-visible { outline: 4px solid var(--accent-2); outline-offset: -4px; }
 .hub.face { left: calc(50% - 48px); top: calc(50% - 48px); width: 96px; height: 96px; background: radial-gradient(circle at 50% 35%, var(--panel), var(--chip)); border: 3px solid var(--ink); display: grid; place-items: center; overflow: hidden; }
-.hub .pet { width: 78px; pointer-events: none; } .hub .pet-svg { overflow: hidden; filter: none; }
+.hub .pet { width: 90px; pointer-events: none; } .hub .pet-svg { overflow: hidden; filter: none; } .hub .at-buddy { display: none; }
 @media (max-width: 560px), (pointer: coarse) { .slot .key { display: none; } }
 
 @media (max-width: 1140px) { .wheel.fan .ring { display: none; } }   /* (it opens under its button there, over the header) */

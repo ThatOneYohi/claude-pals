@@ -1691,11 +1691,11 @@ let firstHello = true;
 
 // ---------- /btw heads ----------
 // A quick side question: a second little head pops up beside the pal and answers in its own bubble.
-function headOf(p, action = 'idle') {                                          // a drawing of only its head, with its own hat and face
+function headOf(p, action = 'idle') {                                          // its portrait for a round frame, with its own hat and face
   const pet = Object.assign(document.createElement('div'), { className: 'pet' });
-  Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none' });
+  Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none', outfit: p.el.dataset.outfit });
   for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
-  paint(pet, p.look, { gear: p.gear, head: true });
+  paint(pet, p.look, { gear: p.gear, round: true });
   return pet;
 }
 const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
