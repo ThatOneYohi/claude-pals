@@ -25,7 +25,8 @@ import { GUIDE, TOUR } from './guide.mjs';
 import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
-import { createThemes, DEFAULT_THEME } from './themes.mjs';
+import { createThemes, DEFAULT_THEME, WORLDS } from './themes.mjs';
+import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice, THEME_PRICE } from './public/items.js';
 import { parsePlace, zonePlace } from './place.mjs';
 import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
@@ -51,7 +52,7 @@ const ALLOWED_TOOLS = [
   'Bash(ls:*)', 'Bash(pwd)', 'Bash(git status:*)', 'Bash(git log:*)', 'Bash(git diff:*)',
   LIST_TOOL,
 ];
-const HATS = ['none', 'bow', 'party', 'top', 'crown', 'glasses', 'flowers', 'wizard', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout'];
+const HATS = ['none', 'bow', 'party', 'top', 'crown', 'glasses', 'flowers', 'wizard', 'tiara', 'beret', 'sunhat', 'witch', 'santa', 'headphones', 'shades', 'beanie', 'halo', 'sprout', ...YARD_HATS.map(([id]) => id)];
 // Looks 0-7 are girls, 8-15 boys (same order as LOOKS in public/pet.js). Boys start in a tee and shorts, girls in a dress.
 const LOOK_COUNT = 16;
 const isBoyPalette = (n) => (((n % LOOK_COUNT) + LOOK_COUNT) % LOOK_COUNT) >= LOOK_COUNT / 2;
@@ -74,7 +75,7 @@ const clients = new Set();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- saved state ----------
-let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, rules: [], groups: [], folders: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, looks: {}, worlds: [], themes: [], weather: true, rules: [], groups: [], folders: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
 // folders: where new pals were sent, newest first, to pick again in the page
 const MAX_FOLDERS = 12;
 const cleanFolders = (list) => [...new Set((Array.isArray(list) ? list : []).filter((f) => typeof f === 'string' && path.isAbsolute(f) && f !== DEFAULT_CWD))].slice(0, MAX_FOLDERS);
@@ -121,8 +122,9 @@ function cleanSave(s) {
   const wardrobe = Array.isArray(s?.wardrobe) ? [...new Set(s.wardrobe.filter((o) => OUTFITS.includes(o)))] : [];
   if (!wardrobe.includes('dress')) wardrobe.unshift('dress');
   const face = Array.isArray(s?.face) ? [...new Set(s.face.filter((k) => typeof k === 'string' && faceKnown(k)))] : [];
+  const gear = Array.isArray(s?.gear) ? [...new Set(s.gear.filter((k) => typeof k === 'string' && itemKnown(k)))] : [];   // things of a world: "robot:top:siren"
   return {
-    wardrobe, face,
+    wardrobe, face, gear,
     xp: num(s?.xp, 0, 1e9, 0), coins: num(s?.coins, 0, 1e9, 0), tasks: num(s?.tasks, 0, 1e9, 0), joy: num(s?.joy, 0, 100, 70),
     hat: HATS.includes(s?.hat) && owned.includes(s.hat) ? s.hat : 'none', owned,
   };
@@ -148,6 +150,10 @@ function loadState() {
     state.save = d.save ? cleanSave(d.save) : null;
     state.alerts = d.alerts !== false;
     state.theme = typeof d.theme === 'string' ? d.theme : DEFAULT_THEME;
+    for (const w of Object.keys(WORLDS)) if (typeof d.looks?.[w] === 'string') state.looks[w] = d.looks[w].slice(0, 100);   // the theme you had last in each world
+    state.weather = d.weather !== false;
+    state.worlds = Array.isArray(d.worlds) ? Object.keys(WORLDS).filter((w) => d.worlds.includes(w)) : ['yard'];   // (whoever was here before there were worlds has the Yard)
+    state.themes = (Array.isArray(d.themes) ? d.themes : ['autumn', 'beach', 'night']).filter((x) => typeof x === 'string' && x.length <= 100).slice(0, 200);   // the ones you bought (whoever was here before they cost anything keeps the ones there were)
     state.groups = cleanGroups(d.groups);
     state.journal = cleanJournal(d.journal);
     state.rules = Array.isArray(d.rules) ? [...new Set(d.rules.filter((r) => typeof r === 'string' && r.length < 200))].slice(0, 300) : [];
@@ -162,7 +168,7 @@ function loadState() {
         // each pal has its own outfit; pals saved before that existed keep the one shared hat they used to wear
         hat: HATS.includes(p.hat) ? p.hat : p.hat === undefined && HATS.includes(state.save?.hat) ? state.save.hat : 'none',
         outfit: OUTFITS.includes(p.outfit) ? p.outfit : 'dress',
-        ...faceOf(p, Number.isInteger(p.palette) ? p.palette : 0),
+        ...faceOf(p, Number.isInteger(p.palette) ? p.palette : 0), gear: cleanGear(p.gear),
         created: Number(p.created) || Date.now(), lastActive: Number(p.lastActive) || Date.now(), log,
         group: state.groups.some((g) => g.id === p.group) ? p.group : '',
         special: Object.hasOwn(SPECIAL, p.special) ? p.special : '',
@@ -183,8 +189,8 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal,
-  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
+  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal,
+  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
 let handedOver = false;   // a newer server runs now (see restart), and the saved state is its
@@ -997,7 +1003,7 @@ function run(pet, prompt, retried = false, images = []) {
 // A new pal in the yard. extra: anything that differs from a plain one
 function addPal(name, cwd, extra = {}) {
   const palette = extra.palette ?? randomLook();
-  const pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', busy: false, created: Date.now(), lastActive: Date.now(), log: [], brain: cleanBrain(), pay: cleanPay(), jobs: 0, ...extra });
+  const pal = newRuntime({ id: randomUUID().slice(0, 8), name, role: '', cwd, sessionId: null, palette, hat: 'none', outfit: isBoyPalette(palette) ? 'tee' : 'dress', eyes: 'default', nose: 'default', mouth: 'default', skin: 'default', hair: 'default', laptop: 'default', book: 'default', glass: 'default', hammer: 'default', flash: 'default', gear: {}, busy: false, created: Date.now(), lastActive: Date.now(), log: [], brain: cleanBrain(), pay: cleanPay(), jobs: 0, ...extra });
   pets.set(pal.id, pal);
   emit({ type: 'created', petId: pal.id, name: pal.name, cwd: pal.cwd, palette: pal.palette, outfit: pal.outfit, special: pal.special });
   tellInfo(pal);
@@ -1484,7 +1490,34 @@ function buildId() {
   return h.digest('hex').slice(0, 10);
 }
 
-const themeInfo = () => ({ ...themes.info(state.theme), folder: USER_THEMES.replace(os.homedir(), '~') });
+// Your worlds: the first one is free, the others cost coins. Until you pick one the page shows the Yard.
+const hasWorld = (w) => (state.worlds.length ? state.worlds.includes(w) : w === 'yard');
+// Themes: the first one of a world comes with it, your own files are free, and the others are sold in the shop.
+const hasTheme = (id) => { const t = themes.get(id); return themes.has(id) && (t.own || id === WORLDS[t.world].theme || state.themes.includes(id)); };
+const lastIn = (w) => themes.inWorld(w, hasTheme(state.looks[w]) ? state.looks[w] : null);
+const themeNow = () => (hasTheme(state.theme) && hasWorld(themes.get(state.theme).world) ? state.theme : themes.inWorld(state.worlds[0] || 'yard') || DEFAULT_THEME);   // (its file can be gone)
+const worldsInfo = () => ({ worlds: state.worlds, price: worldPrice(state.worlds.length) });
+function wearTheme(theme) { state.theme = theme; state.looks[themes.get(theme).world] = theme; }
+function getWorld(id) {
+  if (typeof id !== 'string' || !Object.hasOwn(WORLDS, id)) throw fail(404, 'That world is not there.');
+  if (state.worlds.includes(id)) throw fail(409, 'That world is yours already.');
+  const price = worldPrice(state.worlds.length), coins = state.save?.coins || 0;
+  if (coins < price) throw fail(402, `You need 🪙${price - coins} more coins for that world.`);
+  if (price) state.save.coins -= price;
+  state.worlds.push(id); wearTheme(lastIn(id)); persistSoon();
+  emit({ type: 'worlds', ...worldsInfo(), got: id, coins: state.save?.coins ?? null }); emit({ type: 'theme', ...themeInfo() });
+}
+function getTheme(id) {
+  if (typeof id !== 'string' || !themes.has(id)) throw fail(404, 'That theme is not there any more.');
+  if (!hasWorld(themes.get(id).world)) throw fail(403, 'You have to get that world first.');
+  if (hasTheme(id)) throw fail(409, 'That theme is yours already.');
+  const coins = state.save?.coins || 0;
+  if (coins < THEME_PRICE) throw fail(402, `You need 🪙${THEME_PRICE - coins} more coins for that theme.`);
+  state.save.coins -= THEME_PRICE; state.themes.push(id); wearTheme(id); persistSoon();
+  emit({ type: 'themeGot', id, coins: state.save.coins }); emit({ type: 'theme', ...themeInfo() });
+}
+const showThemes = () => { const info = themes.info(themeNow()); return { ...info, themes: info.themes.map((t) => ({ ...t, price: hasTheme(t.id) ? 0 : THEME_PRICE })) }; };
+const themeInfo = () => ({ ...showThemes(), weather: state.weather, folder: USER_THEMES.replace(os.homedir(), '~') });
 // Added, replaced or edited a theme file? Open pages change right away.
 function checkThemes() { if (themes.scan()) emit({ type: 'theme', ...themeInfo() }); }
 
@@ -1546,9 +1579,9 @@ async function handOver() {
 }
 
 const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
+  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
   pets: [...pets.values()].map((p) => ({
-    id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
+    id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
     locks: [...p.locks].map(([id, l]) => ({ id, ...l })),
     pending: [...p.pending.values()].map((t) => ({ id: t.id, actor: t.actor, tool: t.tool, action: t.action, detail: t.detail, at: t.at })),
@@ -1600,10 +1633,13 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
-        if (body.theme !== undefined) {
+        if (body.theme !== undefined || body.world !== undefined || typeof body.weather === 'boolean') {
           checkThemes();
-          if (!themes.has(body.theme)) throw fail(404, 'That theme is not there any more.');
-          state.theme = body.theme; persistSoon(); emit({ type: 'theme', ...themeInfo() });
+          if (body.world !== undefined && !Object.hasOwn(WORLDS, body.world)) throw fail(404, 'That world is not there.');
+          const theme = body.theme ?? (body.world ? lastIn(body.world) : themeNow());   // through the portal: back to the theme you had there
+          if (body.theme !== undefined || body.world) { if (!themes.has(theme)) throw fail(404, 'That theme is not there any more.'); if (!hasWorld(themes.get(theme).world)) throw fail(403, 'You have to get that world first.'); if (!hasTheme(theme)) throw fail(403, 'That theme is in the shop.'); wearTheme(theme); }
+          if (typeof body.weather === 'boolean') state.weather = body.weather;
+          persistSoon(); emit({ type: 'theme', ...themeInfo() });
         }
       }
       else if (url.pathname === '/api/alerts/test') desktopNotify('🔔 Alerts are on', "I'll ping you here when a pal needs you or is waiting for you.", { force: true });
@@ -1661,6 +1697,14 @@ const server = http.createServer(async (req, res) => {
         if (!faceOk(body.kind, body.id, speciesOf(pet.palette), isBoyPalette(pet.palette))) throw fail(400, 'That does not fit this kind of pal.');
         pet[body.kind] = body.id; persistSoon(); emit({ type: 'face', petId: pet.id, eyes: pet.eyes, nose: pet.nose, mouth: pet.mouth, skin: pet.skin, hair: pet.hair, laptop: pet.laptop, book: pet.book, glass: pet.glass, hammer: pet.hammer, flash: pet.flash });
       }
+      else if (url.pathname === '/api/world') getWorld(body.id);
+      else if (url.pathname === '/api/theme') getTheme(body.id);
+      else if (url.pathname === '/api/gear') {                                  // what it wears in a world: one thing for each slot, or none
+        const pet = pets.get(String(body.petId)), { world, slot, id } = body;
+        if (!pet) throw fail(404, 'That pal is not here any more.');
+        if ((world === 'yard' && slot === 'hat') || !Object.hasOwn(SHOPS, String(world)) || (id === null ? !SHOPS[world].slots.some((s) => s.id === slot) : !itemOf(world, slot, id))) throw fail(400, 'No shop sells that.');
+        pet.gear = cleanGear({ ...pet.gear, [world]: { ...pet.gear[world], [slot]: id } }); persistSoon(); emit({ type: 'gear', petId: pet.id, gear: pet.gear });
+      }
       else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); }
       else if (url.pathname === '/api/folders/forget') { const f = fullPath(body.folder); setFolders(state.folders.filter((x) => x !== f)); }
       else if (url.pathname === '/api/commands') {
@@ -1680,7 +1724,8 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(pub + path.sep)) { res.writeHead(403).end('forbidden'); return; }
     const data = await (rel === 'theme-base.css' ? themes.base() : rel.startsWith('themes/') ? themes.read(rel.slice(7)) : readFile(file)).catch(() => null);
     if (!data) { res.writeHead(404).end('not found'); return; }
-    const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId()).replace('__THEME__', () => themes.href(state.theme))) : data;
+    const look = themes.get(themeNow());
+    const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId()).replace('__THEME__', () => themes.href(themeNow())).replace('__WORLD__', look.world).replace('__SCENE__', look.scene)) : data;
     res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }).end(body);
   } catch (e) {
     const status = e.status || 500;

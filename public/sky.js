@@ -48,22 +48,28 @@ export function skyAt(hour, { rise, set } = USUAL) {                           /
 }
 
 let place = null, update = () => {};
+let gloom = 0;
 export function setPlace(p) { place = p || null; update(); }                   // { lat, lon } from the server
+export function setGloom(g) { gloom = g; update(); }                           // clouds in front of the sky, 0 to 1 (weather.js)
 
-// A theme with its own picture, or with --sky-cycle: off, keeps its sky the same all day.
+// A theme with its own picture, or with --sky-cycle: off, keeps its sky the same all day. --sky-cycle: 60% follows the clock, but more gently.
 export function setupSky() {
   const root = document.documentElement, sky = document.getElementById('sky');
-  const put = (el, at) => { el.style.opacity = at ? 1 : 0; if (at) { el.style.left = `${at.x}%`; el.style.top = `${at.y}%`; } };
+  const put = (el, at) => { el.style.opacity = at ? 1 - gloom * .85 : 0; if (at) { el.style.left = `${at.x}%`; el.style.top = `${at.y}%`; } };
   update = () => {
     const theme = getComputedStyle(root), setting = (name) => theme.getPropertyValue(name).trim();
-    const on = setting('--sky-cycle') !== 'off' && ['', 'none'].includes(setting('--backdrop'));
+    const picture = !['', 'none'].includes(setting('--backdrop')), cycle = setting('--sky-cycle'), on = cycle !== 'off' && !picture;
+    const k = on ? (/^[\d.]+%$/.test(cycle) ? Math.min(1, parseFloat(cycle) / 100) : 1) : 0;
     const d = new Date(), times = place ? sunTimes(d.getFullYear(), d.getMonth() + 1, d.getDate(), place, -d.getTimezoneOffset() / 60) : undefined;
     const now = skyAt(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600, times);
     sky.hidden = !on;
     ['top', 'mid', 'low'].forEach((k, i) => root.style.setProperty(`--time-${k}`, now.colors[i]));
-    root.style.setProperty('--time-mix', `${on ? (now.amount * 100).toFixed(1) : 0}%`);
-    root.style.setProperty('--time-dim', on ? now.dim.toFixed(3) : 0);
-    sky.querySelector('.stars').style.opacity = now.stars;
+    root.style.setProperty('--time-mix', `${k ? (now.amount * k * 100).toFixed(1) : 0}%`);
+    const dim = now.dim * k + gloom * (k ? .16 : .1);
+    root.style.setProperty('--time-dim', dim ? dim.toFixed(3) : 0);
+    root.style.setProperty('--gloom', `${picture ? 0 : Math.round(gloom * (k === 1 ? 62 : 24))}%`);
+    root.style.setProperty('--starry', on ? now.stars * (1 - gloom) : 0);                // (fireflies come out with the stars)
+    root.toggleAttribute('data-shade', dim > .01); root.toggleAttribute('data-dark', k === 1 && now.dim > .11); root.toggleAttribute('data-picture', picture);
     put(sky.querySelector('.sun'), now.sun); put(sky.querySelector('.moon'), now.moon);
   };
   // the stars are sprinkled the same way every time

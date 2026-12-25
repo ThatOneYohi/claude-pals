@@ -1,0 +1,48 @@
+/* Theme: Snow */
+/* What is not here comes from islands.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: trail;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: snow;   /* the scenery in that world */
+
+  /* scenery */
+  --sky-top: #7fb2e6;
+  --sky-mid: #c4def7;
+  --sky-low: #f4f8ff;
+  --t-far: #b3cbe8;   /* the hills far away… */
+  --t-far2: #ffffff;
+  --t-hill: #dcebfa;
+  --t-leaf: #7fb5c4;   /* …the trees… */
+  --t-leafb: #7fb5c4;
+  --t-leaf2: #ffffff;
+  --t-grass: #ffffff;   /* …the grass… */
+  --t-rock: #8ea3c6;
+  --t-rock2: #788db3;
+  --soil: #8ea3c6;   /* …and the ground */
+  --ground-tile: var(--ground-snow);   /* the ground: morning, blossom, snow or cave */
+  --scene-text: #1d3f66;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #e2504f;   /* the Go! button, the selected pal */
+  --accent-light: #f47a72;
+  --accent-dark: #a62f35;
+  --accent-text: #b8343a;
+  --accent-2: #2b78c4;   /* second colour: the logo, the box you type in */
+  --p1: #2b78c4;   /* the portal behind the logo */
+  --p2: #dff1ff;
+  --p3: #8fd3f5;
+
+  /* panels */
+  --panel: #fbfdff;   /* panels */
+  --panel-soft: #eef5fd;
+  --chip: #dce9f8;
+  --chip-hover: #c8dcf3;
+  --line: #b3cbe8;
+  --selected: #ffecec;
+  --wood: #4a6594;   /* the frame around the message box */
+  --wood2: #e6f2ff;
+
+  /* messages */
+  --msg: #e8f1fb;   /* a pal's message */
+  --msg-you: #ffe6e6;   /* your message */
+}

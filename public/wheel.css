@@ -26,8 +26,12 @@
 @media (max-width: 1140px) { .wheel.fan .ring { display: none; } }   /* (it opens under its button there, over the header) */
 
 /* Stop, always in sight: under a pal that is working, or on its house */
-.pal-stop { display: block; margin: 6px auto 0; border: 2.5px solid #a92c39; border-radius: 15px; padding: 2px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; color: #fff; background: #e2495a; box-shadow: 0 3px 0 rgba(0,0,0,.16); }
+.pal-stop { display: inline-block; vertical-align: top; margin: 5px 2px 0; border: 2.5px solid #a92c39; border-radius: 15px; padding: 2px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; color: #fff; background: #e2495a; box-shadow: 0 3px 0 rgba(0,0,0,.16); }
 .pal-stop[hidden] { display: none; }
+.label:has(> .vac:not([hidden])) > .role { display: none; }   /* a full memory matters more than a job title */
+.pal-stop:not([hidden]) + .vac:not([hidden]) { display: inline-block; vertical-align: top; margin: 5px 2px 0; padding: 2px 9px; border-width: 2.5px; border-radius: 15px; white-space: nowrap; }
+.pal-stop:not([hidden]) + .vac b { font-size: 12px; } .pal-stop:not([hidden]) + .vac small { display: none; }
+.role:has(~ .pal-stop:not([hidden])) { max-width: 128px; }   /* a job title and Stop share one line, so neither slips behind the writing box */
 .pal-stop:hover { filter: brightness(1.07); } .pal-stop:active { transform: translateY(2px); box-shadow: none; }
 .house .pal-stop { position: absolute; left: 50%; top: 104px; translate: -50% 0; margin: 0; padding: 0 9px; font-size: 12px; }
 .house:has(.pal-stop:not([hidden])) .house-role { display: none; }

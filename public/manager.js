@@ -1,21 +1,8 @@
 // The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply: you hire one. Or a squad does, for a job with big separate parts: you hire them all at once.
 // You can also write down your standards, by subject (dev, qa…), which it works into the pals they are about.
-import { petSVG, LOOKS, lookVars } from './pet.js';
+import { LOOKS } from './pet.js';
+import { paint } from './worlds.js';
 import { money } from './info.js';
-
-const INK = '#23202e';
-const HAND = `<svg viewBox="0 0 200 178" aria-hidden="true">
-  <g class="mg-case" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M26 27 v-9 q0 -5 5 -5 h16 q5 0 5 5 v9" fill="none"/><rect x="6" y="26" width="66" height="46" rx="7" fill="#a8683a"/><path d="M6 45 H72" fill="none" stroke-width="3"/><rect x="33" y="40" width="12" height="11" rx="2.5" fill="#ffd04d" stroke-width="3"/></g>
-  <g class="mg-arm sf-dim" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-24 70 100)">
-    <path d="M-50 66 H46 V126 H-50 Z" class="mg-suit"/><circle cx="36" cy="80" r="3" fill="#ffd04d" stroke-width="2"/><circle cx="36" cy="93" r="3" fill="#ffd04d" stroke-width="2"/>
-    <rect x="44" y="62" width="17" height="68" rx="5" fill="#fff"/>
-    <g class="mg-finger"><rect class="mg-skin" x="96" y="66" width="84" height="23" rx="11.5"/><path d="M166 71 q9 1 9 6.5 q-5 1 -9 0 Z" fill="#fff" stroke-width="2"/></g>
-    <path class="mg-skin" d="M60 70 q14 -8 34 -6 q20 2 22 14 V112 q0 14 -16 14 H76 q-16 0 -16 -12 Z"/>
-    <rect class="mg-skin" x="88" y="86" width="38" height="16" rx="8"/><rect class="mg-skin" x="86" y="100" width="36" height="15" rx="7.5"/><rect class="mg-skin" x="84" y="113" width="30" height="13" rx="6.5"/>
-    <path class="mg-skin mg-thumb" d="M66 72 q4 -22 20 -24 q12 0 10 10 q-3 8 -12 11 q8 6 6 14"/>
-  </g></g>
-  <g class="mg-sign" stroke="${INK}" stroke-width="3"><rect x="22" y="140" width="132" height="35" rx="13" fill="#fff8ea"/><text x="88" y="165" text-anchor="middle" stroke="none">Manager</text></g>
-</svg><span class="mg-badge" hidden></span>`;
 
 const EXAMPLES = {
   everyone: `For every pal, whatever its job. For example:
@@ -38,9 +25,9 @@ const btn = (className, textContent, onclick, more = {}) => el('button', { type:
 const select = (label, values, value) => el('label', { className: 'mg-field' }, label, el('select', {}, ...values.map((v) => el('option', { value: v, textContent: cap(v), selected: v === value }))));
 
 function face(c, i) {
-  const look = LOOKS[c.palette % LOOKS.length], pet = el('div', { className: 'pet', innerHTML: petSVG(look, `mg${i}`) });
+  const look = LOOKS[c.palette % LOOKS.length], pet = el('div', { className: 'pet' });
   Object.assign(pet.dataset, { action: i ? 'idle' : 'cheer', mood: 'ok', hat: 'none', outfit: look.boy ? 'tee' : 'dress', species: look.species });
-  for (const [k, v] of Object.entries(lookVars(look))) pet.style.setProperty(k, v);
+  paint(pet, look);
   return pet;
 }
 
@@ -56,8 +43,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
     try { if (std.drafts.size) localStorage.setItem(STD_KEY, JSON.stringify([...std.drafts])); else localStorage.removeItem(STD_KEY); } catch {}
   };
   const subjects = () => [...new Set(['everyone', ...(std.saved?.keys() ?? []), ...std.drafts.keys()])];
-  hand.innerHTML = HAND;
-  const badge = hand.querySelector('.mg-badge');
+  const badge = el('span', { className: 'mg-badge', hidden: true }); hand.append(badge);   // (the world draws the hand)
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
   const mark = (inMenu = false) => hand.setAttribute('aria-expanded', String(inMenu || !panel.hidden));
   const show = (open, what = 'hire') => {

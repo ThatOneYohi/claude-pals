@@ -1,0 +1,43 @@
+/* Theme: Moon base */
+/* What is not here comes from city.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: robot;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: space;   /* the scenery in that world */
+
+  /* scenery */
+  --sky-cycle: 0%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --b1: #06071c;   /* the sky, in seven bands from top to bottom */
+  --b2: #090b28;
+  --b3: #0d1034;
+  --b4: #131642;
+  --b5: #1b1c52;
+  --b6: #262463;
+  --b7: #332c74;
+  --f1: #ffffff;   /* the floor: its edge… */
+  --f2: #c3cfe8;
+  --f3: #7f8cb8;
+  --f4: #8b98c2;   /* …and its tiles */
+  --f5: #a7b3d6;
+  --scene-text: #dfe6ff;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #ff8a3d;   /* the Go! button, the selected pal */
+  --accent-light: #ffab6b;
+  --accent-dark: #b3521a;
+  --accent-text: #ffb582;
+  --accent-2: #6fe3ff;   /* second colour: the logo, the box you type in */
+  --p1: #1b1c52;   /* the portal behind the logo */
+  --p2: #6fe3ff;
+  --p3: #ff8fc0;
+
+  /* panels */
+  --panel: #232a4d;   /* panels */
+  --panel-soft: #2d3560;
+  --chip: #3b4678;
+  --line: #7f8cc8;
+
+  /* messages */
+  --msg: #303a69;   /* a pal's message */
+  --msg-you: #5e3a4a;   /* your message */
+}

@@ -1,0 +1,65 @@
+/* Theme: Sky islands */
+/* The first theme of this world, and the full list of its settings. Anything another theme of this world leaves out comes from here. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: trail;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: morning;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: light;
+  --font: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;   /* the lettering */
+  --text: #23413f;
+  --text-dim: #557370;   /* small, less important text */
+  --link: #146c74;
+  --ink: #1f3f45;
+
+  /* scenery */
+  --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-cycle: on;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --sky-top: #6fc9e6;
+  --sky-mid: #b6e8ea;
+  --sky-low: #fdf3c4;
+  --t-far: #a9d3dd;   /* the hills far away… */
+  --t-far2: #c9e8e6;
+  --t-hill: #8fd39a;
+  --t-leaf: #55b689;   /* …the trees… */
+  --t-leafb: #6cc48a;
+  --t-leaf2: #96e2ad;
+  --t-grass: #7ccf68;   /* …the grass… */
+  --t-rock: #b98d6c;
+  --t-rock2: #a27658;
+  --soil: #c08a5e;   /* …and the ground */
+  --ground-tile: var(--ground-morning);   /* the ground: morning, blossom, snow or cave */
+  --scene-text: #1b4c5a;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #f2603c;   /* the Go! button, the selected pal */
+  --accent-light: #ff8560;
+  --accent-dark: #b83d1f;
+  --accent-text: #b83d1f;
+  --on-accent: #ffffff;
+  --accent-2: #12939a;   /* second colour: the logo, the box you type in */
+  --p1: #1a9c84;   /* the portal behind the logo */
+  --p2: #ffd95e;
+  --p3: #ff8fa0;
+
+  /* panels */
+  --panel: #fbfff2;   /* panels */
+  --panel-soft: #f0f8df;
+  --chip: #dcefc4;
+  --chip-hover: #c9e4a9;
+  --line: #a9cf86;
+  --selected: #ffeede;
+  --shadow: rgba(30,70,50,.35);
+  --wood: #7a5230;   /* the frame around the message box */
+  --wood2: #f5cf85;
+
+  /* messages */
+  --msg: #e9f5d6;   /* a pal's message */
+  --msg-you: #ffe6d3;   /* your message */
+  --note: #fff3c4;   /* waiting messages */
+  --bad: #ffe1e0;   /* errors and Stop */
+  --good: #cdf3d2;   /* things that are on */
+  --code: #22303c;   /* code blocks */
+  --code-text: #e9f1f7;
+}

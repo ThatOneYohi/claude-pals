@@ -1,0 +1,48 @@
+/* Theme: Blueprint */
+/* What is not here comes from paper.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: bin;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: blueprint;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: dark;
+  --text: #f4f7ff;
+  --text-dim: #c4d2f7;   /* small, less important text */
+  --link: #ffe28a;
+  --ink: #16306f;
+  --paper: #1f47ab;   /* the page, and everything on it */
+  --ln: #f4f7ff;   /* lines, faces and text */
+
+  /* scenery */
+  --sky-cycle: 16%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --scene-text: #c4d2f7;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #ffd95e;   /* the Go! button, the selected pal */
+  --accent-light: #ffd95e;
+  --accent-dark: #ffd95e;
+  --accent-text: #ffe28a;
+  --on-accent: #16306f;
+  --accent-2: #ffd95e;   /* second colour: the logo, the box you type in */
+  --p1: #f4f7ff;   /* the portal behind the logo */
+  --p2: #7f9ce2;
+  --p3: #1f47ab;
+
+  /* panels */
+  --panel: #1f47ab;   /* panels */
+  --panel-soft: #2650b8;
+  --chip: #2f5ac4;
+  --chip-hover: #3b67d3;
+  --line: #5f82d6;
+  --selected: #3b67d3;
+
+  /* messages */
+  --msg: #2650b8;   /* a pal's message */
+  --msg-you: #3b5fae;   /* your message */
+  --note: #4d5570;   /* waiting messages */
+  --bad: #7a3358;   /* errors and Stop */
+  --good: #1d6a6f;   /* things that are on */
+  --code: #16306f;   /* code blocks */
+  --code-text: #f4f7ff;
+}

@@ -1,6 +1,7 @@
 // The /explain tour: the guide pal leaves its spot, hops around the real page, lights up each part and shows how it works.
 // The words and the order are TOUR in guide.mjs. Nothing here changes your pals or sends anything: every demo is put back afterwards.
-import { petSVG, lookVars } from './pet.js';
+import { paint, setGear, world } from './worlds.js';
+import { SHOPS } from './items.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
@@ -32,13 +33,17 @@ export const DEMOS = {
   coins: { run: async (t) => { t.act('cheer'); for (const e of ['⭐', '🪙', '❤️']) { t.float(e, 4); await t.wait(1100); } t.act('idle'); } },
   shop: {
     open: () => { if ($('shop').hidden) $('shopBtn').click(); },
-    run: async (t) => { for (const hat of ['party', 'crown', 'wizard', 'shades', 'flowers']) { t.pet.dataset.hat = hat; t.hop(); t.float('✨', 2); await t.wait(1400); } },
-    close: (t) => { $('shop').hidden = true; t.pet.dataset.hat = t.before.hat; },
+    run: async (t) => {                                                        // it tries on five things from this world's shop
+      const w = world().id, try5 = w === 'yard' ? ['party', 'crown', 'wizard', 'shades', 'flowers'] : SHOPS[w].slots[0].items.slice(0, 5).map(([id]) => id);
+      for (const id of try5) { if (w === 'yard') t.pet.dataset.hat = id; else setGear(t.pet, { [w]: { [SHOPS[w].slots[0].id]: id } }); t.hop(); t.float('✨', 2); await t.wait(1400); }
+    },
+    close: (t) => { $('shop').hidden = true; t.pet.dataset.hat = t.before.hat; setGear(t.pet, t.pal.gear); },
   },
   wheel: { open: (t) => t.page.openWheel(false), close: (t) => t.page.closeWheel() },
   more: { open: (t) => t.page.openWheel(true), close: (t) => t.page.closeWheel() },
   write: { open: (t) => t.page.wide(true), close: (t) => t.page.wide(false) },
-  theme: { open: () => { if ($('themeMenu').hidden) $('themeBtn').click(); }, close: () => { $('themeMenu').hidden = true; } },
+  theme: { open: () => { if ($('shop').hidden) $('shopBtn').click(); $('shopsecs').lastElementChild.click(); }, close: () => { $('shopsecs').firstElementChild.click(); $('shop').hidden = true; } },
+  settings: { open: () => { if ($('settingsMenu').hidden) $('settingsBtn').click(); }, close: () => { if (!$('settingsMenu').hidden) $('settingsBtn').click(); } },
   party: { run: async (t) => { t.act('cheer'); for (const e of ['🎉', '🎈', '⭐', '💖']) { t.float(e, 5); await t.wait(700); } } },
 };
 
@@ -55,8 +60,7 @@ class Tour {
     const start = pal.el.getBoundingClientRect();
     this.layer = el('div', 'tour'); this.spot = el('div', 'tour-spot'); this.actor = el('div', 'tour-actor');
     this.guide = el('div', 'tour-guide'); this.pet = pal.el.cloneNode(false); this.badge = el('div', 'tour-act');
-    this.pet.removeAttribute('style'); this.pet.removeAttribute('data-flag'); this.pet.innerHTML = petSVG(pal.look, 'tour');
-    for (const [k, v] of Object.entries(lookVars(pal.look))) this.pet.style.setProperty(k, v);
+    this.pet.removeAttribute('style'); this.pet.removeAttribute('data-flag'); paint(this.pet, pal.look, { gear: pal.gear });
     this.guide.append(this.badge, this.pet);
 
     this.bubble = el('div', 'tour-bubble', { role: 'region', ariaLabel: 'Tour' });

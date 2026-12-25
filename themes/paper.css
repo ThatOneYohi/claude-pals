@@ -1,0 +1,52 @@
+/* Theme: Paper */
+/* The first theme of this world, and the full list of its settings. Anything another theme of this world leaves out comes from here. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: bin;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: paper;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: light;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;   /* the lettering */
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;   /* the lettering of names */
+  --text: #16181d;
+  --text-dim: #5f6269;   /* small, less important text */
+  --link: #1f49e0;
+  --ink: #16181d;
+  --paper: #f7f7f4;   /* the page, and everything on it */
+  --ln: #16181d;   /* lines, faces and text */
+
+  /* scenery */
+  --backdrop: none;   /* a picture for the sky, e.g. url('/themes/my-picture.jpg') */
+  --sky-cycle: 14%;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --scene-text: #5f6269;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #2f5bff;   /* the Go! button, the selected pal */
+  --accent-light: #2f5bff;
+  --accent-dark: #2f5bff;
+  --accent-text: #2f5bff;
+  --on-accent: #ffffff;
+  --accent-2: #2f5bff;   /* second colour: the logo, the box you type in */
+  --p1: #16181d;   /* the portal behind the logo */
+  --p2: #8d9099;
+  --p3: #f7f7f4;
+
+  /* panels */
+  --panel: #f7f7f4;   /* panels */
+  --panel-soft: #eeeeea;
+  --chip: #e9e9e6;
+  --chip-hover: #dededb;
+  --line: #cacac8;
+  --selected: #e6ebff;
+  --shadow: transparent;
+
+  /* messages */
+  --msg: #eeeeea;   /* a pal's message */
+  --msg-you: #e6ebff;   /* your message */
+  --note: #f3ecd0;   /* waiting messages */
+  --bad: #f8dfdc;   /* errors and Stop */
+  --good: #dcefdf;   /* things that are on */
+  --code: #16181d;   /* code blocks */
+  --code-text: #eceef2;
+}

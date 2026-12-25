@@ -1,0 +1,58 @@
+/* Theme: Crystal cave */
+/* What is not here comes from islands.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: trail;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: cave;   /* the scenery in that world */
+
+  /* page */
+  color-scheme: dark;
+  --text: #e8f6ff;
+  --text-dim: #a5bfd9;   /* small, less important text */
+  --link: #8fe6ff;
+  --ink: #0f1734;
+
+  /* scenery */
+  --sky-cycle: off;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --sky-top: #101a3c;
+  --sky-mid: #1d3a6b;
+  --sky-low: #2f6f8f;
+  --t-far: #1a2f58;   /* the hills far away… */
+  --t-far2: #24406f;
+  --t-grass: #3fb3b8;   /* …the grass… */
+  --t-rock: #34467a;
+  --soil: #26355f;   /* …and the ground */
+  --ground-tile: var(--ground-cave);   /* the ground: morning, blossom, snow or cave */
+  --scene-text: #dff6ff;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #e46bc0;   /* the Go! button, the selected pal */
+  --accent-light: #f58fd4;
+  --accent-dark: #9a3a80;
+  --accent-text: #ff9fdc;
+  --on-accent: #2a0a22;
+  --accent-2: #5fe0d8;   /* second colour: the logo, the box you type in */
+  --p1: #2b3b8f;   /* the portal behind the logo */
+  --p2: #5fe0d8;
+  --p3: #e46bc0;
+
+  /* panels */
+  --panel: #22305c;   /* panels */
+  --panel-soft: #2b3b6e;
+  --chip: #35487f;
+  --chip-hover: #435a99;
+  --line: #5673b8;
+  --selected: #45407f;
+  --shadow: rgba(0,0,0,.45);
+  --wood: #17214a;   /* the frame around the message box */
+  --wood2: #4fc9d4;
+
+  /* messages */
+  --msg: #2f4076;   /* a pal's message */
+  --msg-you: #55407c;   /* your message */
+  --note: #5c4d22;   /* waiting messages */
+  --bad: #6b2f47;   /* errors and Stop */
+  --good: #1f5c50;   /* things that are on */
+  --code: #10183a;   /* code blocks */
+  --code-text: #dff1ff;
+}

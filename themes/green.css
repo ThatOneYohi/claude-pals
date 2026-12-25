@@ -1,0 +1,55 @@
+/* Theme: Green screen */
+/* What is not here comes from city.css, the first theme of this world. */
+/* Want your own? Copy this file to ~/.claude-pals/themes/my-theme.css, change the name above and the colours below. */
+:root {
+  --world: robot;   /* which world this theme is for: yard, robot, trail or bin */
+  --scene: green;   /* the scenery in that world */
+
+  /* page */
+  --text: #c9ffd8;
+  --text-dim: #7fd69a;   /* small, less important text */
+
+  /* scenery */
+  --sky-cycle: off;   /* the sky follows your computer's clock (off = the same all day, 60% = more gently) */
+  --b1: #020d06;   /* the sky, in seven bands from top to bottom */
+  --b2: #03120a;
+  --b3: #04180d;
+  --b4: #051e10;
+  --b5: #062514;
+  --b6: #072c18;
+  --b7: #08331b;
+  --f1: #39ff6a;   /* the floor: its edge… */
+  --f2: #15803a;
+  --f3: #08331b;
+  --f4: #0f5a2a;   /* …and its tiles */
+  --f5: #052010;
+  --scene-text: #8dffab;   /* "Nobody is here yet!" */
+
+  /* main colours */
+  --accent: #39ff6a;   /* the Go! button, the selected pal */
+  --accent-light: #7dffa0;
+  --accent-dark: #128a3a;
+  --accent-text: #7dffa0;
+  --on-accent: #03170a;
+  --accent-2: #d8ff5c;   /* second colour: the logo, the box you type in */
+  --p1: #06401f;   /* the portal behind the logo */
+  --p2: #39ff6a;
+  --p3: #d8ff5c;
+
+  /* panels */
+  --panel: #07281a;   /* panels */
+  --panel-soft: #0a3421;
+  --chip: #0f4a2c;
+  --chip-hover: #15633b;
+  --line: #23a552;
+  --selected: #13603a;
+  --edge1: #1f8f48;   /* the light and the dark edge of a panel */
+  --edge2: #03170c;
+
+  /* messages */
+  --msg: #0c3d25;   /* a pal's message */
+  --msg-you: #1a5a35;   /* your message */
+  --note: #4a5218;   /* waiting messages */
+  --bad: #5c2a2a;   /* errors and Stop */
+  --good: #17653a;   /* things that are on */
+}
