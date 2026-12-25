@@ -53,6 +53,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
+- The scenery stays with the pals when you open or close the Log or the Shop. The hills of the Critter Trail and the lines of Binary used to stay behind until a pal did something.
 - The Shop works with the keyboard: go to the building, press Enter, and the arrows move between the items.
 - The heads of sleeping pals no longer stick out of their houses: the houses have a real door and windows, a sleeping pal is out of sight, and its name no longer covers the house.
 - **⚡ Send now** no longer cancels your message when the pal was only waiting for background work, like a server it started. The pal starts on your message right away, and if a message does get cut off, the Log says so.

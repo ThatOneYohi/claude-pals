@@ -672,7 +672,7 @@ function floatUp(p, emoji, n = 1) {
   }
 }
 function hop(p, px = 18) {
-  p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' });
+  p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' }).onfinish = layoutSoon;   // (a line drawn to it in mid-air comes back down)
 }
 function wakeUp(p) {
   if (p.action === 'sleep') { setAction(p, 'idle'); say(p, '*yawn* Oh! Hi!', 4000); }
