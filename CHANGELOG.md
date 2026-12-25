@@ -39,6 +39,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- The menus now look like the world you are in: bunting in the Yard, an arcade cabinet for the robots, wood and grass on the Critter Trail, and a thin line with a cursor in Binary. That goes for the Log, Hire, Standards, Groups, Shop, Settings and every other menu, with the colours of your theme. The title of a menu stays in sight while you scroll, what you picked has a ✓ or a bar next to its colour, and the list of keys fits on a phone.
 - The cards that ask for your OK stand next to their pal instead of in the top right corner.
 - The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The **🎩** button at the top only shows when the window is too small for the building.
 - Helpers stand around their pal instead of in a column, and the pal gets more room so they don't cover its neighbours.

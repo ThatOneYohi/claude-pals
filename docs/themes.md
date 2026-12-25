@@ -24,5 +24,8 @@ For a picture in the sky, put it in the same folder and set `--backdrop: url('/t
 
 The weather is made up from the scenery. **🌦️ Weather** in **⚙️ Settings** switches it off.
 
+## The menus
+A world gives its menus their shape, and your theme gives them their colours: `--panel`, `--line`, `--text`, `--accent` and the others in the file. The frame comes from the scenery: `--hill-edge` in the Yard, `--edge1` and `--edge2` in the Robot Arcade, `--wood` and `--wood2` on the Critter Trail, `--line` in Binary.
+
 ## Be careful
 Only use theme files from people you trust: a theme can change or hide anything on the page, including the Allow / No buttons.

@@ -57,6 +57,8 @@ Every answer from Claude says how many tokens it read, and every result says how
 ## How worlds work
 A world is a set of drawings (`public/world-….js`), a style sheet and a shop list in `items.js`. A theme file says which world it is for with `--world`, so the choice of a theme is also the choice of a world, and the page can switch without a reload. Pals, chats, groups and coins know nothing about worlds: only what a pal wears is kept per world. The server keeps which worlds and themes you own and the last theme you used in each world. It takes the coins itself and refuses a world or a theme you don't own, so looking around never changes what is saved.
 
+The menus are styled once, in `public/menus.css`, with `--m-` values for the frame, the title bar, the corners and the motion. A world only sets those values in its own style sheet and adds an ornament or two. A new menu gets the look of every world when it uses the classes `panel` or `gmenu`, with `loghead` or `gm-head` for its title.
+
 ## Why it is like this
 - **The prompt is sent as JSON on stdin**, so it can never be read as a command-line flag.
 - **`/btw` asks a throw-away copy of the session**, so the real task isn't disturbed. It starts Claude with the same settings, because the saved conversation (the prompt cache) is only reused when they are identical.
