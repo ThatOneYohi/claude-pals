@@ -277,7 +277,8 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   setAction(p, 'idle');
   if (!kid) {
     p.room = 0;                                                                // (space its helpers take on each side)
-    new MutationObserver(() => { p.room = placeHelpers(wrap, p.kidsBox); layoutFramesSoon(); }).observe(p.kidsBox, { childList: true, subtree: true, attributeFilter: ['class'] });
+    p.placeKids = () => { p.room = placeHelpers(wrap, p.kidsBox, world().helpers); layoutFramesSoon(); };
+    new MutationObserver(p.placeKids).observe(p.kidsBox, { childList: true, subtree: true, attributeFilter: ['class'] });
     frameWatch.observe(wrap); arrangeGroups();
   }
   renderStats(); renderEmpty();
@@ -639,6 +640,7 @@ const portal = setupPortal({
 document.addEventListener('themechange', () => { if (!$('shop').hidden && shopTab === 'themes') renderShop(); });
 // Somewhere else: the pals are drawn again by worlds.js, here is what else belongs to a world
 document.addEventListener('worldchange', () => {
+  for (const p of pets.values()) p.placeKids?.();
   for (const p of pets.values()) {
     if (p.status.textContent) showStatus(p);
     if (p.kid) continue;

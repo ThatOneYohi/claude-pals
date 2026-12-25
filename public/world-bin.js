@@ -33,7 +33,7 @@ const put = (el, d) => { if (el.getAttribute('d') !== d) el.setAttribute('d', d)
 function layout() {
   const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter((p) => { p.box = restBox(p.pet); const { x, k } = p.box; return x + 100 * k > 190 && x - 100 * k < innerWidth - 40; });   // (not the ones you have to scroll to)
   if (!el.firstChild) { lines.clear(); el.append(...parse('<path class="main"/><g><circle cx="53" r="3.500"/><circle r="3.500"/></g>')); }
-  busY = Math.round(Math.max(96, Math.min(innerHeight - 518, ...on.map((p) => p.box.top - 44), ...on.flatMap((p) => p.kids.map((k) => chipBox(k).top - 26)))));   // (always at the same height, unless a helper needs the room)
+  busY = Math.round(Math.max(96, Math.min(innerHeight - 518, ...on.map((p) => p.box.top - 44))));   // (always at the same height: the helpers stand below it, see helpers)
   const right = innerWidth - 22, low = innerHeight - 190, shop = innerWidth - 91;
   put(el.firstChild, `M${toManager().join('L')}L${right - 14} ${busY}l14 14V${low}l-14 14H${shop + 14}l-14 14V${innerHeight - 134}`);
   const ends = el.children[1].children; ends[0].setAttribute('cy', innerHeight - 106); ends[1].setAttribute('cx', shop); ends[1].setAttribute('cy', innerHeight - 134);
@@ -92,7 +92,7 @@ export default {
   sky: '#f7f7f4', ground: 'linear-gradient(#cfd0cb 0 3px, #f7f7f4 3px)',
   build(el) { el.innerHTML = '<svg class="bus" aria-hidden="true"></svg>'; },
   style: 'chip', whole: chipSVG,                                               // no arms, no props: a drawing of its own
-  house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, plain: true,   // plain: no emoji
+  house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, helpers: { top: 110, perSide: 2 }, plain: true,   // plain: no emoji
   words: { away: 'Compacting', give: 'Compact', booked: 'Compact booked', back: "I'm back, with plenty of free memory." },
   gone: { any: ['Defragmenting', 'Zipping files', 'Flushing the cache', 'Swapping to disk', 'Counting to 1', 'Rounding down', 'Taking out the trash', 'Garbage collecting'] },
   trip,
