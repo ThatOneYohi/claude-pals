@@ -17,27 +17,74 @@ const place = (w, h, low = 0) => `<rect x="2" y="16" width="${w - 4}" height="${
 
 // ---------- the traces: one line from every chip to a shared bus. A working chip's line is moving; its agents hang on their own chip ----------
 let busY = 0;
+const lean = (x) => (x > 204 ? -14 : 14);                                      // every line turns towards the manager
+const BYTE = [0, 1, 1, 0, 1, 0, 0, 1], bits = BYTE.map((v) => `<rect class="packet b${v}" x="-5" y="-5" width="10" height="10" rx="1.500"/>`).join('');
 const chipBox = (e) => {   // (a pal in its house: just above the roof)
   if (e.matches('.house, button')) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top + 4 }; }
   const r = e.getBoundingClientRect(), k = r.width / 200; return { x: r.left + r.width / 2, y: r.top + 184 * k, h: 72 * k, top: r.top + 112 * k, k }; };
+// where a chip stands when it is not hopping or popping up
+function restBox(e) {
+  let x = -document.getElementById('yard').scrollLeft, y = 0; for (let n = e; n; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+  const k = e.offsetWidth / 200; return { x: x + 100 * k, y: y + 184 * k, h: 72 * k, top: y + 112 * k, k };
+}
+const toManager = () => { const y = innerHeight - 156; return [[53, y + 50], [53, y + 14], [67, y], [148, y], [162, y - 14], [162, busY + 14], [176, busY]]; };   // the bus from the tip of the manager's arrow to its first corner
+const lines = new Map();                                                       // pal -> its connection: it grows out of the bus when the pal comes, and back into it when the pal goes
+const put = (el, d) => { if (el.getAttribute('d') !== d) el.setAttribute('d', d); };   // (only what changed, so that nothing starts over)
 function layout() {
-  const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter(({ pet }) => { const r = pet.getBoundingClientRect(); return r.right > 190 && r.left < innerWidth - 40; });   // (not the ones you have to scroll to)
-  if (!on.length) { el.replaceChildren(); return; }
-  const box = on.map((p) => chipBox(p.pet)); busY = Math.round(Math.max(96, Math.min(...box.map((b) => b.top - 58), ...on.flatMap((p) => p.kids.map((k) => chipBox(k).top - 26)))));
-  const left = 176, right = innerWidth - 22, low = innerHeight - 190; let g = `<path d="M${left} ${busY}H${right - 14}l14 14V${low}l-14 14H${innerWidth - 77}l-14 14V${low + 34}M${left} ${busY}l-14 14V${innerHeight - 170}l-14 14H96"/>`;
-  on.forEach((p, i) => { const { x, top } = box[i], d = `M${x} ${top}V${busY + 14}l${x > innerWidth / 2 ? -14 : 14} -14`; g += `<path d="${d}"/>${!['idle', 'sleep', 'vacation', 'fresh', 'cheer'].includes(p.pet.dataset.action) ? `<path class="live ${p.pet.dataset.action}" d="${d}"/>` : ''}<circle cx="${x + (x > innerWidth / 2 ? -14 : 14)}" cy="${busY}" r="3.500"/>`;
-    for (const k of p.kids) { const b = chipBox(k), s = Math.sign(b.x - x), y = Math.max(box[i].y - 44, Math.min(box[i].y + 44, b.y)), x0 = x + s * box[i].h, x1 = b.x - s * b.h; const turn = Math.abs(b.y - y) < 6 ? `M${x0} ${b.y}H${x1}` : `M${x0} ${y}H${x0 + s * 12}V${b.y}H${x1}`; g += `<path d="${turn}"/>${k.dataset.action === 'cheer' ? '' : `<path class="live" d="${turn}"/>`}`; } });
-  el.replaceChildren(...parse(g));
+  const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter((p) => { p.box = restBox(p.pet); const { x, k } = p.box; return x + 100 * k > 190 && x - 100 * k < innerWidth - 40; });   // (not the ones you have to scroll to)
+  if (!el.firstChild) { lines.clear(); el.append(...parse('<path class="main"/><g><circle cx="53" r="3.500"/><circle r="3.500"/></g>')); }
+  busY = Math.round(Math.max(96, Math.min(innerHeight - 518, ...on.map((p) => p.box.top - 44), ...on.flatMap((p) => p.kids.map((k) => chipBox(k).top - 26)))));   // (always at the same height, unless a helper needs the room)
+  const right = innerWidth - 22, low = innerHeight - 190, shop = innerWidth - 91;
+  put(el.firstChild, `M${toManager().join('L')}L${right - 14} ${busY}l14 14V${low}l-14 14H${shop + 14}l-14 14V${innerHeight - 134}`);
+  const ends = el.children[1].children; ends[0].setAttribute('cy', innerHeight - 106); ends[1].setAttribute('cx', shop); ends[1].setAttribute('cy', innerHeight - 134);
+  for (const [pet, g] of lines) if (!on.some((p) => p.pet === pet)) { lines.delete(pet); g.classList.add('off'); setTimeout(() => g.remove(), 450); }
+  for (const { pet, kids, box } of on) {
+    let g = lines.get(pet); if (!g) { [g] = parse('<g class="conn"><path class="tr" pathLength="1"/><path class="live"/><circle r="3.500"/><g class="kidlines"></g></g>'); lines.set(pet, g); el.append(g); }
+    const [tr, live, dot, more] = g.children, { x, top } = box, d = `M${x} ${top}V${busY + 14}l${lean(x)} -14`, state = pet.dataset.action, rests = ['idle', 'sleep', 'vacation', 'fresh', 'cheer'].includes(state);
+    put(tr, d); put(live, d); dot.setAttribute('cx', x + lean(x)); dot.setAttribute('cy', busY); live.setAttribute('class', `live ${rests ? 'still' : state}`);
+    const art = kids.map((k) => { const b = chipBox(k), s = Math.sign(b.x - x), y = Math.max(box.y - 44, Math.min(box.y + 44, b.y)), x0 = x + s * box.h, x1 = b.x - s * b.h, turn = Math.abs(b.y - y) < 6 ? `M${x0} ${b.y}H${x1}` : `M${x0} ${y}H${x0 + s * 12}V${b.y}H${x1}`; return `<path d="${turn}"/>${k.dataset.action === 'cheer' ? '' : `<path class="live" d="${turn}"/>`}`; }).join('');
+    if (more.dataset.art !== art) { more.dataset.art = art; more.replaceChildren(...parse(art)); }
+  }
 }
 
-// A message is one byte that runs along the traces
+// The way from anything to the bus, along the lines you see
+function wayIn(e) {
+  if (e.id === 'manager') return toManager();
+  if (e.matches('.house')) { const b = e.getBoundingClientRect(), y = Math.round(b.top + b.height * .4); return [[b.right - 26, y], [162, y], [162, busY + 14], [176, busY]]; }
+  const { x, top } = e.closest('#yard') ? restBox(e) : chipBox(e); return [[x, top], [x, busY + 14], [x + lean(x), busY]];
+}
+function route(from, to) {
+  const a = wayIn(from), b = wayIn(to), up = (w) => w.findIndex(([x]) => x === 162);
+  if (up(a) >= 0 && up(b) >= 0) { a.length = up(a) + 1; b.length = up(b) + 1; }   // (both on the left: no need to go all the way up)
+  return `M${[...a, ...b.reverse()].join('L')}`;
+}
+
+// A message is one byte that runs along them
 function send(from, to) {
   layout();
-  const a = chipBox(from), b = chipBox(to), dir = Math.sign(b.x - a.x) || 1, d = `M${a.x} ${a.top}V${busY + 14}l${14 * dir} -14H${b.x - 14 * dir}l${14 * dir} 14V${b.top}`, el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), byte = [0, 1, 1, 0, 1, 0, 0, 1];
-  el.setAttribute('class', 'wire byteway'); el.append(...parse(`<path class="way" d="${d}"/>${byte.map((v) => `<rect class="packet b${v}" x="-5" y="-5" width="10" height="10" rx="1.500"/>`).join('')}`)); document.body.append(el);
+  const d = route(from, to), el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('class', 'wire byteway'); el.append(...parse(`<path class="way" d="${d}"/>${bits}`)); document.body.append(el);
   const way = el.querySelector('.way'), len = way.getTotalLength(), ms = 500 + len * .9, steps = Array.from({ length: 61 }, (_, i) => { const p = way.getPointAtLength(len * i / 60); return { transform: `translate(${p.x}px, ${p.y}px)` }; });
   el.querySelectorAll('.packet').forEach((k, i) => k.animate([...steps.slice(0, 60), { ...steps[60], opacity: 0 }], { duration: ms, delay: i * 70, fill: 'both' }));
   setTimeout(() => el.remove(), ms + 700);
+}
+
+// Compacting: the chip is squeezed into one byte, which runs along its own line and the bus to the manager
+function trip({ ghost }) {
+  layout();
+  const pet = ghost.firstChild, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), end = innerHeight - 106;
+  svg.setAttribute('class', 'wire byteway'); svg.style.zIndex = -1;             // (behind the chip: the bits come out of it)
+  svg.append(...parse(`<path class="way" d="M${[...wayIn(ghost), ...toManager().reverse()].join('L')}"/><circle class="got" cx="53" cy="${end}" r="26"/>${bits}`)); ghost.prepend(svg);
+  const way = svg.querySelector('.way'), len = way.getTotalLength(), ms = Math.min(2600, 1300 + len * .7), ease = (t) => (t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
+  const ride = (i) => { const from = .2 + i * .02, to = .78 + i * .02, at = (t) => { const p = way.getPointAtLength(len * ease(t)); return `translate(${p.x}px, ${p.y}px)`; };
+    return [{ transform: at(0), opacity: 0 }, ...Array.from({ length: 61 }, (_, k) => ({ transform: at(k / 60), opacity: 1, offset: from + (to - from) * k / 60 })), { transform: at(1), opacity: 0, offset: to + .02 }, { transform: at(1), opacity: 0 }]; };
+  pet.style.transformOrigin = '50% 41.5%';                                     // (the top pins, where its line starts)
+  return { ms, parts: [
+    [pet, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: .07 }, { transform: 'scale(.9, .5)', offset: .16 }, { transform: 'scale(.3, .4)', offset: .26 }, { transform: 'scale(0)', offset: .38 }, { transform: 'scale(0)' }]],
+    [way, [{ opacity: 0 }, { opacity: .5, offset: .2 }, { opacity: .5, offset: .88 }, { opacity: 0 }]],
+    [svg.querySelector('.got'), [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.2)', opacity: 0, offset: .78 }, { transform: 'scale(.5)', opacity: 1, offset: .82 }, { transform: 'scale(1)', opacity: 0 }]],
+    ...[...svg.querySelectorAll('.packet')].map((k, i) => [k, ride(i)]),
+  ] };
 }
 
 export default {
@@ -48,8 +95,5 @@ export default {
   house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, plain: true,   // plain: no emoji
   words: { away: 'Compacting', give: 'Compact', booked: 'Compact booked', back: "I'm back, with plenty of free memory." },
   gone: { any: ['Defragmenting', 'Zipping files', 'Flushing the cache', 'Swapping to disk', 'Counting to 1', 'Rounding down', 'Taking out the trash', 'Garbage collecting'] },
-  trip: ({ dir, far, ghost }) => {                                        // shrinks to one bit and leaves along its trace
-    const up = busY - chipBox(ghost).y, at = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`; ghost.style.transformOrigin = '50% 68%';
-    return { steps: [{ transform: at(0, 0, 1) }, { transform: at(0, -8, 1), offset: .12 }, { transform: at(0, 0, .07), offset: .34 }, { transform: at(0, up, .07), offset: .55 }, { transform: at(dir * far, up, .07) }], ms: 1700 };
-  },
+  trip,
 };

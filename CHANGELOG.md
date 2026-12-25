@@ -60,6 +60,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
+- In Binary, the main line always stays in place, also when nobody is there. A pal's own line grows when it comes and shrinks back when it goes, and no longer jumps along with it.
+- In Binary, messages follow the lines: from the manager to a pal it hired, and from pal to pal. The line now reaches the manager and the shop.
+- In Binary, a pal that compacts travels along the lines to the manager. It is squeezed into one byte that comes back the same way; before, it could leave on the wrong side of the screen.
 - The little head that answers a **/btw** question fits its circle, in every world: chins, ears, antennas and hats are no longer cut off.
 - The pals stay where they are when you open the Log or the Shop. They used to move over, and the hills of the Critter Trail and the lines of Binary stayed behind.
 - The Shop works with the keyboard: go to the building, press Enter, and the arrows move between the items.
