@@ -153,7 +153,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a **🎩** button at the top instead.
 - **🎩 Dress up** in a pal's wheel shows only what you already have.
 - **Every world has its own shop** with its own things to wear, and a pal has one outfit per world. What you bought waits there until you come back.
-- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**, with **Gadgets** a pal holds instead of its laptop. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
+- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**, and their **💻 Laptop** tab has things from that world too, under a heading of its own. A pal holds one of them at a time: a laptop for every world, or a thing from this world. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you selected last. It stands at the top of the Shop: point at an item (or go to it with the arrows) to see it on, and click to buy it or put it on.
 
 ## 🌀 Worlds
