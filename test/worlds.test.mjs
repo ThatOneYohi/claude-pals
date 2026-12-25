@@ -6,12 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORLDS as THEMES } from '../themes.mjs';
+import { FACE, SPECIES } from '../public/face.js';
 import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice, THEME_PRICE } from '../public/items.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // just enough of a page to load the drawings
 Object.assign(globalThis, { document: { documentElement: { dataset: {} }, getElementById: () => ({}), createElement: () => ({ setAttribute() {} }), addEventListener() {} }, matchMedia: () => ({ matches: false }) });
-const { WORLDS } = await import('../public/worlds.js'), { AIR, LOCAL, airOf, weatherAt } = await import('../public/weather.js');
+const { LOOKS, petSVG } = await import('../public/pet.js'), { WORLDS } = await import('../public/worlds.js'), { AIR, LOCAL, airOf, weatherAt } = await import('../public/weather.js');
 
 test('every world is complete', async () => {
   assert.deepEqual(WORLDS.map((w) => w.id).sort(), Object.keys(THEMES).sort());
@@ -46,6 +47,14 @@ test('everything in the shops can be bought and worn', () => {
   assert.deepEqual(cleanGear(null), {});
   for (const bad of ['', 'robot', 'robot:top', 'robot:top:nope', 'robot:top:siren:x', '__proto__:a:b']) assert.equal(itemKnown(bad), false, bad);
   assert.equal(YARD_HATS.length, 5); assert.equal(itemOf('constructor', 'top', 'x'), null);
+});
+
+test('every tool comes for every pal, for each kind of pal and for the worlds that sell tools', () => {
+  for (const kind of ['laptop', 'book', 'glass', 'hammer', 'flash']) {
+    for (const sp of SPECIES) assert.ok(FACE[kind].some((i) => i.species === sp), `${kind}: one for a ${sp}`);
+    for (const i of FACE[kind]) assert.match(petSVG(LOOKS.find((l) => !i.species || l.species === i.species)), new RegExp(`class="fv \\w+-${i.id}"`), `${kind}/${i.id} is drawn`);
+    for (const w of ['robot', 'trail']) assert.ok(SHOPS[w].slots.find((s) => s.id === (kind === 'laptop' ? 'gadget' : kind)).items.length >= 3, `${w}: ${kind}`);
+  }
 });
 
 test('the weather is mostly clear, never bad twice in a row, and every scenery has its own', () => {

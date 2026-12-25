@@ -6,7 +6,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Added
 - See things on your pal before you buy: the pal you selected last stands in the Shop and tries on what you point at.
-- One **💻 Laptop** tab in the shop, with laptops for every world and things that are only in this world, like the arcade deck. Click one and your pal holds that one.
+- New tools in the shop: books, lenses, hammers and flashlights that are only in the Robot Arcade or on the Critter Trail, and tools only for cats, dogs, bunnies or bears in the Yard.
+- The shop shows what you buy: every item is a picture of the real thing, and faces, furs, hair and clothes are shown on your own pal.
+- One tab for each tool, with what is for every world and what is only in this one. The gadgets are on the **💻 Laptop** tab now. Click one and your pal holds that one.
 - Four worlds: click the **Claude Pals** logo and a portal takes you to the Yard, the Robot Arcade, the Critter Trail or the calm Binary. Each has its own pals, houses, manager, shop, themes and signs for a pal on vacation. A new user picks a first world for free, after a look at each. The others cost 100, 200 and then 400 coins, and you can look around for 30 seconds before you buy. If you already use Claude Pals, the Yard is your free world.
 - Themes are sold in the shop: every world comes with one theme, and **🎨 Themes** in the Shop has the others for 60 coins each. Click one to look at it for 30 seconds before you buy. If you already use Claude Pals, you keep Autumn, Beach and Night. Theme files you make yourself stay free.
 - Weather: wind, clouds, rain or snow drift by, and some themes have their own, like petals, embers or meteors. It is made up, not your real forecast. Switch it off in **⚙️ Settings**.
@@ -41,6 +43,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- With the shop open, a click on a pal only selects it, so you can dress the next one. Click it again for its wheel.
 - The menus now look like the world you are in: bunting in the Yard, an arcade cabinet for the robots, wood and grass on the Critter Trail, and a thin line with a cursor in Binary. That goes for the Log, Hire, Standards, Groups, Shop, Settings and every other menu, with the colours of your theme. The title of a menu stays in sight while you scroll, what you picked has a ✓ or a bar next to its colour, and the list of keys fits on a phone.
 - The cards that ask for your OK stand next to their pal instead of in the top right corner.
 - The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The **🎩** button at the top only shows when the window is too small for the building.

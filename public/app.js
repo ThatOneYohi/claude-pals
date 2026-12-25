@@ -1262,8 +1262,9 @@ function openWheel(p, more = false, { focus = true } = {}) {
     hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
 }
 function tapPal(p, e) {
-  select(p);
+  const was = p === selected; select(p);
   if (e.target.closest('.newdot, .mailbox')) return openLog();
+  if (!$('shop').hidden && !was) return;                                       // the shop is open: the first click only picks who to dress
   openWheel(p);
 }
 wheel.flick((n) => { const at = !n.closest('button, input, .kid, .bubble, .btws, .newdot, .mailbox') && n.closest('.pet-wrap, .house'); return at ? [...pets.values()].find((p) => !p.kid && stand(p) === at) : null; },
@@ -1336,7 +1337,8 @@ let shopTab = 'hats', shopOwned = false;   // shopOwned: Dress up, only what you
 // The things in items.js are tabs too: "gear:<slot>"
 const gearTabs = (w) => SHOPS[w].slots.filter((s) => w !== 'yard' || s.id !== 'hat').map((s) => [`gear:${s.id}`, s.name]);
 const TOOLS = { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] };
-const gadgetSlot = (w) => SHOPS[w].slots.find((s) => s.id === 'gadget');   // what a world has to hold instead of a laptop: sold on the Laptop tab, under a heading of its own
+const TOOL_SLOTS = { laptop: 'gadget', book: 'book', glass: 'glass', hammer: 'hammer', flash: 'flash' };   // a world has tools of its own, to hold instead: sold on the same tab, under a heading
+const toolSlot = (w, tab) => (TOOL_SLOTS[tab] && SHOPS[w].slots.find((s) => s.id === TOOL_SLOTS[tab])) || null;
 const YARD_SECTIONS = [
   { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
   { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes'], ...gearTabs('yard').map(([t, name]) => [t, `${{ 'gear:neck': '🧣', 'gear:back': '🎒', 'gear:buddy': '🐥' }[t] || '✨'} ${name}`])] },
@@ -1345,7 +1347,7 @@ const YARD_SECTIONS = [
 const THEMES = { id: 'themes', label: '🎨 Themes', tabs: [['themes', '🎨 Themes']] };   // in every world: the other looks of that world
 const sectionsHere = new Map([['yard', YARD_SECTIONS]]);
 function shopSections() {
-  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id).filter(([t]) => t !== 'gear:gadget') }, ...(w.whole ? [] : [{ ...TOOLS }])]);   // (a world with drawings of its own shows no tools)
+  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id).filter(([t]) => !Object.values(TOOL_SLOTS).includes(t.slice(5))) }, ...(w.whole ? [] : [{ ...TOOLS }])]);   // (a world with drawings of its own shows no tools)
   return shopOwned ? sectionsHere.get(w.id) : [...sectionsHere.get(w.id), THEMES];   // (Dress up is about the pal)
 }
 const sectionOf = (tab) => shopSections().find((sec) => sec.tabs.some(([t]) => t === tab)) || shopSections()[0];
@@ -1378,10 +1380,32 @@ function tryOn(pal, item = null, { key, slot, price, on } = {}) {
   Object.assign(el.dataset, { species: look.species, hat: pal?.el.dataset.hat || 'none', outfit: pal?.el.dataset.outfit || (look.boy ? 'tee' : 'dress'), action: TOOL_ACTIONS[shopTab] || 'idle' });
   applyFace({ el, look }, pal?.el.dataset);
   if (item && !slot) el.dataset[key] = item.id;
-  const at = slot?.id || (item && key === 'laptop' ? 'gadget' : null);         // (a laptop takes the place of a gadget)
+  const at = slot?.id || (item && TOOL_SLOTS[key]) || null;                       // (a tool for every world takes the place of the one from here)
   setGear(el, at ? { ...pal?.gear, [w]: { ...pal?.gear?.[w], [at]: slot ? item.id : null } } : pal?.gear || {});
   $('fitting').querySelector('b').textContent = item ? item.name : pal?.name || 'Example pal';
   $('fitting').querySelector('span').textContent = item ? on ? 'Wearing it now' : (price ? `🪙${price} · click to buy` : 'Yours · click to wear') : 'Point at something to see it on';
+}
+// What an item looks like, taken from the drawing of the pal in the shop: a hat or a tool by itself, the rest on a piece of that pal.
+const UPSIDE = ['glass', 'hammer', 'flash'], turned = (html) => `<g transform="rotate(180)">${html}</g>`;   // (held in a raised hand, so drawn upside down)
+const TOOL_ART = { laptop: 'lp', book: 'bk', glass: 'mg', hammer: 'hm', flash: 'fl' }, FACE_ART = { eyes: ['e'], nose: ['n'], mouth: ['m'], skin: ['s'], hair: ['hb', 'hf'] };
+const CROP = { eyes: '34 62 132 72', nose: '64 86 72 50', mouth: '60 94 80 56', skin: '22 12 156 134', hair: '6 -18 188 166', outfit: '34 126 132 104' };
+function pictures() {
+  const from = $('fitting').querySelector('.pet'); let model = null;
+  const alone = (nodes, turn) => { const svg = document.createElement('span'); const html = nodes.map((n) => { const c = n.cloneNode(true); c.removeAttribute('class'); return c.outerHTML; }).join(''); svg.innerHTML = `<svg aria-hidden="true">${turn ? turned(html) : html}</svg>`; return svg.firstChild; };
+  return (h, key) => {
+    if (key === 'hat') { const n = from.querySelector(`.hat-${h.id}`); return n && alone([n]); }
+    if (TOOL_ART[key]) { const n = from.querySelector(`.${TOOL_ART[key]}-${h.id}`); return n && alone(key === 'laptop' ? [n, n.parentNode.querySelector(':scope > path')] : [n], UPSIDE.includes(key)); }
+    if (!CROP[key]) return null;
+    if (!model) {                                                              // once: the pal without what is not in the picture
+      model = from.cloneNode(true); model.dataset.action = 'idle';
+      for (const n of model.querySelectorAll(key === 'outfit' ? '.head, .hat, .prop, .item, .tail, .arms-b' : '.hat, .prop, .item, .arms, .outfit, .base-dress, .shoe, .tail')) n.remove();
+      if (key !== 'outfit') for (const n of model.querySelectorAll('.fv')) { const kind = Object.keys(FACE_ART).find((k) => FACE_ART[k].some((p) => n.classList[1].startsWith(`${p}-`))); if (kind !== key && !n.classList[1].endsWith(`-${from.dataset[kind]}`)) n.remove(); }
+      model.querySelector('svg').setAttribute('viewBox', CROP[key]);
+    }
+    const c = model.cloneNode(true); c.dataset[key] = h.id;
+    for (const n of c.querySelectorAll('.fv')) if (FACE_ART[key]?.some((p) => n.classList[1].startsWith(`${p}-`)) && !FACE_ART[key].some((p) => n.classList[1] === `${p}-${h.id}`)) n.remove();
+    return c;
+  };
 }
 // The themes of this world: yours go on right away, the others you can look at first (portal.js has the clock and the button to buy)
 function renderThemeShop() {
@@ -1409,16 +1433,16 @@ function renderShop() {
   const w = world().id, tabSlot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
   const face = FACE_KINDS.includes(shopTab), clothes = shopTab === 'clothes';
   const key = face ? shopTab : clothes ? 'outfit' : 'hat';
-  const gadgets = shopTab === 'laptop' ? gadgetSlot(w) : null, slotOf = (h) => (h.gadget ? gadgets : tabSlot);
+  const local = toolSlot(w, shopTab), slotOf = (h) => (h.local ? local : tabSlot);
   const bagOf = (h) => (slotOf(h) ? (save.gear ||= []) : bag), bag = face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
   const things = (slot) => slot.items.map(([id, name, price, draw]) => ({ id, name, price, ...(slot.color ? { sw: true, fur: draw } : { draw }) }));
-  const list = tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)), ...(gadgets ? things(gadgets).map((h) => ({ ...h, gadget: true })) : [])] : clothes ? OUTFITS : HATS;
+  const list = tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy) && (w === 'yard' || !i.species || pal?.el.dataset[shopTab] === i.id)), ...(local ? things(local).map((h) => ({ ...h, local: true })) : [])] : clothes ? OUTFITS : HATS;
   const keyOf = (h) => (slotOf(h) ? `${w}:${slotOf(h).id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
   const has = (h) => h.price === 0 || bagOf(h).includes(keyOf(h));
-  const held = gadgets && pal?.gear?.[w]?.gadget;                              // it holds a gadget, so not its laptop
-  const wears = (h) => !!pal && (h.gadget ? held === h.id : held ? false : h.id === (tabSlot ? pal.gear?.[w]?.[tabSlot.id] ?? null : pal.el.dataset[key] || (face ? 'default' : null)));
+  const held = local && pal?.gear?.[w]?.[local.id];                            // it holds a tool of this world, so not its own
+  const wears = (h) => !!pal && (h.local ? held === h.id : held ? false : h.id === (tabSlot ? pal.gear?.[w]?.[tabSlot.id] ?? null : pal.el.dataset[key] || (face ? 'default' : null)));
   const tool = TOOL_KINDS.includes(shopTab);
   $('shop').setAttribute('aria-label', shopOwned ? 'Dress up' : 'Shop');
   $('shop').classList.toggle('gear', !!tabSlot);
@@ -1428,19 +1452,21 @@ function renderShop() {
   const nodes = [];
   const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
   let section = null;
-  const both = gadgets && list.some((h) => h.gadget && (!shopOwned || has(h)));   // things for every world and for this one
+  const both = local && list.some((h) => h.local && (!shopOwned || has(h)));   // things for every world and for this one
+  tryOn(pal); const picture = pictures();
   for (const h of shopOwned ? list.filter(has) : list) {
-    if (face && !tool) {
+    if (face && (!tool || w === 'yard')) {
       const s2 = h.species ? 'own' : h.girl ? 'girl' : h.boy ? 'boy' : 'all';
       if (s2 !== section) { section = s2; head({ all: 'For every pal', girl: '👧 Just for girls', boy: '👦 Just for boys', own: `${SPECIES_ICON[sp]} Only for ${sp === 'bunny' ? 'bunnies' : sp + 's'}` }[s2]); }
     }
-    if (both && section !== !!h.gadget) { section = !!h.gadget; head(h.gadget ? `Only in the ${world().name}` : 'For every world'); }
+    if (both && section !== !!h.local) { section = !!h.local; head(h.local ? `Only in the ${world().name}` : 'For every world'); }
     const b = document.createElement('button'), on = wears(h), slot = slotOf(h);
     b.type = 'button'; b.className = 'item' + (on ? ' on' : '');
     const owned = has(h);
     b.innerHTML = `<span class="e"></span><span class="t"></span>`;
     const eEl = b.querySelector('.e');
-    if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
+    const pic = h.id === 'none' || slot ? null : picture(h, key);
+    if (pic) eEl.append(pic); else if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = slot && UPSIDE.includes(slot.id) ? turned(h.draw) : h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
     const t = b.querySelector('.t'); t.textContent = on ? `${h.name} ✓` : h.name;
     if (!owned) { const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = `🪙${h.price}`; t.append(pr); }
     b.onpointerenter = b.onfocus = () => tryOn(pal, h, { key, slot, price: owned ? 0 : h.price, on }); b.onpointerleave = b.onblur = () => tryOn(pal);
@@ -1453,7 +1479,7 @@ function renderShop() {
       }
       const putOn = (at, id) => { pal.gear = { ...pal.gear, [w]: { ...pal.gear?.[w], [at]: id } }; redress(pal); api('/api/gear', { petId: pal.id, world: w, slot: at, id }).catch((e) => toast(e.message)); };
       if (slot) { putOn(slot.id, h.id); persist(); renderStats(); renderShop(); return; }
-      if (held) putOn('gadget', null);                                         // it puts the gadget down to take the laptop
+      if (held) putOn(local.id, null);                                         // it puts down the one from here
       pal.el.dataset[key] = h.id; redress(pal);
       api(face ? '/api/face' : clothes ? '/api/outfit' : '/api/hat', face ? { petId: pal.id, kind: shopTab, id: h.id } : { petId: pal.id, [key]: h.id }).catch((e) => toast(e.message));
       persist(); renderStats(); renderShop();
@@ -1464,7 +1490,7 @@ function renderShop() {
     const more = list.filter((h) => !has(h)).length, d = document.createElement('div'); d.className = 'itemhead';
     if (more) { d.append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: `🛍️ ${more} more in the Shop`, onclick: () => openShop(false) })); nodes.push(d); }
   }
-  $('items').replaceChildren(...nodes); $('fitting').hidden = false; tryOn(pal);
+  $('items').replaceChildren(...nodes); $('fitting').hidden = false;
   for (const s of $('items').querySelectorAll('.e > svg')) { const r = s.getBBox(); s.setAttribute('viewBox', `${r.x - 5} ${r.y - 5} ${r.width + 10} ${r.height + 10}`); }   // zoom in on the thing itself
 }
 function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); intoPanel(() => $('items').querySelector('.item.on, .item')); }

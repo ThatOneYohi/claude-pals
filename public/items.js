@@ -145,6 +145,49 @@ SHOPS.bin = { title: 'Binary parts', slots: [
   { id: 'led', name: 'Colour', color: '--ledc', items: [['blue', 'Blue', 10, '#3b6cff'], ['red', 'Red', 10, '#f0483e'], ['green', 'Green', 10, '#1fae6a'], ['amber', 'Amber', 15, '#f0a020'], ['pink', 'Pink', 15, '#ef5da8'], ['violet', 'Violet', 15, '#8a5cf0'], ['cyan', 'Cyan', 20, '#19b3cf'], ['mono', 'No colour', 25, 'var(--ln)']] },
 ] };
 
+/* ---------- tools of a world ---------- */
+// They take the place of the tool a pal has everywhere (face.js) while it is in that world. prop: the class of that tool in pet.js.
+// The last three are held in a raised hand, so they are drawn standing on 0,0 and turned over.
+const held = (g) => `<g transform="translate(141 186) rotate(180)">${g}</g>`, stick = `<rect x="-3.5" y="-24" width="7" height="24" fill="#a9bddb" stroke="${K}" stroke-width="3.5"/>`;
+const heldPic = (rows, bottom, s, under = '') => held(under + pic(rows, 0, bottom, s)), twig = (c = '#b07a48', y = -18) => ln(`M0 0V${y}`, c, 5);
+const tools = (world, all) => SHOPS[world].slots.push(...Object.entries({ book: 'p-read', glass: 'p-search', hammer: 'p-edit', flash: 'p-web' }).map(([id, prop]) => ({ id, prop, name: `World ${id}`, at: 'tool', items: all[id] })));
+tools('robot', {
+  book: [
+    ['manual', 'Game manual', 20, `<path d="${px(62, 150, 76, 44, 5)}" fill="#ff5d73" stroke="${K}" stroke-width="4"/><rect x="98" y="152" width="4" height="40" fill="${K}"/>${pic(['Y.Y', 'YYY', '.Y.'], 119, 182, 6)}<path d="M71 163h18M71 172h12M71 181h18" stroke="#fff" stroke-width="4"/>`],
+    ['datapad', 'Data pad', 25, `<path d="${px(66, 146, 68, 48, 6)}" fill="#46568f" stroke="${K}" stroke-width="4"/><rect x="74" y="153" width="52" height="32" fill="#0a1330"/><path d="M79 161h30M79 169h40M79 177h22" stroke="#7ff0ff" stroke-width="4"/>`],
+    ['floppy', 'Floppy disk', 30, `<path d="${px(75, 145, 50, 50, 5)}" fill="#5b3fc4" stroke="${K}" stroke-width="4"/><rect x="87" y="147" width="26" height="15" fill="#a9bddb"/><rect x="103" y="149" width="6" height="10" fill="${K}"/><rect x="83" y="171" width="34" height="20" fill="#eef4ff"/><path d="M88 178h24M88 185h16" stroke="#ff5d73" stroke-width="3"/>`] ],
+  glass: [
+    ['pixlens', 'Pixel lens', 20, heldPic(['.YYY.', 'YCWCY', 'YWCCY', 'YCCCY', '.YYY.'], -18, 6.5, stick)],
+    ['magnet', 'Bug magnet', 25, heldPic(['SS.SS', 'RR.RR', 'RR.RR', 'RRRRR', '.RRR.'], -16, 6.5, stick)],
+    ['radar', 'Radar', 30, heldPic(['.GGG.', 'GKKWG', 'GKWKG', 'GKKKG', '.GGG.'], -18, 6.5, stick)] ],
+  hammer: [
+    ['smash', 'Pixel hammer', 20, heldPic(['SSSSSS', 'WSSSSD', 'SSSSSD'], -22, 7, stick)],
+    ['spanner', 'Pixel spanner', 25, heldPic(['S...S', 'S...S', 'SSSSS', '.SSS.'], -18, 6.5, stick)],
+    ['sword', 'Pixel sword', 40, heldPic(['..W..', '..W..', '..W..', '..W..', '..W..', 'YYYYY', '..O..'], 0, 7)] ],
+  flash: [
+    ['laser', 'Laser pointer', 20, heldPic(['RR', 'SS', 'DD', 'DD', 'DD'], 0, 8)],
+    ['beacon', 'Beacon', 30, held(`${stick}<g class="i-siren">${pic(['.YYY.', 'YYWYY', 'YYWYY', '.OOO.'], 0, -20, 7)}</g>`)],
+    ['signal', 'Signal booster', 35, heldPic(['C...C', '.C.C.', '..W..', '..S..', '..S..', '.DDD.'], 0, 7.5)] ],
+});
+tools('trail', {
+  book: [
+    ['journal', 'Leaf journal', 20, soft('<path d="M62 152Q82 146 100 154Q118 146 138 152V190Q118 184 100 192Q82 184 62 190Z" fill="#7ccf68"/><path d="M100 154V192" fill="none"/><path d="M71 163l18 2M71 172l14 2" stroke="#fff" fill="none" opacity=".8"/>' + leaf(110, 176, -25, .5, '#d5f2a8'))],
+    ['birch', 'Birch scroll', 25, soft('<path d="M70 150H130V192H70Z" fill="#f7e3b0"/><path d="M82 162H118M82 171H108M82 180H114" fill="none" stroke-width="3" opacity=".5"/><rect x="60" y="146" width="13" height="50" rx="6" fill="#b07a48"/><rect x="127" y="146" width="13" height="50" rx="6" fill="#b07a48"/>')],
+    ['stars', 'Star chart', 35, soft('<path d="M62 150L100 156L138 150V188L100 194L62 188Z" fill="#46539c"/><path d="M100 156V194" fill="none" stroke-width="2.6"/><path d="M72 164L84 172L80 182M112 180L118 166L129 172" fill="none" stroke="#c9d6ff" stroke-width="2.4"/>' + [[72, 164], [84, 172], [80, 182], [112, 180], [118, 166], [129, 172]].map(([x, y]) => dot(x, y, 2.8, '#ffe66d', 'stroke="none"')).join(''))] ],
+  glass: [
+    ['dew', 'Dewdrop lens', 20, held(twig('#6fb857') + soft(`${leaf(2, -12, -25, .42)}${dot(0, -33, 15, '#d3f5ff')}<path d="M-7-37q2-5 8-5" fill="none" stroke="#fff"/>`))],
+    ['amber', 'Amber lens', 30, held(twig() + soft('<path d="M-15-34Q-12-50 2-50Q16-48 16-33Q12-17-2-17Q-15-20-15-34Z" fill="#ffbe4d"/><ellipse cx="1" cy="-33" rx="4" ry="5.5" fill="#7a4a2b" stroke="none"/><path d="M-5-37l3 2M-5-30l3-1M7-37l-3 2M7-30l-3-1" stroke-width="2"/><path d="M-9-39q3-6 8-6" fill="none" stroke="#fff" stroke-width="3"/>'))],
+    ['shell', 'Shell lens', 30, held(twig('#f7dcb4') + soft('<path d="M0-14Q-24-28-16-42Q-10-54 0-50Q10-54 16-42Q24-28 0-14Z" fill="#ffb3cd"/><path d="M0-16V-48M-2-17L-12-42M2-17L12-42" fill="none" stroke-width="2.4" opacity=".55"/>'))] ],
+  hammer: [
+    ['stone', 'Stone hammer', 20, held(twig('#b07a48', -34) + soft('<path d="M-20-30Q-22-46-8-47H12Q23-44 20-30Q14-23 0-24Q-16-23-20-30Z" fill="#a9b7c4"/><path d="M-5-24L5-46M5-24L-5-46" fill="none" stroke="#f3cf77"/>'))],
+    ['cone', 'Pine cone mallet', 25, held(twig('#b07a48', -30) + soft('<ellipse cx="0" cy="-35" rx="22" ry="13" fill="#a8683a"/><path d="M-14-44Q-8-35-14-26M-5-47Q2-35-5-23M5-47Q12-35 5-23" fill="none" stroke-width="2.6"/>'))],
+    ['toadstool', 'Toadstool mallet', 35, held(twig('#fff6dc', -28) + soft(`<path d="M-24-26Q-22-52 0-52Q22-52 24-26Q0-18-24-26Z" fill="#f0525f"/>${dot(-10, -35, 4, '#fff', 'stroke="none"')}${dot(4, -43, 4.5, '#fff', 'stroke="none"')}${dot(13, -32, 3.4, '#fff', 'stroke="none"')}`))] ],
+  flash: [
+    ['torch', 'Little torch', 20, held(twig('#b07a48', -22) + soft('<g class="i-glow"><path d="M-10-24Q-16-38-3-54Q0-46 5-46Q14-34 9-24Q0-18-10-24Z" fill="#ff9148"/><path d="M-4-24Q-6-33 1-40Q7-31 4-24Z" fill="#ffe66d" stroke="none"/></g>'))],
+    ['glowcap', 'Glow mushroom', 25, held(soft('<path d="M-5 0Q-3-14-5-26H5Q3-14 5 0Z" fill="#fff6dc"/><path d="M-19-24Q-16-46 0-46Q16-46 19-24Q0-18-19-24Z" fill="#7ff0d8"/>' + dot(-7, -32, 3, '#fff', 'stroke="none"') + dot(6, -36, 3.4, '#fff', 'stroke="none"')))],
+    ['jar', 'Firefly jar', 35, held(soft(`<path d="M-13-6V-34Q-13-40-8-41H8Q13-40 13-34V-6Q13 0 7 0H-7Q-13 0-13-6Z" fill="#dff6ff"/><rect x="-10" y="-49" width="20" height="8" rx="3" fill="#b07a48"/><g class="i-glow">${dot(-4, -26, 5, '#ffe66d', 'stroke="none"')}${dot(5, -14, 4, '#ffe66d', 'stroke="none"')}</g>`))] ],
+});
+
 const slotOf = (world, slot) => (Object.hasOwn(SHOPS, world) ? SHOPS[world] : null)?.slots.find((s) => s.id === slot);
 export const itemOf = (world, slot, id) => slotOf(world, slot)?.items.find((i) => i[0] === id) || null;
 export const itemKnown = (key) => { const [w, s, id, more] = String(key).split(':'); return more === undefined && !!itemOf(w, s, id); };   // "world:slot:id", how bought things are remembered

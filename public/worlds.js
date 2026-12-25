@@ -59,6 +59,7 @@ export function dressUp(el, gear = el._paint.opts.gear) {
   for (const slot of SHOPS[w.id]?.slots || []) {
     const it = itemOf(w.id, slot.id, wears[slot.id]); if (!it) continue;
     if (slot.color) el.style.setProperty(slot.color, it[3]);
+    else if (slot.prop) { if (!opts.head) for (const at of el.querySelectorAll(`.${slot.prop}`)) at.append(group('item', it[3])); }   // (the hand is drawn twice)
     else if (!opts.head || slot.at === 'head') hang[slot.at](group(`item at-${slot.at}`, it[3]));
   }
   if (opts.kid && w.helper) head.append(group('item at-head', Array.isArray(w.helper) ? itemOf(w.id, ...w.helper)[3] : w.helper));

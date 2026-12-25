@@ -106,7 +106,7 @@
 .at-neck { transform-origin: 100px 160px; transform: translateY(var(--drop)) scaleX(var(--fit)); }
 .at-back { transform-origin: 100px 160px; transform: scaleX(calc((1 + var(--fit)) / 2)); }
 .pet[data-chest] .chestbox { display: none; }
-.pet[data-gadget] .p-run > :not(.item) { display: none; }
+.pet .prop:has(> .item) > :not(.item) { display: none; }   /* it holds a tool of this world */
 .i-siren { animation: call8 .7s steps(1) infinite; }
 .i-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar8 .9s calc(var(--i) * -.23s) steps(4) infinite alternate; }
 .i-core { transform-box: fill-box; transform-origin: center; animation: core8 1.2s steps(3) infinite alternate; }
