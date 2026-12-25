@@ -5,6 +5,7 @@ import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, the
 import { setupSettings, showSwitch, closeSettings } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { watchSize } from './toosmall.js';
 import { setupInfo } from './info.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
@@ -627,7 +628,7 @@ document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.com
 const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
-setupWorlds(); setupSky(); setupWeather();
+setupWorlds(); watchSize(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });

@@ -183,6 +183,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.
 
 ## 💡 Good to know
+- On a computer the window has to be bigger than **1140 × 620**. In a smaller one a message says so; make the window bigger or zoom out, and everything is back where it was.
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts). The server checks GitHub for a new version.
 - Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\` and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.

@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- A window that is too small says so: Claude Pals needs more than 1140 × 620. Make the window bigger or zoom out and the page is back, with your text still there. Phones and tablets don't get this message.
 - Every kind of pal has things of its own in every world: like a fishing rod for cats, a hydrant buddy for dog-bots, sugar cubes for Teapuffs and an orbit for chips with a 0. The Shop shows what fits the pal you selected.
 - See things on your pal before you buy: the pal you selected last stands in the Shop and tries on what you point at.
 - New tools in the shop: books, lenses, hammers and flashlights that are only in the Robot Arcade or on the Critter Trail, and tools only for cats, dogs, bunnies or bears in the Yard.
