@@ -284,12 +284,18 @@ button { cursor: pointer; }
 .shopsecs { display: flex; gap: 6px; margin-bottom: 10px; }
 .shopsecs button { flex: 1; white-space: nowrap; border: 3px solid var(--line); background: var(--panel-soft); border-radius: 16px; padding: 7px 4px; font-weight: 700; font-size: 14px; }
 .shopsecs button.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.shopbody { display: flex; gap: 10px; align-items: flex-start; }
+.shopbody { display: flex; gap: 10px; }
 .shopbody .items { flex: 1; min-width: 0; }
 .shoptabs { display: flex; flex-direction: column; gap: 6px; flex: none; width: 104px; }
 .shoptabs button { text-align: left; white-space: nowrap; border: 3px solid var(--line); background: var(--panel-soft); border-radius: 14px; padding: 5px 4px; font-weight: 600; font-size: 13px; }
 .shoptabs button.on { border-color: var(--accent); background: var(--selected); }
-.shop .items { max-height: 46vh; overflow-y: auto; padding: 2px; }
+.shop .items { max-height: 46vh; align-content: start; overflow-y: auto; padding: 2px; }
+.shop { display: flex; flex-direction: column; } .shop > * { flex: none; } .shop > .shopbody { flex: 0 1 auto; min-height: 0; } .shoptabs { width: max-content; min-width: 104px; box-sizing: border-box; padding: 2px; overflow: hidden auto; scrollbar-width: thin; } .shoptabs button { flex: none; }   /* a low window: the items and the tabs scroll */
+/* the pal that tries things on */
+.fitting { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 4px 14px; border: 3px solid var(--line); border-radius: 18px; background: var(--panel-soft); overflow: hidden; }
+.fitting .pet { flex: none; width: 100px; pointer-events: none; }
+.fitting p { margin: 0; min-width: 0; font-size: 14px; } .fitting b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+@media (max-height: 760px) { .fitting { padding: 2px 14px; } .fitting .pet { width: 60px; } }
 
 .earL, .earR { transition: transform .35s; }
 .earL { transform-origin: 62px 60px; animation: twitchL 8s infinite; }
@@ -467,10 +473,7 @@ button { cursor: pointer; }
 .house-role { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: max-content; max-width: 128px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.15; font-size: 10.5px; font-weight: 700; color: var(--ink); background: rgba(255,224,102,.95); border: 2px solid rgba(0,0,0,.15); border-radius: 10px; padding: 1px 7px; }
 .house-role[hidden] { display: none; }
 
-/* a pal brought into view by scrolling should not end up behind the log or the shop */
-.yard { scroll-padding-inline: 30px; }
-body:has(#logpanel:not([hidden])) .yard { scroll-padding-right: 410px; padding-right: 410px; }
-body:has(#shop:not([hidden])) .yard { scroll-padding-right: 480px; padding-right: 480px; }
+.yard { scroll-padding-inline: 30px; }   /* (the Log and the Shop open over the yard: the pals stay where they are) */
 
 /* the log entry a /btw bubble was clicked for */
 .entry.hit { animation: hit 2.2s ease-out; }

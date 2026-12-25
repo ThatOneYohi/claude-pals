@@ -92,7 +92,6 @@ export function setupWorlds() {
   const watch = new MutationObserver(layoutSoon), yardEl = document.getElementById('yard');
   watch.observe(yardEl, { subtree: true, childList: true, attributeFilter: ['data-action', 'class', 'style'] });
   yardEl.addEventListener('scroll', layoutSoon); addEventListener('resize', layoutSoon);
-  new ResizeObserver(layoutSoon).observe(yardEl);                              // the Log or the Shop opened or closed: the pals move over
   addEventListener('pointermove', (e) => {                                     // the hills far away follow the mouse a little
     if (calm.matches || e.pointerType === 'touch') return;
     const k = e.clientX / innerWidth - .5; for (const l of box.querySelectorAll('.move')) l.style.translate = `${-k * l.dataset.d}px 0`;

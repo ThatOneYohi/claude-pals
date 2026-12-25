@@ -84,7 +84,7 @@ async function api(path, body) {
 
 // ---------- pets ----------
 const pets = new Map();   // id -> pet (also holds sub-agent kids, keyed by tool_use id)
-let selected = null;
+let selected = null, lastPal = null;   // lastPal: the pal you selected last (a helper can be selected too)
 let groups = [];   // [{id, name, color}]: pals in the same group stand (and sleep) together; a pal's group id is p.group
 const ACTION_TEXT = {
   idle: '', read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online',
@@ -684,7 +684,7 @@ function petPal(p) {                                                           /
 
 function select(p) {
   if (p !== selected) { logFocus = null; if (selected) selected.newMark = null; if (mode === 'group') mode = 'continue'; }   // (clicking a pal means that pal)
-  selected = p;
+  selected = p; if (p && !p.kid) lastPal = p;
   try { if (p && !p.kid) localStorage.setItem(SEL_KEY, p.id); } catch {}
   for (const q of pets.values()) { q.wrap.classList.toggle('selected', q === p); q.house?.classList.toggle('selected', q === p); }
   renderDock(); renderLog(); renderNow();
@@ -1368,10 +1368,24 @@ function redress(p) {
   setGear(p.el, p.gear);
   const head = p.house?.querySelector('.house-pet'); if (head) { for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k]; setGear(head, p.gear); }
 }
+// The pal the shop is about: the one that is selected, or was last
+const shopPal = () => (lastPal && pets.get(lastPal.id) === lastPal ? lastPal : null);
+// A copy of that pal stands in the shop and tries on what you point at. Nothing is bought or changed until you click.
+const TOOL_ACTIONS = { laptop: 'run', book: 'read', glass: 'search', hammer: 'edit', flash: 'web', 'gear:gadget': 'run' };   // it holds a tool the way it does at work
+function tryOn(pal, item = null, { key, slot, price, on } = {}) {
+  const el = $('fitting').querySelector('.pet'), look = pal?.look || LOOKS[0], w = world().id;
+  if (el._paint?.look !== look) paint(el, look, {});
+  Object.assign(el.dataset, { species: look.species, hat: pal?.el.dataset.hat || 'none', outfit: pal?.el.dataset.outfit || (look.boy ? 'tee' : 'dress'), action: TOOL_ACTIONS[shopTab] || 'idle' });
+  applyFace({ el, look }, pal?.el.dataset);
+  if (item && !slot) el.dataset[key] = item.id;
+  setGear(el, item && slot ? { ...pal?.gear, [w]: { ...pal?.gear?.[w], [slot.id]: item.id } } : pal?.gear || {});
+  $('fitting').querySelector('b').textContent = item ? item.name : pal?.name || 'Example pal';
+  $('fitting').querySelector('span').textContent = item ? on ? 'Wearing it now' : (price ? `🪙${price} · click to buy` : 'Yours · click to wear') : 'Point at something to see it on';
+}
 // The themes of this world: yours go on right away, the others you can look at first (portal.js has the clock and the button to buy)
 function renderThemeShop() {
   const at = document.activeElement?.closest?.('#items .item')?.dataset.theme;
-  $('shop').setAttribute('aria-label', 'Shop'); $('shop').classList.remove('gear');
+  $('shop').setAttribute('aria-label', 'Shop'); $('shop').classList.remove('gear'); $('fitting').hidden = true;
   $('shop').querySelector('h3').textContent = plain(`🛍️ Shop · themes for ${world().name}`); renderShopNav();
   $('items').replaceChildren(...themesHere().map((t) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: `item theme-item${t.on ? ' on' : ''}` }), art = Object.assign(document.createElement('span'), { className: 'th-art' }), name = Object.assign(document.createElement('span'), { className: 't', textContent: t.on && !t.price ? `${t.name} ✓` : t.name });
@@ -1386,9 +1400,9 @@ function renderThemeShop() {
   }), Object.assign(document.createElement('div'), { className: 'th-help', textContent: `Your own themes are free: put a theme .css file in ${themeFolder()} and it shows up here.` }));
   if (at) $('items').querySelector(`[data-theme="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
 }
-// Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
+// Every pal has its own look: what you pick here goes on the pal that is selected (or was last). Bought items stay yours for every pal.
 function renderShop() {
-  const pal = selected && !selected.kid ? selected : null;
+  const pal = shopPal();
   if (!sectionOf(shopTab).tabs.some(([t]) => t === shopTab)) shopTab = sectionOf(shopTab).tabs[0][0];   // (you came from another world)
   if (shopTab === 'themes') return renderThemeShop();
   const w = world().id, slot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
@@ -1423,6 +1437,7 @@ function renderShop() {
     if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
     const t = b.querySelector('.t'); t.textContent = worn === h.id ? `${h.name} ✓` : h.name;
     if (!owned) { const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = `🪙${h.price}`; t.append(pr); }
+    b.onpointerenter = b.onfocus = () => tryOn(pal, h, { key, slot, price: owned ? 0 : h.price, on: worn === h.id }); b.onpointerleave = b.onblur = () => tryOn(pal);
     b.onclick = () => {
       if (!pal) return toast('Tap a pal first, then pick what it wears');
       if (portal.trying()) return toast('You are only having a look. Get this world to shop here');
@@ -1445,7 +1460,7 @@ function renderShop() {
     const more = list.filter((h) => !has(h)).length, d = document.createElement('div'); d.className = 'itemhead';
     if (more) { d.append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: `🛍️ ${more} more in the Shop`, onclick: () => openShop(false) })); nodes.push(d); }
   }
-  $('items').replaceChildren(...nodes);
+  $('items').replaceChildren(...nodes); $('fitting').hidden = false; tryOn(pal);
   for (const s of $('items').querySelectorAll('.e > svg')) { const r = s.getBBox(); s.setAttribute('viewBox', `${r.x - 5} ${r.y - 5} ${r.width + 10} ${r.height + 10}`); }   // zoom in on the thing itself
 }
 function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); intoPanel(() => $('items').querySelector('.item.on, .item')); }
