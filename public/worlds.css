@@ -111,6 +111,12 @@
 .i-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar8 .9s calc(var(--i) * -.23s) steps(4) infinite alternate; }
 .i-core { transform-box: fill-box; transform-origin: center; animation: core8 1.2s steps(3) infinite alternate; }
 .i-prop { transform-origin: 100px 30px; }
+/* round and round: left and right, and up and down a quarter turn later */
+.i-ox { transform: translateX(40px); animation: orbitx 1.6s cubic-bezier(.37,0,.63,1) infinite alternate; }
+.i-oy { transform: translateY(-6px); animation: orbity 1.6s -.8s cubic-bezier(.37,0,.63,1) infinite alternate; }
+[data-action="sleep"] :is(.i-ox, .i-oy) { animation: none; }
+@keyframes orbitx { from { transform: translateX(-46px); } to { transform: translateX(46px); } }
+@keyframes orbity { from { transform: translateY(-11px); } to { transform: translateY(11px); } }
 :is([data-action="run"], [data-action="cheer"]) .i-prop { animation: prop8 .3s steps(2) infinite; }
 .i-key { transform-origin: 176px 162px; animation: prop8 1.2s steps(3) infinite; }
 .i-flame { display: none; }

@@ -103,7 +103,7 @@ export const KIND_ITEMS = {
   bin: {
     top: {
       one: ['bang', 'Exclamation', 25, art1('<path d="M94 46H106L103 74H97Z"/><circle cx="100" cy="86" r="5"/>')],
-      zero: ['orbit', 'Orbit', 25, art1('<ellipse cx="100" cy="74" rx="46" ry="11" fill="none"/><circle cx="140" cy="68" r="6" fill="var(--ledc)"/>')],
+      zero: ['orbit', 'Orbit', 25, art1('<ellipse cx="100" cy="74" rx="46" ry="11" fill="none"/><g class="i-ox"><circle class="i-oy" cx="100" cy="74" r="6" fill="var(--ledc)"/></g>')],
       square: ['stack', 'Stack', 25, art1('<rect x="70" y="73" width="22" height="22" rx="2"/><rect x="108" y="73" width="22" height="22" rx="2"/><rect x="89" y="49" width="22" height="22" rx="2" fill="var(--ledc)"/>')],
       flat: ['cloudy', 'Little cloud', 25, art1('<path d="M72 90Q58 90 60 77Q62 68 72 68Q76 50 94 52Q106 46 116 60Q136 58 138 76Q138 90 124 90Z"/>')],
     },
