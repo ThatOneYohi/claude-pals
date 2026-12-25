@@ -1,8 +1,9 @@
 // What the shops sell. The Yard also has the hats, clothes, faces and tools of app.js and face.js; everything here is drawn on top of a pal.
-// An item is one line: [id, name, price, drawing]. A slot is a kind of item, and a pal wears one of each: `at` says where it hangs
+// An item is one line: [id, name, price, drawing], and a fifth part when it is only for one kind of pal (those are drawn in kinds.js). A slot is a kind of item, and a pal wears one of each: `at` says where it hangs
 // (see hang in worlds.js). A slot with `color` sells a colour for that CSS variable instead of a drawing.
 // The server loads this file too, to know what a pal may wear.
 import { px, bits, mirror, K, INKS, pic, E, ln, soft, leaf, flower, dot, eyes2, art1 } from './drawing.js';
+import { KIND_ITEMS, kindOf } from './kinds.js';
 
 export const SHOPS = {
   robot: { title: 'Robot Arcade parts', slots: [
@@ -188,8 +189,13 @@ tools('trail', {
     ['jar', 'Firefly jar', 35, held(soft(`<path d="M-13-6V-34Q-13-40-8-41H8Q13-40 13-34V-6Q13 0 7 0H-7Q-13 0-13-6Z" fill="#dff6ff"/><rect x="-10" y="-49" width="20" height="8" rx="3" fill="#b07a48"/><g class="i-glow">${dot(-4, -26, 5, '#ffe66d', 'stroke="none"')}${dot(5, -14, 4, '#ffe66d', 'stroke="none"')}</g>`))] ],
 });
 
+// what only one kind of pal can wear
+for (const [w, shelves] of Object.entries(KIND_ITEMS)) for (const [slot, all] of Object.entries(shelves)) for (const [kind, item] of Object.entries(all)) SHOPS[w].slots.find((s) => s.id === slot).items.push([...item, kind]);
+
 const slotOf = (world, slot) => (Object.hasOwn(SHOPS, world) ? SHOPS[world] : null)?.slots.find((s) => s.id === slot);
 export const itemOf = (world, slot, id) => slotOf(world, slot)?.items.find((i) => i[0] === id) || null;
+// Does it fit this pal? (its palette number tells its kind; things without a kind fit everybody)
+export const itemFits = (world, slot, id, palette) => { const kind = itemOf(world, slot, id)?.[4]; return !kind || kind === kindOf(world, palette); };
 export const itemKnown = (key) => { const [w, s, id, more] = String(key).split(':'); return more === undefined && !!itemOf(w, s, id); };   // "world:slot:id", how bought things are remembered
 // What a pal wears: { robot: { top: 'siren' }, … }. Anything that is not (or no longer) sold is left out.
 export function cleanGear(gear) {

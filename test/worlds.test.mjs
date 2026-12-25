@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORLDS as THEMES } from '../themes.mjs';
 import { FACE, SPECIES } from '../public/face.js';
-import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice, THEME_PRICE } from '../public/items.js';
+import { SHOPS, YARD_HATS, cleanGear, itemFits, itemKnown, itemOf, worldPrice, THEME_PRICE } from '../public/items.js';
+import { KIND_NAMES, kindOf } from '../public/kinds.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // just enough of a page to load the drawings
@@ -46,7 +47,16 @@ test('everything in the shops can be bought and worn', () => {
   assert.deepEqual(cleanGear({ robot: { top: 'crown of nothing', led: 'pink' }, moon: { top: 'x' } }), { robot: { led: 'pink' } });
   assert.deepEqual(cleanGear(null), {});
   for (const bad of ['', 'robot', 'robot:top', 'robot:top:nope', 'robot:top:siren:x', '__proto__:a:b']) assert.equal(itemKnown(bad), false, bad);
-  assert.equal(YARD_HATS.length, 5); assert.equal(itemOf('constructor', 'top', 'x'), null);
+  assert.equal(YARD_HATS.length, 9); assert.equal(itemOf('constructor', 'top', 'x'), null);
+});
+
+test('every kind of pal has things of its own in every world, and nobody else can wear them', () => {
+  for (const w of WORLDS) {
+    const kinds = [...new Set(LOOKS.map((_, n) => kindOf(w.id, n)))]; assert.deepEqual(kinds.sort(), Object.keys(KIND_NAMES[w.id]).sort());
+    for (const k of kinds) assert.ok(SHOPS[w.id].slots.flatMap((s) => s.items).filter((i) => i[4] === k).length >= 2, `${w.id}: ${k}`);
+    LOOKS.forEach((l, n) => { if (['yard', 'robot'].includes(w.id)) assert.equal(kindOf(w.id, n), l.species); if (w.id === 'trail') assert.equal(kindOf('trail', n), w.kind(n)); });
+  }
+  assert.ok(itemFits('trail', 'top', 'sugar', 0)); assert.ok(!itemFits('trail', 'top', 'sugar', 1)); assert.ok(itemFits('trail', 'top', 'acorn', 1)); assert.ok(itemFits('yard', 'hat', 'bow', 3));
 });
 
 test('every tool comes for every pal, for each kind of pal and for the worlds that sell tools', () => {
@@ -89,6 +99,7 @@ test('what a pal wears and what you bought is kept', { timeout: 40_000 }, async 
   assert.equal((await post('/api/gear', { petId: 'p1', world: 'robot', slot: 'top', id: 'siren' })).status, 200);
   assert.equal((await post('/api/gear', { petId: 'p1', world: 'bin', slot: 'led', id: null })).status, 200);
   for (const bad of [{ world: 'robot', slot: 'top', id: 'nope' }, { world: 'moon', slot: 'top', id: null }, { world: 'yard', slot: 'hat', id: 'chef' }, { world: '__proto__', slot: 'x', id: 'y' }]) assert.equal((await post('/api/gear', { petId: 'p1', ...bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await post('/api/gear', { petId: 'p1', world: 'robot', slot: 'top', id: 'bone8' })).status, 400, 'only for dog-bots');
   assert.equal((await post('/api/gear', { petId: 'who', world: 'robot', slot: 'top', id: 'siren' })).status, 404);
   assert.equal((await post('/api/prefs', { world: 'trail' })).status, 200);
   await restart();

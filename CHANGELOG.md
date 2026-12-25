@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Every kind of pal has things of its own in every world: like a fishing rod for cats, a hydrant buddy for dog-bots, sugar cubes for Teapuffs and an orbit for chips with a 0. The Shop shows what fits the pal you selected.
 - See things on your pal before you buy: the pal you selected last stands in the Shop and tries on what you point at.
 - New tools in the shop: books, lenses, hammers and flashlights that are only in the Robot Arcade or on the Critter Trail, and tools only for cats, dogs, bunnies or bears in the Yard.
 - The shop shows what you buy: every item is a picture of the real thing, and faces, furs, hair and clothes are shown on your own pal.

@@ -11,6 +11,7 @@ import { setupManager } from './manager.js';
 import { setupSky, setPlace } from './sky.js';
 import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
 import { SHOPS, YARD_HATS } from './items.js';
+import { kindOf, KIND_NAMES } from './kinds.js';
 import { setupWeather, placeWeather } from './weather.js';
 import { setupPortal, lookAtTheme } from './portal.js';
 import { leave, comeBack, forget } from './away.js';
@@ -1323,7 +1324,7 @@ const HATS = [
   { id: 'beret', name: 'Beret', e: '🎨', price: 30 }, { id: 'shades', name: 'Heart shades', e: '😎', price: 35 }, { id: 'sunhat', name: 'Sun hat', e: '👒', price: 35 },
   { id: 'santa', name: 'Santa hat', e: '🎅', price: 40 }, { id: 'witch', name: 'Witch hat', e: '🎃', price: 45 }, { id: 'tiara', name: 'Tiara', e: '💎', price: 55 },
   { id: 'halo', name: 'Halo', e: '😇', price: 70 },
-  ...YARD_HATS.map(([id, name, price, draw]) => ({ id, name, price, draw })),
+  ...YARD_HATS.map(([id, name, price, draw, kind]) => ({ id, name, price, draw, kind })),
 ];
 const HAT_IDS = HATS.map((h) => h.id);
 const OUTFITS = [
@@ -1437,8 +1438,9 @@ function renderShop() {
   const bagOf = (h) => (slotOf(h) ? (save.gear ||= []) : bag), bag = face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
-  const things = (slot) => slot.items.map(([id, name, price, draw]) => ({ id, name, price, ...(slot.color ? { sw: true, fur: draw } : { draw }) }));
-  const list = tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy) && (w === 'yard' || !i.species || pal?.el.dataset[shopTab] === i.id)), ...(local ? things(local).map((h) => ({ ...h, local: true })) : [])] : clothes ? OUTFITS : HATS;
+  const things = (slot) => slot.items.map(([id, name, price, draw, kind]) => ({ id, name, price, kind, ...(slot.color ? { sw: true, fur: draw } : { draw }) }));
+  const kind = pal && kindOf(w, LOOKS.indexOf(pal.look));                      // and in every world some things are only for its kind there
+  const list = (tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy) && (w === 'yard' || !i.species || pal?.el.dataset[shopTab] === i.id)), ...(local ? things(local).map((h) => ({ ...h, local: true })) : [])] : clothes ? OUTFITS : HATS).filter((h) => !h.kind || h.kind === kind);
   const keyOf = (h) => (slotOf(h) ? `${w}:${slotOf(h).id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
   const has = (h) => h.price === 0 || bagOf(h).includes(keyOf(h));
   const held = local && pal?.gear?.[w]?.[local.id];                            // it holds a tool of this world, so not its own
@@ -1453,13 +1455,17 @@ function renderShop() {
   const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
   let section = null;
   const both = local && list.some((h) => h.local && (!shopOwned || has(h)));   // things for every world and for this one
+  const kinds = list.some((h) => h.kind && (!shopOwned || has(h)));
   tryOn(pal); const picture = pictures();
   for (const h of shopOwned ? list.filter(has) : list) {
     if (face && (!tool || w === 'yard')) {
       const s2 = h.species ? 'own' : h.girl ? 'girl' : h.boy ? 'boy' : 'all';
       if (s2 !== section) { section = s2; head({ all: 'For every pal', girl: '👧 Just for girls', boy: '👦 Just for boys', own: `${SPECIES_ICON[sp]} Only for ${sp === 'bunny' ? 'bunnies' : sp + 's'}` }[s2]); }
     }
-    if (both && section !== !!h.local) { section = !!h.local; head(h.local ? `Only in the ${world().name}` : 'For every world'); }
+    if (both || kinds) {
+      const s2 = h.kind || (h.local ? 'here' : 'all');
+      if (s2 !== section) { section = s2; head(h.kind ? plain(KIND_NAMES[w][h.kind]) : h.local ? `Only in the ${world().name}` : both ? 'For every world' : 'For every pal'); }
+    }
     const b = document.createElement('button'), on = wears(h), slot = slotOf(h);
     b.type = 'button'; b.className = 'item' + (on ? ' on' : '');
     const owned = has(h);
