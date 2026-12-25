@@ -13,6 +13,7 @@
 #   PET_TIRED: how full a pal's memory is, in %, when it looks burnt out (default 70)
 #   PET_LOCATION: latitude,longitude for the real sunrise and sunset, like 31.78,35.22 (default: the main city of your time zone)
 #   PALS_NO_UPDATE_CHECK=1: never look for a new version on GitHub
+#   PALS_REMOTE and PALS_REMOTE_USER: your Tailscale address and login, to use the page on your phone (docs/phone.md)
 # Env: PALS_NO_OPEN=1 skips opening the browser.
 
 set -u
@@ -24,7 +25,7 @@ LOG="$HOME_DIR/server.log"
 # Read the config file by hand (only these names) instead of sourcing it.
 if [ -f "$HOME_DIR/config" ]; then
   while IFS='=' read -r k v; do
-    case "$k" in PET_MODE|PET_CWD|PET_TIRED|PET_LOCATION|PALS_NO_UPDATE_CHECK|PORT) [ -z "${!k:-}" ] && export "$k=$v" ;; esac
+    case "$k" in PET_MODE|PET_CWD|PET_TIRED|PET_LOCATION|PALS_NO_UPDATE_CHECK|PALS_REMOTE|PALS_REMOTE_USER|PORT) [ -z "${!k:-}" ] && export "$k=$v" ;; esac
   done < "$HOME_DIR/config"
 fi
 PORT="${PORT:-4747}"

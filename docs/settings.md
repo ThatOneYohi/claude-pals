@@ -2,7 +2,7 @@
 
 Settings are environment variables. There are two ways to set them:
 
-- **With `launch.sh`:** put `PET_MODE`, `PET_CWD`, `PET_TIRED`, `PET_LOCATION`, `PALS_NO_UPDATE_CHECK` or `PORT` in `~/.claude-pals/config`, one per line, like `PET_MODE=ask`. Use full paths (`~` is not understood there) and end the last line with Enter, or it is skipped. An environment variable wins over the file.
+- **With `launch.sh`:** put `PET_MODE`, `PET_CWD`, `PET_TIRED`, `PET_LOCATION`, `PALS_NO_UPDATE_CHECK`, `PALS_REMOTE`, `PALS_REMOTE_USER` or `PORT` in `~/.claude-pals/config`, one per line, like `PET_MODE=ask`. Use full paths (`~` is not understood there) and end the last line with Enter, or it is skipped. An environment variable wins over the file.
 - **With `node server.mjs`:** set them in front of the command, like `PET_MODE=ask node server.mjs`. The config file is not read.
 
 Restart the server after a change.
@@ -15,9 +15,11 @@ Restart the server after a change.
 | `PET_LOCATION` | the main city of your time zone | yes | Where you are, as `latitude,longitude`, like `31.78,35.22`. Only used on your computer, to work out sunrise and sunset. Without it, computers that have no time zone list (like Windows) use the same times all year |
 | `PORT` | `4747` | yes | The port of the page |
 | `PET_TOKEN` | a new one each start | no | The private token in the link. `launch.sh` makes one and keeps it in `~/.claude-pals/token` |
-| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes, the manager's standards and the config file are kept |
+| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes, the manager's standards, paired phones and the config file are kept |
 | `CLAUDE_BIN` | `claude` | no | The Claude Code command to run |
 | `PALS_NO_UPDATE_CHECK` | not set | yes | Set it to `1` and Claude Pals doesn't check GitHub for a new version. Otherwise it runs `git fetch` in its own folder at the start and every 6 hours |
+| `PALS_REMOTE` | not set | yes | The address `tailscale serve` shows, like `https://my-mac.tail1234.ts.net`, to use the page [on your phone](phone.md). Only an `https` address that ends in `.ts.net` works |
+| `PALS_REMOTE_USER` | not set | yes | Your Tailscale login, like `you@example.com`. Needed with `PALS_REMOTE`: nobody else gets in |
 | `PALS_NO_OPEN` | not set | no | Set it to `1` and `launch.sh` doesn't open the browser |
 
 ## `PET_MODE`

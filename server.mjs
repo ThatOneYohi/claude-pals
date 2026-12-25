@@ -1,6 +1,6 @@
 // Claude Pals server: serves the page, streams pet events (SSE), runs Claude Code headless,
 // and REMEMBERS your pals (name, folder, Claude session, chat log, game save) across reloads and restarts.
-// Zero dependencies. Binds to 127.0.0.1 only. API calls need the token printed at startup.
+// Zero dependencies. Binds to 127.0.0.1 only. API calls need the token printed at startup, or a phone that was paired (remote.mjs).
 //
 // Modes (PET_MODE): auto (default: same as Claude Code's auto mode, so your ~/.claude autoMode rules apply; Claude's classifier
 //                   approves the safe things and only what it blocks shows you Allow / No buttons)
@@ -11,6 +11,7 @@
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
 //      PALS_NO_UPDATE_CHECK (1: never look for a new version on GitHub)
+//      PALS_REMOTE + PALS_REMOTE_USER (off: your Tailscale address and login, to open the page on your phone, see remote.mjs)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -31,10 +32,12 @@ import { parsePlace, zonePlace } from './place.mjs';
 import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 import { tagNote } from './public/tags.js';
+import { createRemote, renew, NO_COOKIE } from './remote.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4747);
 const TOKEN = process.env.PET_TOKEN || randomBytes(16).toString('hex');
+delete process.env.PET_TOKEN;                                                  // (so a pal doesn't simply get it, and with it the Allow button of its own cards)
 const MODE = ['ask', 'edits', 'readonly', 'auto'].includes(process.env.PET_MODE) ? process.env.PET_MODE : 'auto';
 const DEFAULT_CWD = process.env.PET_CWD || os.homedir();
 const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
@@ -209,11 +212,14 @@ async function persistNow() {
 }
 
 // ---------- helpers ----------
-const emit = (ev) => {
+const emit = (ev, to = () => true) => {
   const line = `data: ${JSON.stringify(ev)}\n\n`;
-  for (const res of clients) res.write(line);
+  for (const res of clients) if (to(res)) send(res, line);
   if (ev.type !== 'blocked') setImmediate(tellWhy);                            // (everything that starts or ends work is an event, so this is the moment to look)
 };
+// A phone that fell asleep can keep its line open without reading. Don't pile up events for it: it gets everything again when it comes back.
+const MAX_BEHIND = 8_000_000;
+function send(res, line) { if (res.writableLength > MAX_BEHIND + (res.helloSize || 0)) { clients.delete(res); res.destroy(); } else res.write(line); }
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function addLog(pet, kind, text, extra = {}) {
@@ -246,8 +252,8 @@ const present = () => presence.focused && Date.now() - presence.at < 30_000;
 const oneLine = (s, n) => clip(String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim(), n);
 const pings = []; let pinging = false;
 
-function desktopNotify(title, body, { force = false } = {}) {
-  if (!IS_MAC || !state.alerts) return;
+function desktopNotify(title, body, { force = false, always = false } = {}) {   // always: also when alerts are off
+  if (!IS_MAC || (!state.alerts && !always)) return;
   if (!force && present()) return;                  // you're looking right at it
   pings.push({ title: oneLine(title, 80), body: oneLine(body, 220) || 'Take a look!' });
   pump();
@@ -284,15 +290,18 @@ function authed(req, url) {
   const a = Buffer.from(t), b = Buffer.from(TOKEN);
   return a.length === b.length && timingSafeEqual(a, b);
 }
-// Blocks DNS-rebinding and cross-site requests from other web pages.
-const hostOk = (req) => [`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host);
-const originOk = (req) => !req.headers.origin || [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(req.headers.origin);
+// Blocks DNS-rebinding and cross-site requests from other web pages, and everything from outside unless you turned that on.
+const remote = createRemote({ address: process.env.PALS_REMOTE, user: process.env.PALS_REMOTE_USER, port: PORT, file: path.join(PALS_HOME, 'phones.json'),
+  onChange: (gone) => { for (const res of clients) if (gone.includes(res.phone)) { clients.delete(res); res.end(); } emit({ type: 'phones', ...phoneInfo() }, (res) => !res.phone); } });
+const phoneInfo = () => ({ remote: { on: remote.on, problem: remote.problem, address: remote.origin }, phones: remote.list() });
+// What only makes sense when you sit at the laptop: windows that open there, a restart you can't fix from afar, and who else may come in.
+const LAPTOP_ONLY = new Set(['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/code', '/api/phone/forget']);
 
 function readJson(req, limit = 1_000_000) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', (c) => { size += c.length; if (size > limit) { reject(fail(413, 'too big')); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(fail(400, 'bad json')); } });
+    req.on('end', () => { try { resolve(Object(JSON.parse(Buffer.concat(chunks).toString() || '{}') ?? {})); } catch { reject(fail(400, 'bad json')); } });
     req.on('error', reject);
   });
 }
@@ -788,6 +797,8 @@ function finishTurn(pet, msg) {
   const ok = !msg.is_error;
   if (ok) { pet.jobs++; tellInfo(pet); }
   const reward = ok ? { xp: 10 + Math.min(pet.tools, 20), coins: 3 + Math.floor(pet.tools / 3) } : null;
+  // Counted here, so it also counts when no page is open. An open page adds the same to what it shows, and saves that.
+  if (reward && state.save) state.save = cleanSave({ ...state.save, xp: state.save.xp + reward.xp, coins: state.save.coins + reward.coins, tasks: state.save.tasks + 1 });
   const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
   const text = typeof msg.result === 'string' ? msg.result : '';
   if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
@@ -1578,8 +1589,9 @@ async function handOver() {
   next.on('exit', (code) => process.exit(code ?? 0));
 }
 
-const helloEvent = () => ({
-  type: 'hello', build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: whyNot(),
+const NOT_HERE = 'You can only do this on the laptop itself.';
+const helloEvent = (phone) => ({
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : phoneInfo()), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1590,30 +1602,42 @@ const helloEvent = () => ({
 });
 
 // ---------- http ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.webmanifest': 'application/manifest+json' };
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+const PRIVATE = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostOk(req) || !originOk(req)) { res.writeHead(403).end('forbidden'); return; }
-    const url = new URL(req.url, `http://${req.headers.host}`);
+    const side = remote.side(req);
+    if (!side) { res.writeHead(403).end('forbidden'); return; }
+    let url; try { url = new URL(req.url, 'http://localhost'); decodeURIComponent(url.pathname); } catch { throw fail(400, 'bad address'); }
+    const phone = side === 'phone' ? remote.phoneOf(req) : null;                 // (from outside the token does nothing)
+    const known = side === 'phone' ? !!phone : authed(req, url);
 
     if (url.pathname === '/events') {
-      if (!authed(req, url)) { res.writeHead(401).end('token please'); return; }
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      res.write(`data: ${JSON.stringify(helloEvent())}\n\n`);
+      if (!known) { res.writeHead(401).end('token please'); return; }
+      res.writeHead(200, { ...PRIVATE, 'content-type': 'text/event-stream', connection: 'keep-alive', ...(phone ? { 'set-cookie': renew(req) } : {}) });
+      res.phone = phone?.id;
+      res.write(`data: ${JSON.stringify(helloEvent(phone))}\n\n`); res.helloSize = res.writableLength;   // (all the Logs: that takes a slow phone a while, and is no reason to give up on it)
       clients.add(res);
-      const hb = setInterval(() => res.write('data: {"type":"hb"}\n\n'), 15000);   // a real event (not a comment) so the page can tell the stream is alive
+      const hb = setInterval(() => send(res, 'data: {"type":"hb"}\n\n'), 15000);   // a real event (not a comment) so the page can tell the stream is alive
       req.on('close', () => { clearInterval(hb); clients.delete(res); });
       return;
     }
 
-    if (url.pathname === '/mcp') { await mailRequest(req, res); return; }
+    if (url.pathname === '/mcp' && side === 'laptop') { await mailRequest(req, res); return; }
 
     if (url.pathname.startsWith('/api/')) {
       if (req.method !== 'POST') throw fail(405, 'POST only');
-      if (!authed(req, url)) throw fail(401, 'Open the link printed in the terminal (it has the token).');
+      if (side === 'phone' && url.pathname === '/api/pair') {
+        const { phone: added, cookie } = remote.pair(req, (await readJson(req, 1000)).code);
+        console.log(`   Paired a phone: ${added.name}`); desktopNotify('📱 A phone can use your pals now', `${added.name}. Not you? Remove it in ⚙️ Settings → Phone.`, { force: true, always: true });
+        res.writeHead(200, { ...PRIVATE, 'set-cookie': cookie }).end('{"ok":true}'); return;
+      }
+      if (!known) throw fail(401, side === 'phone' ? 'This phone is not paired.' : 'Open the link printed in the terminal (it has the token).');
+      if (phone && LAPTOP_ONLY.has(url.pathname)) throw fail(403, NOT_HERE);
       const body = await readJson(req, ['/api/task', '/api/group/message'].includes(url.pathname) ? 30_000_000 : 1_000_000);
+      if (phone && !remote.phoneOf(req)) throw fail(401, 'This phone is not paired.');   // (removed while it was still sending)
       let out = { ok: true };
       if (updating && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
@@ -1627,6 +1651,9 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
+      else if (url.pathname === '/api/phone/code') out = remote.newCode();
+      else if (url.pathname === '/api/phone/forget') remote.forget(String(body.id));
+      else if (url.pathname === '/api/phone/leave' && phone) { remote.forget(phone.id); res.setHeader('set-cookie', NO_COOKIE); }
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
       else if (url.pathname === '/api/news') await updates.look();
       else if (url.pathname === '/api/news/update') await updateNow();
@@ -1705,7 +1732,7 @@ const server = http.createServer(async (req, res) => {
         if ((world === 'yard' && slot === 'hat') || !Object.hasOwn(SHOPS, String(world)) || (id === null ? !SHOPS[world].slots.some((s) => s.id === slot) : !itemOf(world, slot, id))) throw fail(400, 'No shop sells that.');
         pet.gear = cleanGear({ ...pet.gear, [world]: { ...pet.gear[world], [slot]: id } }); persistSoon(); emit({ type: 'gear', petId: pet.id, gear: pet.gear });
       }
-      else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); }
+      else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); emit({ type: 'save', save: state.save, page: String(body.page || '').slice(0, 40) }); }   // (your laptop and your phone show the same coins)
       else if (url.pathname === '/api/folders/forget') { const f = fullPath(body.folder); setFolders(state.folders.filter((x) => x !== f)); }
       else if (url.pathname === '/api/commands') {
         const pet = body.petId ? pets.get(body.petId) : null;
@@ -1714,7 +1741,7 @@ const server = http.createServer(async (req, res) => {
         out = { cwd, commands: await listCommands(cwd) };
       }
       else throw fail(404, 'unknown endpoint');
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(out));
+      res.writeHead(200, PRIVATE).end(JSON.stringify(out));
       return;
     }
 
@@ -1726,10 +1753,10 @@ const server = http.createServer(async (req, res) => {
     if (!data) { res.writeHead(404).end('not found'); return; }
     const look = themes.get(themeNow());
     const body = rel === 'index.html' ? Buffer.from(data.toString().replace('__BUILD__', buildId()).replace('__THEME__', () => themes.href(themeNow())).replace('__WORLD__', look.world).replace('__SCENE__', look.scene)) : data;
-    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }).end(body);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }).end(body);
   } catch (e) {
     const status = e.status || 500;
-    if (!res.headersSent) res.writeHead(status, { 'content-type': 'application/json' });
+    if (!res.headersSent) res.writeHead(status, PRIVATE);
     res.end(JSON.stringify({ error: e.status ? e.message : 'server error' }));
     if (!e.status) console.error(e);
   }
@@ -1770,7 +1797,8 @@ await mkdir(USER_THEMES, { recursive: true, mode: 0o700 }).catch(() => {});
 themes.scan();
 setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
-  console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: http://localhost:${PORT}/?t=${TOKEN}\n`);
+  console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: ${byLauncher ? './launch.sh url shows the link' : `http://localhost:${PORT}/?t=${TOKEN}`}\n`);   // (launch.sh keeps this output in a file: no token in there)
+  if (remote.on || remote.problem) console.log(`   📱 Phone access: ${remote.on ? remote.origin : `off. ${remote.problem}`}\n`);
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
   updates.check(); checking = setInterval(updates.check, CHECK_EVERY);
 });

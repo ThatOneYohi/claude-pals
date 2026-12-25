@@ -1,0 +1,149 @@
+/* Every screen size: the same page, that bends. First what holds everywhere (notches, the on-screen keyboard, low screens),
+   then what a finger needs, then narrow screens (up to 640px) and low ones (a phone on its side). phone.js sets --kb and --small. */
+:root {
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --kb: 0px;                                                                   /* the on-screen keyboard, where it lies over the page */
+  --small: 1;                                                                  /* how much the pals shrink when the screen is low */
+  --under: max(var(--sb), var(--kb)); --low: 142px; --head: 74px;              /* what is taken at the bottom; where the yard ends above it; where the header ends */
+  --ground: max(46dvh, calc(var(--low) + var(--under) + 268px * var(--small)));   /* the hill reaches the pals' feet */
+}
+/* the header always fits: the bars give way first */
+@media (min-width: 641px) { .hudright, .stats { flex: 0 1 auto; min-width: 0; max-width: 100%; } .logo { flex: none; } .bar { flex: 0 1 auto; min-width: 16px; }
+  .shop :is(.items, .shoptabs) { overflow-y: auto; max-height: min(46dvh, calc(100dvh - max(var(--dock-top, 150px), var(--shop-top, 0px)) - 230px)); } }
+.askcard .q-other { scroll-margin-block: 12px 72px; }                          /* (the buttons below it stay in sight, on top of it) */
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /* (no waiting for a double tap) */
+.yard { touch-action: pan-x; zoom: var(--small); bottom: calc((var(--low) + var(--under)) / var(--small)); max-height: calc((100dvh - var(--low) - var(--under)) / var(--small)); }
+.yard.has-homes { left: 164px; }
+.hud { top: calc(14px + var(--st)); left: calc(18px + var(--sl)); right: calc(18px + var(--sr)); }
+.dock { bottom: calc(16px + var(--under)); }
+.homes { left: calc(8px + var(--sl)); }
+.shopfront { right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)); } .manager { left: calc(14px + var(--sl)); bottom: calc(14px + var(--sb)); }
+.log, .shop { right: calc(18px + var(--sr)); }
+.photo { display: none; }
+
+/* 📱 in the settings, and the door for a phone that is not paired yet */
+.logo { white-space: nowrap; }
+.switch .more { flex: none; font-size: 22px; color: var(--text-dim); }
+.phonecard { width: 320px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 90px); box-sizing: border-box; font-size: 14px; line-height: 1.4; user-select: text; }
+.phonecard > * { flex: none; } .phonecard p { margin: 4px 6px; overflow-wrap: anywhere; } .phonecard ol { margin: 2px 6px 6px; padding-left: 20px; } .phonecard li { margin-bottom: 7px; overflow-wrap: anywhere; } .phonecard a { color: var(--link); }
+.phonecard code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--chip); border-radius: 6px; padding: 1px 5px; }
+.phonecard .go { margin: 4px 6px 8px; } .phonecard h5 { margin: 8px 6px 2px; font-size: 13px; } .phonecard small { font-size: 12px; color: var(--text-dim); }
+.phonecard .ph-left { text-align: center; margin-bottom: 4px; } .ph-code { text-align: center; } .ph-big { display: block; margin-top: 2px; font-size: 25px; letter-spacing: 2px; user-select: all; }
+.ph-qr { align-self: center; width: 216px; padding: 4px; background: #fff; border-radius: 14px; animation: pop .4s cubic-bezier(.3,1.6,.5,1) backwards; } .ph-qr svg { display: block; width: 100%; }
+.ph-name { flex: 1; min-width: 0; padding: 4px; } .ph-name :is(b, small) { display: block; }
+.pairing { border: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 20px; box-sizing: border-box; background: linear-gradient(#8ec9f5, #d9f1ff 62%, #8ed46c 62.2%, #6fbf50); color: #23202e; font-family: var(--font); overflow-y: auto; }
+.pairing[open] { display: grid; place-items: center; }
+.pairing form { width: min(400px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; background: #fffdf8; border: 3px solid #23202e; border-radius: 28px; padding: 64px 22px 22px; position: relative; margin-top: 56px; box-shadow: 0 8px 0 rgba(0,0,0,.14); }
+.pair-art { position: absolute; left: 50%; top: -58px; translate: -50% 0; width: 112px; height: 112px; display: grid; place-items: center; font-size: 70px; line-height: 1; border-radius: 50%; background: #ffe066; border: 3px solid #23202e; animation: knock 2.6s ease-in-out infinite; }
+@keyframes knock { 0%, 60%, 100% { transform: none; } 68%, 80% { transform: rotate(-7deg); } 74%, 86% { transform: rotate(7deg); } }
+.pairing :is(h2, p) { margin: 0; text-align: center; } .pairing h2 { font-size: 27px; } .pairing p { font-size: 15px; line-height: 1.4; }
+.pairing label { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.pairing input { width: 100%; box-sizing: border-box; border: 3px solid #cfd9e4; border-radius: 18px; padding: 11px; font: 700 26px/1.2 var(--font); letter-spacing: 3px; text-align: center; text-transform: uppercase; background: #fff; color: inherit; outline: none; } .pairing input:focus { border-color: #1f78e8; } .pairing input::placeholder { color: #b9c3cd; }
+.pairing .nw-error { background: #ffdcdc; color: #7a1420; } .pairing .go { min-height: 52px; color: #fff; background: linear-gradient(#ff79b0, #e23f86); box-shadow: 0 5px 0 #b02a66; }
+.offline { max-width: calc(100vw - 24px); box-sizing: border-box; width: max-content; top: calc(74px + var(--st)); animation: pop .4s backwards; }
+.offline button { flex: none; min-height: 36px; }
+.is-offline .yard, .is-offline .homes { filter: saturate(.35); transition: filter .6s; }
+
+/* ---------- a finger ---------- */
+@media (pointer: coarse) {
+  .hudbtn, .x { width: 44px; height: 44px; } .hudbtn { font-size: 20px; }
+  .seg button { min-height: 44px; padding: 3px 14px; }
+  .chip, .gm-ico, .entry-btn, .code-copy, .shoptabs button, .shopsecs button, .ask-btns button, .q-opt, .sg, .pm-item, .switch, .mg-card .ask-yes, .mg-squad .mg-foot .ask-yes, .nw-guide, .offline button, .trybar button { min-height: 44px; }
+  .gm-ico, .chip { min-width: 44px; } .gm-ico { padding: 1px 12px; font-size: 14px; } .gm-pick { min-height: 44px; font-size: 15px; } .gm-dot { width: 30px; height: 30px; } .gm-input, .q-other, .mg-card .mg-pair select { min-height: 44px; }
+  .entry-btn { padding: 2px 14px; font-size: 13px; } .code-copy { top: 0; right: 0; min-width: 44px; padding: 1px 14px; } .md pre { padding-top: 46px; }
+  .tags .sg { padding: 10px 12px; font-size: 16px; } .suggest.tags { max-height: 40dvh; }
+  .qnow { min-height: 40px; padding: 2px 16px; font-size: 14px; } .thumb .x { width: 34px; height: 34px; right: -14px; top: -14px; } .attach { gap: 18px; padding-top: 8px; }
+  .widen { width: 44px; height: 44px; right: 3px; top: 3px; }
+  .field { min-height: 49px; } .go { min-height: 49px; }
+  summary { padding: 14px 0; }
+  /* small on purpose, but with room around them for a finger */
+  .pal-stop, .vac, .newdot, .gtag, .bubble { position: relative; } .bubble { position: absolute; }
+  .pal-stop::before, .label > .newdot::before { content: ''; position: absolute; inset: calc(-9px / var(--small)) -8px; } .label > .newdot::before { inset: -13px; }
+  /* Safari zooms in on a text box with letters smaller than this */
+  :is(.managerpanel, .askcard, .gmenu, .cwd, .panel, .label) :is(input, textarea, select) { font-size: 16px !important; } .cwd input, #mgFolder { min-height: 44px; }
+  .tour-x { width: 44px; height: 44px; top: 0; right: 0; }
+  .photo { display: revert; } .photo { padding: 4px 10px; } .dock-top .tip { display: none; } .dock-top { justify-content: space-between; }
+  .sg-hint, .widehint, .hint, .ask-btns kbd { display: none !important; }                     /* (about keys) */
+  .nw-tip { position: static; opacity: 1; visibility: visible; margin-bottom: 6px; }   /* (nothing to point with) */
+}
+[data-away] :is(#notifyBtn, #keysBtn) { display: none; }                       /* the pings are for the laptop */
+
+/* ---------- tablets and small windows: the header has two rows ---------- */
+@media (max-width: 900px) { :root { --head: 108px; }
+  body:has(:is(.log, .shop):not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { left: 12px; right: auto; transform: none; }   }
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .hud { left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); top: calc(8px + var(--st)); flex-wrap: nowrap; }
+  .hudright { position: static; } .logo { white-space: nowrap; font-size: clamp(20px, 6.4vw, 26px); -webkit-text-stroke-width: 5px; } .logobtn { padding: 10px 14px 10px 4px; }
+  /* the buttons stand next to the logo, and your level, happiness and coins have a line of their own */
+  .stats { position: absolute; left: 0; right: 0; top: 52px; justify-content: space-between; padding: 4px 14px; font-size: 14px; gap: 8px; } .bar { flex: 1; width: auto; height: 12px; }
+  .newsign { position: absolute; left: auto; right: 0; top: 92px; min-width: 44px; min-height: 44px; margin: 0; padding: 2px 8px; }
+
+  /* the yard: a little tighter, so two pals fit next to each other and the row slides from pal to pal */
+  .yard { padding-left: 14px; padding-right: 14px; gap: 4px; scroll-snap-type: x proximity; scroll-padding-inline: 14px !important; }
+  .yard > .pet-wrap { width: 184px; scroll-snap-align: center; }
+  .yard.has-homes { left: 0; }
+  body:has(#shop:not([hidden])) .homes { visibility: hidden; }   /* (or they stand in front of the hat you try on) */
+  .touring .wheel { margin-top: -56px; }                           /* (room for the guide below it) */
+  /* the houses: a street in the distance, instead of a column that takes half the screen */
+  .homes { left: 0; right: 0; top: calc((var(--head) + var(--st) - 4px) / .74); bottom: auto; width: auto; max-height: none; flex-direction: row; justify-content: safe center; align-items: flex-start; padding: 6px 12px; overflow: auto hidden; zoom: .74; scrollbar-width: none; }
+  .hgroup { width: auto; flex-direction: row; margin-top: 8px; padding: 10px 4px 2px; }
+  .house .pal-stop { padding: 6px 16px; font-size: 17px; }
+
+  .dock { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); width: auto !important; transform: none !important; bottom: calc(8px + var(--under)); border-radius: 24px; padding: 8px 10px 10px; }
+  .dock-top { flex-wrap: nowrap; margin-bottom: 6px; } .seg { min-width: 0; } .seg button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } #modeNew { flex: none; } .seg #modeGroup { max-width: 34vw; }
+  .row { gap: 8px; flex-wrap: nowrap; } .row:has(.now:not([hidden])) { flex-wrap: wrap; } .go { padding: 0 18px; }
+  #prompt { font-size: 16px; padding-left: 14px; padding-right: 14px; } .widen { display: none; }   /* (the box is as wide as it gets, and grows) */
+
+  /* the Log fills the screen above the message box: read and answer, like any chat */
+  .log, .log.wide { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); width: auto; top: calc(8px + var(--st)); bottom: calc(var(--dock-top) - 4px); }
+  .panel.log { top: calc(8px + var(--st)); } #logWide { display: none; } .log .entries { font-size: 15px; overscroll-behavior: contain; }
+  body:has(#logpanel:not([hidden])) .askdock { top: calc(74px + var(--st)); }
+  /* the Shop is a drawer: your pal stands above it, so you see what you put on */
+  .shop { left: 0; right: 0; width: auto; max-width: none; bottom: 0; height: min(50dvh, 480px); box-sizing: border-box; display: flex; flex-direction: column; border-radius: 24px 24px 0 0; padding-bottom: calc(10px + var(--sb)); z-index: 11; }
+  .shop > * { flex: none; } .shopbody { flex: 1; min-height: 0; } .shop .items { max-height: 100%; overscroll-behavior: contain; } .shoptabs { max-height: 100%; overflow-y: auto; }
+  .shopsecs { overflow-x: auto; } .shopsecs button { font-size: 13px; }
+  body:has(#shop:not([hidden])) .yard { bottom: calc((min(50dvh, 480px) - 40px) / var(--small)); }   /* (phone.js makes the pals fit in what is left) */
+  body:has(#logpanel:not([hidden])) .yard, body:has(#shop:not([hidden])) .yard { padding-right: 14px; }
+  .yard { transition: bottom .3s cubic-bezier(.3,1.2,.5,1); }
+
+  .managerpanel, .managerpanel[data-phase="ready"] { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); width: auto; min-width: 0; top: auto; bottom: calc(8px + var(--under)); max-height: calc(100dvh - 16px - var(--st) - var(--under)); overscroll-behavior: contain; z-index: 12; }
+  .askdock, body:has(.log:not([hidden])) .askdock, body:has(.shop:not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { left: 0; right: 0; width: auto; transform: none; top: calc(var(--head) + var(--st)); max-height: calc(100dvh - var(--head) - var(--dock-top) - var(--st)); padding: 4px 8px 12px; z-index: 13; overscroll-behavior: contain; }
+  .ask-body { max-height: 26dvh; }
+  .gmenu { max-width: calc(100vw - 16px); box-sizing: border-box; max-height: 72dvh; overscroll-behavior: contain; }
+  .infocard, .newscard { left: 8px !important; right: 8px; width: auto; transform: none; top: calc(var(--head) + var(--st)) !important; max-height: calc(100dvh - var(--head) - 16px); }
+  .toast { top: calc(var(--head) + var(--st)); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; z-index: 40; }
+  .update { width: max-content; max-width: calc(100vw - 20px); box-sizing: border-box; top: calc(var(--head) + var(--st)); font-size: 14px; }
+  .gate-row { gap: 16px 4px; padding: 8px 6px; } .gate .world { width: calc(50vw - 16px); } .gate .close { min-height: 44px; }
+}
+
+/* the hire button stays with its candidate, instead of lying on top of it */
+@media (max-width: 640px), (max-height: 520px) { .mg-card .ask-yes, .mg-squad > .mg-foot { position: static; } }
+@media (max-width: 359px) { .logo { font-size: 18px; } .logobtn { padding-right: 6px; } .hudbtn { margin-left: -4px; } }
+
+/* ---------- a low screen: a phone on its side, or typing with the keyboard open ---------- */
+@media (max-height: 520px) {
+  :root { --head: 60px; }
+  .hud { top: calc(6px + var(--st)); } .hudright { flex-direction: row; align-items: center; }
+  .update, .toast { top: calc(8px + var(--st)); }
+  .panel.log { top: calc(8px + var(--st)); }
+}
+@media (max-height: 520px) and (max-width: 640px) { .stats { display: none; } }   /* (typing: the pals need the room more) */
+@media (max-height: 520px) and (min-width: 641px) {
+  .stats { padding: 6px 12px; } .logo { font-size: 28px; }
+  .askdock > .askcard { flex: none; max-height: none; }
+  :root { --low: 82px; }
+  .dock { padding: 7px 10px; width: min(900px, calc(100vw - 24px - var(--sl) - var(--sr))); bottom: calc(6px + var(--under)); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .dock-top { margin: 0; flex: none; flex-wrap: nowrap; } .dock .row { flex: 1; min-width: 260px; flex-wrap: nowrap; } .dock > :is(.queued, .attach, .cwd) { flex: 1 0 100%; margin: 0; } .dock > .queued { order: -1; }
+  .writing .dock { flex-direction: column; align-items: stretch; } .writing .row { flex-wrap: wrap; } .writing #prompt { min-height: 40dvh; max-height: 40dvh; }
+  .homes { zoom: .7; bottom: calc((var(--low) + 20px) / .7); max-height: calc((100dvh - var(--low) - var(--head)) / .7); } .yard.has-homes { left: calc(124px / var(--small)); }
+  .askdock { top: calc(var(--head) + var(--st)); right: calc(8px + var(--sr)); left: auto; transform: none; max-height: calc(100dvh - var(--head) - var(--st) - var(--low) - var(--under) - 4px); }
+  body:has(:is(.log, .shop):not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { left: calc(8px + var(--sl)); right: auto; }   /* (next to what you opened) */
+  .tour-guide { width: 92px; } .tour-actor { width: min(400px, calc(100vw - 24px)); }
+  .log, .shop { bottom: calc(var(--low) + 4px); } .shop .items { max-height: none; } .shop { overflow-y: auto; top: calc(8px + var(--st)); }
+  .managerpanel { max-height: calc(100dvh - 16px); bottom: calc(8px + var(--under)); z-index: 12; } .infocard { top: 8px; max-height: calc(100dvh - 16px); }
+  .shopfront, .manager { display: none; } #shopBtn, #managerBtn { display: revert; } .dock { left: 50%; transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) { .yard, .is-offline .yard { transition: none; } }

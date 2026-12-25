@@ -21,7 +21,7 @@
 .mg-badge[hidden] { display: none; }
 @keyframes mgtap { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 
-.managerpanel { background: var(--panel); left: 18px; bottom: max(var(--dock-top, 150px), 172px); width: min(380px, calc(100vw - 36px)); max-height: calc(100vh - max(var(--dock-top, 150px), 172px) - 74px); overflow-y: auto; z-index: 10; display: flex; flex-direction: column; gap: 10px; }
+.managerpanel { background: var(--panel); left: 18px; bottom: max(var(--dock-top, 150px), 172px); width: min(380px, calc(100vw - 36px)); max-height: calc(100dvh - max(var(--dock-top, 150px), 172px) - 74px); overflow-y: auto; z-index: 10; display: flex; flex-direction: column; gap: 10px; }
 .managerpanel[data-phase="ready"] { width: min(calc(var(--n, 1) * 262px + 40px), calc(100vw - 36px)); min-width: min(380px, calc(100vw - 36px)); }
 .managerpanel > * { flex: none; }
 .managerpanel p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -70,7 +70,7 @@
 .mg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .mg-foot small { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
 
 .mg-dir { display: flex; align-items: center; gap: 6px; } .mg-dir input { flex: 1; min-width: 0; }
-@media (max-width: 900px) { .managerpanel { max-height: calc(100vh - max(var(--dock-top, 150px), 172px) - 108px); } }
+@media (max-width: 900px) { .managerpanel { max-height: calc(100dvh - max(var(--dock-top, 150px), 172px) - 108px); } }
 #managerBtn { display: none; }
 /* no room for both the hand and the shop next to the dock: the header gets a Manager button */
 @media (max-width: 1140px) { .manager { display: none; } #managerBtn { display: revert; } }

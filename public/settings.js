@@ -1,4 +1,4 @@
-// The ⚙️ button in the top right corner: a small window with a switch per setting. A new one is a row in index.html and a line here.
+// The ⚙️ button in the top right corner: a small window with a switch per setting (📱 Phone opens its own window: phone.js). A new one is a row in index.html and a line here.
 const $ = (id) => document.getElementById(id);
 
 export const showSwitch = (id, on) => $(id).setAttribute('aria-checked', String(!!on));

@@ -1,6 +1,6 @@
 # 🐾 Claude Pals
 
-A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (the page also loads its font from Google Fonts, and the server [checks GitHub for updates](docs/settings.md)).
+A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (your own phone can join [if you set that up](docs/phone.md), the page also loads its font from Google Fonts, and the server [checks GitHub for updates](docs/settings.md)).
 
 ## Let your AI set it up
 Paste this into Claude Code, or any AI assistant that can run commands on your computer:
@@ -38,7 +38,7 @@ Don't change the app's code or my other Claude Code settings.
 cd claude-pals
 node server.mjs
 ```
-It prints a link with a private token, like `http://localhost:4747/?t=…`. Open it. The token is new each start, unless you set `PET_TOKEN`.
+It prints a link with a private token, like `http://localhost:4747/?t=…`. Open it once in each browser: it remembers the token and takes it out of the address bar. The token is new each start, unless you set `PET_TOKEN`.
 
 On a Mac, `./launch.sh` starts it in the background and opens the page; `./launch.sh stop` stops it. It keeps the same link every time, so you can bookmark it.
 
@@ -46,6 +46,7 @@ When there is a new version, a **🎁 Update available** sign on the page shows 
 
 ## Learn more
 - **Everything the app can do:** type `/explain` in the box and a guide pal tells you.
+- [Your pals on your phone](docs/phone.md): private, through Tailscale.
 - [Settings](docs/settings.md): how pals ask for permission, the default folder, the port.
 - [Themes](docs/themes.md): switch the look, or make your own.
 - [How it works](docs/how-it-works.md): for people who want to change the code.
