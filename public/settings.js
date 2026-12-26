@@ -11,6 +11,25 @@ function toggle(open = $('settingsMenu').hidden) {
   m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`; m.style.top = `${r.bottom + 8}px`;
 }
 export const closeSettings = () => toggle(false);
+
+// ✳️ Claude Code: the version your pals use, and a button when there is a newer one (a dot on ⚙️ says so too)
+export function setupClaude({ api, toast, happy }) {
+  const line = $('claudeLine'), say = $('claudeSay'), go = $('claudeGo'), gear = $('settingsBtn'), title = gear.title;
+  let info = null, oops = '';
+  function draw() {
+    line.hidden = !info?.version; go.hidden = !info?.newest && !info?.updating; gear.classList.toggle('dot', !!info?.newest);
+    gear.title = info?.newest ? `${title} · Claude Code ${info.newest} is out` : title; gear.setAttribute('aria-label', gear.title);
+    if (line.hidden) return;
+    say.textContent = oops || (info.updating ? 'Getting the new version. Pals can keep working' : info.newest ? `Your pals use ${info.version}. Version ${info.newest} is out` : `Your pals use ${info.version}`);
+    go.textContent = info.updating ? '⏳ Updating…' : `⬆️ Update to ${info.newest}`; go.disabled = info.updating;
+  }
+  go.onclick = async (e) => {
+    e.stopPropagation(); oops = ''; info = { ...info, updating: true }; draw();
+    try { const { version } = await api('/api/claude/update', {}); toast(`✨ Claude Code ${version} is here! Pals use it from their next message`); happy(); } catch (err) { oops = err.message; info = { ...info, updating: false }; draw(); }
+  };
+  gear.addEventListener('click', () => { if (info && !$('settingsMenu').hidden) api('/api/claude', {}).then((i) => { info = i; draw(); }).catch(() => {}); });   // (it may have updated itself)
+  return (next) => { info = next || null; if (!info?.newest) oops = ''; draw(); };
+}
 export function setupSettings({ weather }) {
   $('settingsBtn').onclick = () => toggle();
   $('weatherBtn').onclick = () => weather(!isOn('weatherBtn'));

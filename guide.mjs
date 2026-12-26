@@ -27,7 +27,7 @@ export const TOUR = [
   { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy. The **menus** dress up too: the Log, Hire and the others look like the world you are in.' },
   { at: '#shop', text: 'The Shop has **🎨 Themes** too. They give your world another look, and the sky follows the time of day. Every world starts with one theme. Click another one to **have a look** before you buy it. Your own themes are free.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
-  { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
+  { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. A **dot** on that button means there is a new **Claude Code**: press **⬆️ Update**, and all your pals use it from their next message. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
   { at: '#settingsMenu', text: 'Off to the couch? Your pals fit in your **pocket** 📱! Switch on **📱 Phone** behind **⚙️ Settings** and I set up a private way in, for the phones you add yourself. Not for you? Leave it off.', demo: 'settings' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
@@ -176,6 +176,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## ⚙️ Settings
 - The **⚙️** button in the top right corner has three switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go). The third one, **📱 Phone**, is explained below.
+- **✳️ Claude Code** shows which version your pals use. When there is a newer one, the ⚙️ gets a **dot** and an **⬆️ Update** button shows up here. New pals start with the new version, and the pals you have use it from their next message, with everything they remember. A pal that is working finishes its task with the old one. (Did you install Claude Code with npm or Homebrew? Then the button only works when nobody is working.)
 
 ## 📱 On your phone
 - Open this page on your phone or tablet and carry on with the same pals: give them work, answer their cards, hire, shop and travel. It is off until you want it, and everything else works without it.
@@ -191,7 +192,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - While a pal is working or answering a \`/btw\` question, or the manager is looking for pals, you can't update: a restart would cut the work short. Point at the grey button to see what it is waiting for.
 - Did you change the app's own files, or are you on another branch than \`main\`? Then it may leave your copy alone and say so. **Do it yourself** in the same card shows the commands.
 - Updated, but still running the old version? Then the sign says **Restart to update**.
-- Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.
+- Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off, also for Claude Code.
 
 ## 💡 Good to know
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`, or through your own Tailscale network if you use a phone (and loads its font from Google Fonts). The server checks GitHub for a new version.

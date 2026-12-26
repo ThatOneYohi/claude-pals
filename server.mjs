@@ -10,7 +10,7 @@
 //      PET_TIRED (70: a pal is burnt out when its memory is this % full)
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
-//      PALS_NO_UPDATE_CHECK (1: never look for a new version on GitHub)
+//      PALS_NO_UPDATE_CHECK (1: never look for a new version of Claude Pals or Claude Code)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -33,6 +33,7 @@ import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face
 import { tagNote } from './public/tags.js';
 import { createRemote, renew, NO_COOKIE } from './remote.mjs';
 import { createSetup } from './tailscale.mjs';
+import { createClaude } from './claude.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4747);
@@ -298,7 +299,7 @@ let phoneSetup = null;                                                         /
 const phoneInfo = () => ({ remote: phoneSetup?.info() || { on: false }, phones: remote.list() });
 phoneSetup = createSetup({ port: PORT, file: path.join(PALS_HOME, 'phone.json'), remote, watched: () => clients.size > 0, onChange: tellPhones });
 // What only makes sense when you sit at the laptop: windows that open there, a restart you can't fix from afar, and who else may come in.
-const LAPTOP_ONLY = new Set(['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/switch', '/api/phone/code', '/api/phone/forget']);
+const LAPTOP_ONLY = new Set(['/api/terminal', '/api/news/update', '/api/claude', '/api/claude/update', '/api/alerts/test', '/api/phone/switch', '/api/phone/code', '/api/phone/forget']);
 
 function readJson(req, limit = 1_000_000) {
   return new Promise((resolve, reject) => {
@@ -1557,6 +1558,12 @@ function whyNot() {
   ].filter(Boolean);
   return who.length ? `Can't restart while ${list(who)}: it would cut the work short. Try again when the work is done.` : '';
 }
+// Claude Code itself: which version pals use, and a newer one when you ask for it (claude.mjs). Nothing restarts here.
+const claude = createClaude({ bin: CLAUDE_BIN, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'claude', claude: claude.info() }, (res) => !res.phone) });
+async function updateClaude() {
+  if (!claude.safe()) { const why = whyNot(); if (why) throw fail(409, why.replace("Can't restart", "Can't update Claude Code")); }
+  try { return await claude.update(); } catch (e) { throw fail(409, e.message); }
+}
 let toldWhy = '';
 function tellWhy() { const why = whyNot(); if (why !== toldWhy) { toldWhy = why; emit({ type: 'blocked', why }); } }
 function nobodyWorks() { const why = whyNot(); if (why) throw fail(409, why); }
@@ -1594,7 +1601,7 @@ async function handOver() {
 
 const NOT_HERE = 'You can only do this on the laptop itself.';
 const helloEvent = (phone) => ({
-  type: 'hello', phone: phone?.name || '', ...(phone ? {} : phoneInfo()), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1661,6 +1668,8 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/presence') presence = { focused: body.focused === true, at: Date.now() };
       else if (url.pathname === '/api/news') await updates.look();
       else if (url.pathname === '/api/news/update') await updateNow();
+      else if (url.pathname === '/api/claude') { await claude.look(); out = claude.info(); }
+      else if (url.pathname === '/api/claude/update') out = await updateClaude();
       else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
@@ -1805,7 +1814,7 @@ server.listen(PORT, HOST, () => {
   if (remote.on) console.log(`   📱 Phone access: ${remote.origin}\n`);
   phoneSetup.check();
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
-  updates.check(); checking = setInterval(updates.check, CHECK_EVERY);
+  updates.check(); claude.look(); checking = setInterval(() => { updates.check(); claude.look(); }, CHECK_EVERY);
 });
 
 async function shutdown() {

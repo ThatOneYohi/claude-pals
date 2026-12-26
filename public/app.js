@@ -2,7 +2,7 @@ import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
-import { setupSettings, showSwitch, closeSettings } from './settings.js';
+import { setupSettings, setupClaude, showSwitch, closeSettings } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
@@ -639,6 +639,7 @@ setupWorlds(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
+const claudeLine = setupClaude({ api, toast, happy: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '✨', 2); } });
 const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
 const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save, page: PAGE }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
@@ -1731,7 +1732,7 @@ const handlers = {
     groups = ev.groups || [];
     if (ev.look) showLook(ev.look);
     setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
-    phoneCard.update(ev);
+    phoneCard.update(ev); claudeLine(ev.claude);
     serverMode = ev.mode; serverDesktop = !!ev.desktop || AWAY; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
@@ -1823,6 +1824,7 @@ const handlers = {
   theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { if (!AWAY) news.blocked(ev.why); },                             // (from outside you can't update at all: see hello)
   phones(ev) { phoneCard.update(ev, true); },
+  claude(ev) { claudeLine(ev.claude); },
   save(ev) {                                                                   // your other page earned or spent something
     if (ev.page === PAGE) return;
     clearTimeout(saveTimer); save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
