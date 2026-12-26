@@ -36,6 +36,7 @@ import { tagNote } from './public/tags.js';
 import { createRemote, renew, NO_COOKIE } from './remote.mjs';
 import { createSetup } from './tailscale.mjs';
 import { createClaude } from './claude.mjs';
+import { createLimits, askUsage } from './limits.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4747);
@@ -152,7 +153,7 @@ function faceOf(p, palette) {
 
 function newRuntime(p) {
   return { ...p, locks: new Map(), proc: null, gotResult: false, lostSession: false, tools: 0, children: new Set(), kids: new Map(), pending: new Map(), btw: new Map(), last: null, asks: new Map(), always: new Set(), friends: new Set(), mailKey: randomBytes(16).toString('hex'),
-    trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], between: false, direct: 0, interrupting: false, stopping: false, waiters: new Map(), grace: null };
+    trip: false, away: false, rested: false, bgTasks: 0, held: null, stdinOpen: false, sent: 0, echoed: 0, queued: [], followups: [], between: false, direct: 0, interrupting: false, stopping: false, resting: false, waiters: new Map(), grace: null, waiting: p.waiting || [], stoppedOn: p.stoppedOn || null };
 }
 
 function loadState() {
@@ -169,6 +170,7 @@ function loadState() {
     state.themes = (Array.isArray(d.themes) ? d.themes : ['autumn', 'beach', 'night']).filter((x) => typeof x === 'string' && x.length <= 100).slice(0, 200);   // the ones you bought (whoever was here before they cost anything keeps the ones there were)
     state.groups = cleanGroups(d.groups);
     state.journal = cleanJournal(d.journal);
+    limits.load(d.limits);
     state.rules = Array.isArray(d.rules) ? [...new Set(d.rules.filter((r) => typeof r === 'string' && r.length < 200))].slice(0, 300) : [];
     if (d.known && typeof d.known === 'object') for (const [cwd, e] of Object.entries(d.known).slice(0, 20)) state.known[cwd] = cleanKnown(e);
     state.knownLast = typeof d.knownLast === 'string' && state.known[d.knownLast] ? d.knownLast : null;
@@ -187,6 +189,8 @@ function loadState() {
         special: SPECIAL.includes(p.special) ? p.special : '',
         brain: cleanBrain(p.brain), pay: cleanPay(p.pay), jobs: Number(p.jobs) || 0, model: typeof p.model === 'string' ? p.model : '',
         ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
+        waiting: (Array.isArray(p.waiting) ? p.waiting : []).filter((w) => typeof w?.text === 'string').map((w) => ({ text: w.text, images: Array.isArray(w.images) ? w.images : [] })),
+        stoppedOn: Number.isFinite(p.stoppedOn?.at) ? { at: p.stoppedOn.at, step: String(p.stoppedOn.step || '').slice(0, 200) } : null,
       });
       if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!', unread: true });
       pets.set(pet.id, pet);
@@ -202,8 +206,8 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal,
-  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
+  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal, limits: limits.saved(),
+  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, waiting: p.waiting, stoppedOn: p.stoppedOn, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
 let handedOver = false;   // a newer server runs now (see restart), and the saved state is its
@@ -624,6 +628,7 @@ function pushMessage(pet, text, now, images, from, group) {
     return { queued: true, direct: true };
   }
   const item = { id: randomUUID().slice(0, 6), text: clip(from ? `✈️ ${from.name}: ${text}` : text, 300), now: !!now, from: from?.name };
+  Object.defineProperty(item, 'full', { value: { text: sent, images } });       // (stays here: pages only get the short text)
   log(now ? {} : { qid: item.id }); // qid lets the log offer "send now" while it is still waiting
   pet.queued.push(item);
   emit({ type: 'queued', petId: pet.id, item });
@@ -709,7 +714,13 @@ async function mailRequest(req, res) {
 
 // Stop = a clean interrupt (the same as Esc in the terminal) instead of killing the process.
 function stopPet(pet) {
-  if (!pet?.proc) return;
+  if (!pet) return;
+  pet.resting = false;
+  if (pet.waiting.length) {                                                     // it rests until the reset, and doesn't have to go on after it
+    pet.waiting = []; pet.stoppedOn = null; tellRest(pet);
+    if (!pet.proc) { addLog(pet, 'err', 'Stopped.', { unread: false }); return; }
+  }
+  if (!pet.proc) return;
   cancelAsks(pet);
   pet.followups = []; clearQueued(pet); tellMemory(pet);
   if (!pet.stdinOpen || pet.stopping) { pet.proc.kill('SIGTERM'); return; }
@@ -743,12 +754,82 @@ function finishStopped(pet) {
   if (pet.bgTasks > 0) { const pr = pet.proc; setTimeout(() => { try { pr?.kill('SIGTERM'); } catch {} }, 1500); }   // background helpers would keep the process alive
 }
 
+// ---------- the usage limit (limits.mjs keeps an eye on it) ----------
+// Above your limit every pal is interrupted, the same way as Stop, but what it was doing and every new message wait in pet.waiting
+// until the reset. They are saved, because a weekly reset can be days away.
+const RESUME = '[Added by Claude Pals: you were interrupted because the usage limit of the user was reached. There is room again. Carry on where you stopped. A command that was cut off may have done part of its work, so check that first.]';
+const limits = createLimits({
+  ask: () => askUsage({ bin: CLAUDE_BIN, env: PAL_ENV }), every: Number(process.env.PALS_USAGE_MS) || undefined,
+  working: () => search?.phase === 'busy' || [...pets.values()].some((p) => p.busy || p.btw.size),
+  onChange: () => { persistSoon(); emit({ type: 'limits', limits: limits.info() }); },
+  onPause: () => {
+    const busy = [...pets.values()].filter((p) => p.busy);
+    for (const p of busy) restPet(p);
+    if (busy.length) desktopNotify('😴 Your pals take a rest', `${whyRest()}. They carry on by themselves ${untilWhen()}.`);
+  },
+  onResume: () => {
+    if (search?.start) { const go = search.start; delete search.start; go(); }
+    const n = [...pets.values()].filter((p) => p.waiting.length).length;
+    for (const p of pets.values()) wakePet(p);
+    if (n) desktopNotify('▶️ Your pals are back to work', `${n === 1 ? 'One pal carries' : `${n} pals carry`} on.`);
+  },
+});
+const whyRest = () => { const i = limits.info(); return (i.paused?.which || []).map((k) => `${i.usage?.[k] ? `${Math.round(i.usage[k].used)}% of your ${k === 'five' ? '5-hour' : 'weekly'} limit is used` : `Your ${k === 'five' ? '5-hour' : 'weekly'} limit is reached`} (you set ${i[k]}%)`).join(' and '); };
+function untilWhen() {
+  const t = limits.paused?.until; if (!t) return 'after the reset';
+  const day = new Date(t).toDateString() === new Date().toDateString() ? '' : `${new Date(t).toLocaleDateString([], { weekday: 'long' })} `;
+  return `after ${day}${hhmm(t)}`;
+}
+const tellRest = (pet) => { persistSoon(); tellMemory(pet); emit({ type: 'resting', petId: pet.id, n: pet.waiting.length }); };
+function hold(pet, text, images = []) {                                        // new work: it has to wait
+  pet.waiting.push({ text, images });
+  addLog(pet, 'tool', `😴 Your usage limit is reached. I will start on this ${untilWhen()}`);
+  tellRest(pet);
+}
+function restPet(pet) {
+  if (!pet.proc || pet.gotResult || pet.stopping || !pet.stdinOpen) return;     // (done already, or you stopped it)
+  const step = pet.last && ACTION_TEXT[pet.last.action];
+  pet.stoppedOn = { at: Date.now(), step: step ? clip(`${step.replace(/^\S+ /, '')} ${pet.last.detail || ''}`.trim(), 200) : '' };
+  cancelAsks(pet);
+  pet.resting = pet.stopping = true;
+  wire(pet, { type: 'control_request', request_id: `rest-${randomUUID().slice(0, 6)}`, request: { subtype: 'interrupt' } });
+  const pr = pet.proc; setTimeout(() => { if (pet.resting && pet.proc === pr) pr.kill('SIGTERM'); }, 5000);
+}
+// It was interrupted: remember how to go on, with the messages it had not read yet behind that. finished: it was just done, so only those are left.
+function finishRest(pet, finished) {
+  const unread = pet.queued.map((q) => q.full), pr = pet.proc;
+  pet.resting = pet.stopping = false;
+  pet.waiting.push(...(finished ? [] : [pet.echoed && !pet.trip ? { text: RESUME, images: [] } : pet.job]), ...unread);   // (never got to read its task: that one again)
+  if (finished) pet.stoppedOn = null;
+  setTimeout(() => { try { pr?.kill('SIGTERM'); } catch {} }, unread.length ? 0 : 1500);   // or Claude would start on the messages it still has, or wait for helpers
+  if (finished) return tellRest(pet);
+  pet.gotResult = true;
+  comeBack(pet);
+  clearTimeout(pet.grace); pet.grace = null; pet.held = null;
+  closeStdin(pet); clearQueued(pet);
+  addLog(pet, 'tool', `😴 Paused${pet.stoppedOn?.step ? ` while: ${pet.stoppedOn.step}` : ''}. ${whyRest() || 'Your usage limit was reached'}. I carry on by myself ${untilWhen()}`);
+  emit({ type: 'done', petId: pet.id, ok: false, stopped: true, resting: true, text: '', denials: [] });
+  tellRest(pet);
+}
+function wakePet(pet) {
+  if (limits.paused || pet.busy || !pet.waiting.length || updating || swapping) return;   // (after an update the saved ones go on)
+  const list = pet.waiting.splice(0), first = list.shift(), slash = (w) => w.text.startsWith('/');
+  let { text, images } = first;                                                // all in one go, so it knows what you wrote before it carries on. A command goes alone, and so does a second set of pictures (their numbers would clash)
+  while (list.length && !slash(first) && !slash(list[0]) && !(images.length && list[0].images.length)) { const w = list.shift(); text += `\n\n${w.text}`; images = [...images, ...w.images]; }
+  pet.followups.unshift(...list);
+  pet.stoppedOn = null; tellRest(pet);
+  addLog(pet, 'tool', '▶️ There is room again: carrying on');
+  if (!pet.role) giveRole(pet);
+  emit({ type: 'start', petId: pet.id });
+  run(pet, text, false, images);
+}
+
 // ---------- burn-out and vacations (/compact) ----------
 // A pal's memory is Claude's context window. When it is nearly full the pal looks burnt out, and a vacation (/compact) sums the
 // conversation up. Claude also does this by itself when the memory is completely full; that is shown as a short vacation too.
 const isTrip = (text) => /^\/compact(?:\s|$)/i.test(text);
 const fullness = (p) => (p.ctx && p.window ? Math.min(100, Math.round((p.ctx / p.window) * 100)) : 0);
-const memoryOf = (p) => ({ full: fullness(p), tired: fullness(p) >= TIRED_AT, booked: p.followups.some((f) => isTrip(f.text)) });
+const memoryOf = (p) => ({ full: fullness(p), tired: fullness(p) >= TIRED_AT, booked: [...p.followups, ...p.waiting].some((f) => isTrip(f.text)) });
 function tellMemory(pet) {
   const m = memoryOf(pet), key = JSON.stringify(m);
   if (key === pet.memoryKey) return;
@@ -922,6 +1003,7 @@ function handleMessage(pet, msg) {
     noteWindow(pet, msg); notePay(pet.pay, msg.modelUsage); tellInfo(pet); persistSoon();
     // A saved session that Claude no longer has: swallow it, the close handler restarts the pal fresh.
     if (msg.is_error && /no conversation found/i.test([...(msg.errors || []), msg.result || ''].join(' '))) { pet.lostSession = true; closeStdin(pet); return; }
+    if (pet.resting) { const finished = !msg.is_error && !pet.bgTasks; finishRest(pet, finished); if (finished) finishTurn(pet, msg); return; }   // (finished: it was done just before the interrupt)
     if (pet.stopping) return finishStopped(pet);
     pet.between = true;
     if (pet.interrupting && msg.is_error) return; // the turn we just cut short; the new message's turn follows
@@ -970,11 +1052,13 @@ function claudeArgs(pet) {
 }
 
 function run(pet, prompt, retried = false, images = []) {
+  if (limits.paused) { hold(pet, prompt, images); return; }
+  limits.started();
   const resumed = !!pet.sessionId;
   const args = claudeArgs(pet);
   if (resumed) args.push('--resume', pet.sessionId);
 
-  Object.assign(pet, { busy: true, gotResult: false, lostSession: false, tools: 0, last: null, children: new Set(), kids: new Map(), pending: new Map(), asks: new Map(), lastActive: Date.now(),
+  Object.assign(pet, { job: { text: prompt, images }, resting: false, busy: true, gotResult: false, lostSession: false, tools: 0, last: null, children: new Set(), kids: new Map(), pending: new Map(), asks: new Map(), lastActive: Date.now(),
     trip: isTrip(prompt), away: false, rested: false, bgTasks: 0, held: null, stdinOpen: true, sent: 1, echoed: 0, queued: [], between: false, direct: 0, interrupting: false, stopping: false, waiters: new Map(), grace: null });
   persistSoon();
   if (pet.trip) { addLog(pet, 'tool', `🏖️ Off on vacation (${prompt})`); tellMemory(pet); goAway(pet); }
@@ -1000,6 +1084,7 @@ function run(pet, prompt, retried = false, images = []) {
   proc.on('close', (code, signal) => {
     pet.proc = null;
     cancelAsks(pet);
+    if (pet.resting && !pet.retire) finishRest(pet, false);                    // (it didn't answer the interrupt)
     clearTimeout(pet.grace); pet.grace = null; pet.stdinOpen = false; pet.waiters.clear(); clearQueued(pet);
     const wasStopping = pet.stopping; pet.stopping = false; pet.interrupting = false;
     pet.lastActive = Date.now();
@@ -1020,6 +1105,7 @@ function run(pet, prompt, retried = false, images = []) {
       if (!stopped) desktopNotify(`⚠️ ${pet.name} ran into a problem`, text);
     }
     persistSoon();
+    if (limits.paused || pet.waiting.length) { for (const f of pet.followups.splice(0)) if (limits.paused) hold(pet, f.text, f.images); else pet.waiting.push(f); wakePet(pet); return; }
     if (pet.followups.length) { const f = pet.followups.shift(); if (!isTrip(f.text)) emit({ type: 'start', petId: pet.id }); run(pet, f.text, false, f.images); } // a message that arrived while it was wrapping up
   });
 }
@@ -1042,7 +1128,7 @@ function freeName() {
 
 // ---------- the manager: looks into a job, proposes pals, and you hire one (manager.mjs does the looking) ----------
 let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, reason, candidates, sources, usd, error, stop }, and for a team { team, solo }: its members are the candidates, solo is one pal for the whole job
-const showSearch = () => { if (!search) return null; const { stop, ...open } = search; return open; };
+const showSearch = () => { if (!search) return null; const { stop, start, ...open } = search; return open; };
 const tellSearch = () => emit({ type: 'manager', search: showSearch() });
 
 // Your standards: what you expect of pals, one text per subject. The manager reads the file fresh before every search.
@@ -1084,7 +1170,7 @@ async function startScout(body) {
   const own = await readStandards();
   search?.stop();
   const mine = search = { id: randomUUID().slice(0, 8), task, folder, phase: 'busy', steps: [] };
-  mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder, standards: own }, {
+  const start = () => { mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder, standards: own }, {
     onStep: (step) => { if (search !== mine) return; mine.steps = [...mine.steps, step].slice(-8); tellSearch(); },
     onDone: (r) => {
       if (search !== mine) return;
@@ -1098,7 +1184,9 @@ async function startScout(body) {
       }
       tellSearch();
     },
-  });
+  }); };
+  if (limits.paused) { mine.stop = () => {}; mine.start = () => { mine.steps = []; start(); tellSearch(); }; mine.steps = [`😴 Your usage limit is reached. I start looking ${untilWhen()}`]; }
+  else { limits.started(); start(); }
   tellSearch();
 }
 function endSearch() { search?.stop(); search = null; tellSearch(); }
@@ -1227,7 +1315,7 @@ async function startTask(body) {
       const who = { petId: pet.id, name: pet.name };
       if (pet.trip && pet.busy) throw fail(409, `${pet.name} is already on vacation.`);
       if (pet.busy) { if (!memoryOf(pet).booked) { pet.followups.push({ text: prompt }); tellMemory(pet); } return { ...who, booked: true }; }   // finish the task first, then go
-      run(pet, prompt); return { ...who, vacation: true };
+      run(pet, prompt); return { ...who, ...(pet.busy ? { vacation: true } : { resting: true }) };
     }
     youSpoke(pet);
     if (pet.busy) { const r = pushMessage(pet, prompt, body.now === true, images); if (lockId) dropLock(pet, lockId); return { petId: pet.id, name: pet.name, ...r }; } // mid-task message
@@ -1245,7 +1333,7 @@ async function startTask(body) {
   addLog(pet, 'you', prompt + imageNote(images));
   if (!pet.role) giveRole(pet);
   run(pet, withTags(pet, prompt), false, images);
-  return { petId: pet.id, name: pet.name };
+  return { petId: pet.id, name: pet.name, ...(pet.busy ? {} : { resting: true }) };
 }
 
 // ---------- /summarize: the manager's report ----------
@@ -1274,6 +1362,10 @@ function todaysWork() {
     if (!lastAsk) continue;                                                           // never given a task
     const lastSaid = [...p.log].reverse().find((e) => e.kind === 'pet')?.text ?? '';
     const base = { pal: p.name, role: p.role || '', cwd: p.cwd, ask: clip(String(lastAsk).replace(/\s+/g, ' ').trim(), 500), at: p.lastActive };
+    if (p.waiting.length) {                                                         // resting: say what it stopped on, and always how far it got
+      const s = p.stoppedOn, state = `${s ? `PAUSED at ${hhmm(s.at)}${s.step ? ` while ${s.step}` : ''}` : 'NOT STARTED yet'}, because the usage limit was reached. Goes on by itself ${untilWhen()}`;
+      live.push({ ...base, open: true, paused: true, step: s?.step || '', started: !!s, state, answer: clip(String(lastSaid).trim(), 1200) }); continue;
+    }
     const sig = openSignals(p).filter((s) => s.sure).map((s) => s.record), hasToday = turns.some((e) => e.palId === p.id);
     if (sig.length) live.push({ ...base, open: true, working: p.busy && !p.asks.size, state: sig.join('; ') + (p.busy && p.last?.detail ? ` (now: ${clip(String(p.last.detail), 120)})` : ''), answer: hasToday ? '' : clip(String(lastSaid).trim(), 1200) });
     else if (!hasToday && p.lastActive >= since) live.push({ ...base, state: 'finished earlier today (only its last message is known)', answer: clip(String(lastSaid).trim(), 1200) });
@@ -1298,13 +1390,14 @@ function startReport() {
   if (report?.phase === 'busy') return;
   const work = todaysWork(), record = dayMaterial(work);
   if (record && report?.record === record && !report.plain) return tellReport(); // nothing happened since the last one: it still holds, and costs nothing
-  const mine = report = { phase: record ? 'busy' : 'empty', at: Date.now(), tasks: work.turns.length, pals: new Set([...work.turns, ...work.live].map((e) => e.pal)).size, record };
+  const mine = report = { phase: record ? 'busy' : 'empty', at: Date.now(), tasks: work.turns.length, pals: new Set([...work.turns, ...work.live].map((e) => e.pal)).size, until: limits.paused ? untilWhen() : '', record };
   tellReport();
   if (!record) return;
   writeReport({ bin: CLAUDE_BIN, env: PAL_ENV, record }, (r) => {
     const names = new Set([...pets.values()].filter((p) => !p.special).map((p) => p.name)), known = (items) => items.map((e) => ({ ...e, pal: names.has(e.pal) ? e.pal : '' }));   // (only pals you can still open)
-    const told = r || plainReport(work);
-    Object.assign(mine, told, { phase: 'ready', plain: !r, needsYou: known(told.needsYou), done: known(told.done), open: known(told.open) });
+    const plain = plainReport(work), told = r || plain;
+    told.paused = [...told.paused, ...plain.paused.filter((e) => !told.paused.some((x) => x.pal === e.pal))];   // (nobody who was paused is left out)
+    Object.assign(mine, told, { phase: 'ready', plain: !r, needsYou: known(told.needsYou), done: known(told.done), open: known(told.open), paused: known(told.paused) });
     tellReport();
   });
 }
@@ -1318,7 +1411,7 @@ function setRole(pet, role, how) {
   pet.role = role; persistSoon(); emit({ type: 'role', petId: pet.id, role, how });
 }
 function giveRole(pet) {
-  if (pet.role || pet.roleBusy) return;
+  if (pet.role || pet.roleBusy || limits.paused) return;
   const first = pet.log.find(isAsk);
   const ask = String(first?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 1500);
   if (!ask) return;
@@ -1390,6 +1483,7 @@ function showMcp(pet) {
 const BTW_MAX = 3;
 const btwWrap = (q) => `[Quick side question, like /btw. Answer it briefly and directly from what you already know in this conversation. Do not use any tools, do not continue or restart the main task, and do not offer to run anything.]\n\n${q}`;
 function askBtw(pet, question) {
+  if (limits.paused) throw fail(409, `Your usage limit is reached. ${pet.name} can answer ${untilWhen()}.`);
   if (pet.btw.size >= BTW_MAX) throw fail(429, 'Still answering a few side questions, give them a moment.');
   const id = randomUUID().slice(0, 6);
   // Same settings as the pal itself (so the saved conversation is reused instead of re-read), on a throw-away copy.
@@ -1566,9 +1660,9 @@ async function handOver() {
 
 const NOT_HERE = 'You can only do this on the laptop itself.';
 const helloEvent = (phone) => ({
-  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(), limits: limits.info(),
   pets: [...pets.values()].map((p) => ({
-    id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
+    id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, resting: p.waiting.length, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
     locks: [...p.locks].map(([id, l]) => ({ id, ...l })),
     pending: [...p.pending.values()].map((t) => ({ id: t.id, actor: t.actor, tool: t.tool, action: t.action, detail: t.detail, at: t.at })),
@@ -1638,6 +1732,12 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/news/update') await updateNow();
       else if (url.pathname === '/api/claude') { await claude.look(); out = claude.info(); }
       else if (url.pathname === '/api/claude/update') out = await updateClaude();
+      else if (url.pathname === '/api/limits') {                               // { five, week } in %, 0 = off · { anyway: true } keeps working until the reset · nothing: just look
+        const next = Object.fromEntries(['five', 'week'].filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+        if (Object.values(next).some((v) => !Number.isInteger(v) || v < 0 || v > 100)) throw fail(400, 'A limit is a whole number from 1 to 100. Leave it empty for no limit.');
+        if (body.anyway === true) limits.goOn(); else if (Object.keys(next).length) { await limits.set(next); persistSoon(); } else await limits.look();
+        out = limits.info();
+      }
       else if (url.pathname === '/api/news/tour') out = await tellNews();
       else if (url.pathname === '/api/prefs') {
         if (typeof body.alerts === 'boolean') { state.alerts = body.alerts; persistSoon(); }
@@ -1784,6 +1884,8 @@ server.listen(PORT, HOST, () => {
   if (remote.on) console.log(`   📱 Phone access: ${remote.origin}\n`);
   phoneSetup.check();
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
+  if (limits.info().five || limits.info().week) limits.look();
+  setInterval(() => { if (handedOver) return; limits.tick(); if (!limits.paused) for (const p of pets.values()) wakePet(p); }, Math.min(15_000, Number(process.env.PALS_USAGE_MS) || 15_000));
   updates.check(); claude.look(); checking = setInterval(() => { updates.check(); claude.look(); }, CHECK_EVERY);
 });
 

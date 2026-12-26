@@ -54,7 +54,7 @@ button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /
 @media (pointer: coarse) {
   .hudbtn, .x { width: 44px; height: 44px; } .hudbtn { font-size: 20px; }
   .seg button { min-height: 44px; padding: 3px 14px; }
-  .chip, .gm-ico, .entry-btn, .code-copy, .shoptabs button, .shopsecs button, .ask-btns button, .q-opt, .sg, .pm-item, .switch, .mg-card .ask-yes, .mg-squad .mg-foot .ask-yes, .nw-guide, .offline button, .trybar button { min-height: 44px; }
+  .chip, .gm-ico, .entry-btn, .code-copy, .shoptabs button, .shopsecs button, .ask-btns button, .q-opt, .sg, .pm-item, .switch, .mg-card .ask-yes, .mg-squad .mg-foot .ask-yes, .nw-guide, .offline button, .trybar button, .limits input { min-height: 44px; }
   .gm-ico, .chip { min-width: 44px; } .gm-ico { padding: 1px 12px; font-size: 14px; } .gm-pick { min-height: 44px; font-size: 15px; } .gm-dot { width: 30px; height: 30px; } .gm-input, .q-other, .mg-card .mg-pair select { min-height: 44px; }
   .entry-btn { padding: 2px 14px; font-size: 13px; } .code-copy { top: 0; right: 0; min-width: 44px; padding: 1px 14px; } .md pre { padding-top: 46px; }
   .tags .sg { padding: 10px 12px; font-size: 16px; } .suggest.tags { max-height: 40dvh; }

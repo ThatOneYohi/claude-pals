@@ -34,4 +34,5 @@ Any other value counts as `auto`.
 |---|---|
 | `PALS_NOTIFY_DRYRUN` | Prints desktop alerts in the server's output instead of showing them |
 | `PALS_REMIND_MS` | Milliseconds before one "still waiting for you" reminder, instead of reminders at 3, 10 and 20 minutes |
+| `PALS_USAGE_MS` | Milliseconds between two checks of your usage while pals work, instead of a minute |
 | `PALS_TAILSCALE` | The `tailscale` command to run for [the 📱 Phone switch](phone.md), instead of looking for it |

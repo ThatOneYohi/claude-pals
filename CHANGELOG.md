@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Set a usage limit in **⚙️ Settings**, for the 5-hour and the weekly limit of your Claude plan. Above it pals stop, keep what they were doing and carry on by themselves after the reset. Messages you send meanwhile wait, **/summarize** says what each pal stopped on, and **Keep working anyway** lifts the limit until the reset. It needs a Claude subscription.
 - A **📖 guide book** at the top: search it, or pick a chapter, and press **▶ Show me** to see a feature on the page itself. What you use gets a stamp, and a full chapter earns 🪙 10. What you did before has its stamps already. **/explain phone** goes straight to a page.
 - The guide comes by with a tip when something is new to you, like a pal that holds up a flag or a memory that is almost full. Each tip comes once, never for something you used already, and **💡 Tips** in **⚙️ Settings** switches them off.
 - The tour is four short stops now, and you try things yourself: give a task, answer a card and open a wheel, all just for practice. The guide offers it on your first visit. The guide is no pal any more, so it takes no place in the yard. A Guide pal you still have keeps its Log until you say bye.

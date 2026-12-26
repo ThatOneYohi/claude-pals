@@ -11,7 +11,7 @@ export function reportView(r, { again, pal }) {
   const time = new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return [el('p', { className: 'mg-headline', textContent: r.headline }),
     part('needs', '🙋 Needs you', r.needsYou) || el('p', { className: 'mg-calm', textContent: '😌 Nothing needs you right now.' }),
-    part('done', '✅ Done', r.done), part('going', '⏳ Still going', r.open),
+    part('done', '✅ Done', r.done), part('going', '⏳ Still going', r.open), part('resting', `😴 Paused by your usage limit${r.until ? `, goes on ${r.until}` : ''}`, r.paused || []),
     r.plain && el('small', { textContent: 'A simple list this time: I could not reach Claude to write it out.' }),
     el('div', { className: 'mg-foot' }, el('small', { textContent: `${time} · ${plural(r.tasks, 'finished task')} · ${plural(r.pals, 'pal')}` }), el('button', { type: 'button', className: 'chip', textContent: '🔄 Ask again', onclick: again }))].filter(Boolean);
 }

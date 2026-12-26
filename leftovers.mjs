@@ -7,6 +7,7 @@ const mentionsMore = (text) => text.split('\n').some((l) => LEFT.test(l) && !NON
 // sure: a fact, and not something we read between the lines of its last message.
 export function openSignals(p) {
   const out = [], add = (record, say, sure = true) => out.push({ record, say, sure });
+  if (p.waiting?.length) { add('paused by the usage limit, goes on by itself after the reset', 'It rests until your usage limit resets, and has work left'); return out; }
   if (p.asks.size) add('waiting for the user (an approval or a question)', 'It is waiting for your answer');
   else if (p.busy) add('still working', 'It is still working');
   if (p.queued?.length) add(`${plural(p.queued.length, 'queued message')} not handled yet`, `It has ${plural(p.queued.length, 'message')} to read`);

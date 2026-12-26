@@ -135,6 +135,9 @@ export const PAGES = [
   // ---------- Set up ----------
   { id: 'alerts', in: 'setup', on: 'computer', icon: '🔔', name: 'Get a ping', find: 'alerts notification sound desktop', at: '#settingsMenu', demo: 'settings',
     say: 'Switch on **🔔 Alerts** in **⚙️ Settings**. You get a notification when a pal needs you or is done, also when you are in another app.', more: ['Only on your computer, not on your phone.'] },
+  { id: 'limit', in: 'setup', icon: '😴', name: 'Keep some usage for yourself', find: 'usage limit percent weekly 5 hour five reset pause rest quota plan stop', at: '#settingsMenu', demo: 'settings',
+    say: 'Set a **Usage limit** in **⚙️ Settings**, like 80%. Above it pals rest, and they carry on by themselves after the reset.',
+    more: ['There is one for the 5-hour and one for the weekly limit of your Claude plan.', 'Messages you send meanwhile wait for them. **/summarize** says what each one stopped on.', 'In a hurry? **Keep working anyway** lifts it until the reset.', 'Usage is checked every minute, so it can end a little above your number.', 'Claude you use elsewhere counts too.'] },
   { id: 'phone', in: 'setup', icon: '📱', name: 'Use your phone', find: 'mobile tablet tailscale qr code remote pair', at: '#settingsMenu', demo: 'settings',
     say: 'Switch on **📱 Phone** in **⚙️ Settings** and point your camera at the square. Same pals, from the couch.',
     more: ['It goes through **Tailscale**, a private network of your own devices. The window helps you set it up.', 'Only phones you added get in. **📱 Your phones** removes one.', 'Your computer has to be awake.', 'You don\'t get pings on the phone.'] },

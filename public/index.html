@@ -130,6 +130,11 @@
   <button type="button" class="switch" id="notifyBtn" role="switch" aria-checked="false"><span class="e">🔔</span><span><b>Alerts</b><small>A ping when a pal needs you or is done</small></span><i></i></button>
   <button type="button" class="switch" id="weatherBtn" role="switch" aria-checked="true"><span class="e">🌦️</span><span><b>Weather</b><small>Wind, rain and snow that come and go. It is made up, not your real weather</small></span><i></i></button>
   <button type="button" class="switch" id="tipsBtn" role="switch" aria-checked="true"><span class="e">💡</span><span><b>Tips</b><small>The guide comes by once when something is new to you</small></span><i></i></button>
+  <div class="limits" id="limitBox" role="group" aria-labelledby="limitName" hidden>
+    <div class="switch claudeline"><span class="e">😴</span><span><b id="limitName">Usage limit</b><small id="limitSay" role="status"></small></span></div>
+    <label><span>5 hours<small id="limitFive"></small></span><input type="number" id="limitFiveIn" min="1" max="100" step="1" inputmode="numeric" placeholder="Off"> %</label>
+    <label><span>Weekly<small id="limitWeek"></small></span><input type="number" id="limitWeekIn" min="1" max="100" step="1" inputmode="numeric" placeholder="Off"> %</label>
+  </div>
   <button type="button" class="switch" id="phoneBtn" role="switch" aria-checked="false"><span class="e">📱</span><span><b>Phone</b><small>Use your pals from your phone or tablet too</small></span><i></i></button>
   <button type="button" class="chip phonemore" id="phoneMore" hidden>📱 Your phones ›</button>
   <div class="switch claudeline" id="claudeLine" hidden><span class="e">✳️</span><span><b>Claude Code</b><small id="claudeSay" role="status"></small></span></div>
@@ -141,6 +146,7 @@
 <div class="gmenu keyscard" id="keysCard" role="dialog" aria-label="Everything with the keyboard" hidden></div>
 <div class="wheel" id="wheel" role="menu" hidden></div>
 <div class="trybar" id="tryBar" role="region" aria-label="Having a look at a world" hidden></div>
+<div class="trybar restbar" id="restBar" role="status" hidden><span></span><button type="button" class="go" id="restGo">Keep working anyway</button></div>
 <dialog class="gate" id="gate" aria-labelledby="gateTitle"><h2 id="gateTitle">Where to?</h2><p class="gate-say" id="gateSay" hidden></p><div class="gate-row" id="worlds"></div><button class="close" id="gateClose" type="button">Stay here</button></dialog>
 <dialog class="pairing" id="pairing" aria-labelledby="pairTitle"><form id="pairForm" autocomplete="off">
   <div class="pair-art" aria-hidden="true">🐱</div><h2 id="pairTitle">Knock, knock!</h2>
