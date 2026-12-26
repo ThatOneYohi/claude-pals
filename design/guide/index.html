@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The guide: three directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2a2233; --dim: #55636f; --line: #cfe3ee; --pink: #c72f68; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 16px/1.5 Fredoka, ui-rounded, system-ui, sans-serif; color: var(--ink); background: #eef8fe; }
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 70px; }
+  h1 { font-size: 36px; line-height: 1.1; margin: 0 0 8px; } h2 { font-size: 24px; margin: 48px 0 10px; } h3 { font-size: 18px; margin: 24px 0 6px; } p { margin: 0 0 10px; max-width: 70ch; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; margin-top: 24px; }
+  .three a { position: relative; display: flex; flex-direction: column; background: #fff; border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; color: inherit; text-decoration: none; transition: transform .15s; }
+  .three a:hover { transform: translateY(-4px); } :focus-visible { outline: 4px solid #27a7ee; outline-offset: 3px; }
+  .three img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-bottom: 3px solid var(--ink); }
+  .three div { padding: 14px 16px 16px; } .three b { font-size: 20px; } .three p { margin: 4px 0 10px; font-size: 15px; } .three span { font-weight: 600; color: var(--pink); }
+  .three i { position: absolute; right: 12px; top: 12px; padding: 3px 12px; border: 2px solid var(--ink); border-radius: 14px; background: #ffd84d; font: 600 14px/1.4 Fredoka, sans-serif; }
+  .wrap { overflow-x: auto; background: #fff; border-radius: 18px; border: 2px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.35; } th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); } tr:last-child td { border-bottom: 0; } th { font-weight: 600; background: #f4fafd; } td:first-child { font-weight: 600; }
+  .v { display: inline-block; padding: 1px 10px; border-radius: 10px; font-weight: 600; white-space: nowrap; background: #e6edf2; } .v.spot { background: #ffd0e2; } .v.tip { background: #ffe9a8; } .v.book { background: #cdeaff; }
+  ul { padding-left: 20px; max-width: 75ch; } li { margin: 5px 0; }
+  pre { margin: 0; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.55 ui-monospace, Menlo, monospace; background: #fff; border: 2px solid var(--line); border-radius: 18px; }
+  button { margin: 0 0 10px; min-height: 44px; padding: 6px 18px; border: 0; border-radius: 22px; background: var(--ink); color: #fff; font: 600 15px Fredoka, sans-serif; cursor: pointer; }
+  code { font-size: .9em; background: #fff; border-radius: 6px; padding: 1px 5px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<h1>The guide: three directions</h1>
+<p>Each one is a pretend yard you can play with. Nothing touches your real pals. The dark bar on top belongs to the demo: switch options there, or press <b>🎬 Make it happen</b> to let a pal fall asleep, burn out or bring news, and see what the guide does.</p>
+<div class="three">
+  <a href="demo.html?o=book"><img src="shots/a.webp" alt="A guide book with five chapter tabs next to the yard"><div><b>A · Guide book</b><p>One book with five chapters and a search box. No tour and no tips. You get a stamp for everything you try.</p><span>Open A →</span></div></a>
+  <a href="demo.html?o=tips"><img src="shots/b.webp" alt="A small window where you ask the guide something"><div><b>B · Short tour + tips</b><p>Four stops, then a tip at the moment you need it. For the rest you ask the guide. Tips you found become stickers.</p><span>Open B →</span></div></a>
+  <a href="demo.html?o=both"><i>My pick</i><img src="shots/c.webp" alt="The guide gives a tip next to a burnt out pal"><div><b>C · Tour, tips and book</b><p>The short tour of B and the book of A, made from one list. Every tip leads to its page.</p><span>Open C →</span></div></a>
+</div>
+
+<h2>Recommendation: C</h2>
+<p>You were not sure whether a book is easier. It is for looking something up, but not for a first visit: a newcomer doesn't know what to look for. C gives each moment its own help.</p>
+<ul>
+<li><b>First visit:</b> the guide offers a tour of four stops. You press the real buttons, and nothing is sent. "Not now" is one click.</li>
+<li><b>Later, one answer:</b> open 📖 and type a word, or type <code>/explain phone</code> in the message box. "Show me" then lights up the real thing.</li>
+<li><b>In between:</b> seven tips, each shown once, and never for something you already used. One switch in ⚙️ Settings turns them off.</li>
+<li><b>Expanding the message box</b> has no spotlight any more. It is one tip, when your message gets long, and a two-line page.</li>
+<li><b>"Let the guide tell me" stays as it is.</b> It keeps the same player, with one change: you press Next yourself. After an update, pages the book didn't have before are marked "New".</li>
+</ul>
+<h3>What it costs to build</h3>
+<p>Mostly moving things that exist: the text is written, and the tour player and its demos stay. New are the book window, the tips, one short line in the code where each feature is used, and saving the stamps with your coins. No Claude calls and no new packages. I estimate 20 to 30 minutes of my own time, checks included. A or B alone saves about a third.</p>
+
+<h2>How they compare</h2>
+<div class="wrap"><table id="compare"></table></div>
+
+<h2>Why the guide got so long</h2>
+<ul>
+<li><b>Yes, the rule is the main reason.</b> <code>AGENTS.md</code> says every new feature must add to the tour <i>and</i> to the full guide. Nothing sets a limit or asks what can go.</li>
+<li><code>guide.mjs</code> went from 923 to 5,771 words in three days (23 to 26 December 2026).</li>
+<li>Today the tour has 23 stops for each visitor. If you only watch, it plays for almost 5 minutes (worked out from its timers).</li>
+<li>The full guide is one text of about 4,100 words in the Log, without a search box or a list of chapters.</li>
+<li><b>Newcomers may never find it.</b> Nothing on the page mentions <code>/explain</code> until you type a <code>/</code>. Only the README does.</li>
+</ul>
+<div class="wrap"><table>
+<tr><th></th><th>Today</th><th>C</th></tr>
+<tr><td>Tour</td><td>23 stops, about 920 words</td><td>4 stops, about 110 words</td></tr>
+<tr><td>Everything else</td><td>1 page of about 4,100 words</td><td>33 pages, about 1,580 words, 48 on average</td></tr>
+<tr><td>Adding a feature</td><td>A tour stop and a part of the text</td><td>One entry in one list</td></tr>
+</table></div>
+
+<h2>Audit: the tour today</h2>
+<p>"Tip" always means a page in the book as well. I checked the reasons against the code on 26 December 2026.</p>
+<div class="wrap"><table id="stops"></table></div>
+<h2>Audit: the full guide today</h2>
+<div class="wrap"><table id="parts"></table></div>
+
+<h2>Rules, ready to paste</h2>
+<p>In <code>AGENTS.md</code>, the first table row and the bullet "Every new feature gets a TL;DR…" make place for the text below. It keeps the file under its limit of 60 lines. Paste it when C is built, not before: it names files that don't exist yet.</p>
+<button type="button" id="copy">📋 Copy the rules</button>
+<pre id="rules">| Something users see or do | `public/guide.js` (the guide, see below) + `CHANGELOG.md` |
+
+### The guide: one entry per feature
+`public/guide.js` holds all its words: `TOUR` (the first visit), `PAGES` (the book) and, on a few pages, a `tip`.
+
+- **Every feature gets a page, not a spotlight.** Extend the page where a user would look for it, or add one. Name it after what the user wants to do. A feature without this is not finished.
+- **No page** for standard conventions, for a button whose label says it all, or for looks only. Say so in the pull request.
+- **A tip** only when all three are true: people would miss it or be surprised by it, the app knows the moment they need it, and nothing on the screen says it already. It shows once, never to someone who used the feature, and never takes the focus.
+- **A tour stop** only when a new user can't give a first task, answer a pal or find help without it. The list is closed: a new stop replaces one, and the user has to agree.
+- **Stamps:** call `used('page-id')` where the feature does its work. Set `stamp: false` when there is nothing to try.
+- **Changing or removing a feature** changes or removes its page, tip and stop in the same commit. When a page or chapter is full, shorten, split or merge.
+- **Limits:** tour 5 stops of 25 words · 8 tips of 25 words · 10 pages per chapter · a page has an answer of 25 words, 5 lines of detail and 100 words in all. `npm test` checks them. Never raise a limit to make a test pass: ask the user.
+- Details for developers, settings and theme files belong in `docs/`. The page only links to them.</pre>
+<h3>What a test can check</h3>
+<ul>
+<li><b>Yes:</b> all limits above, every chapter and spotlight exists, every page with a stamp has a <code>used('…')</code> in the code, every tip has a moment that the code reports, and every slash command is in the book. <code>node design/guide/check.mjs</code> already checks the limits of this demo.</li>
+<li><b>No, that takes a reviewer:</b> whether something deserves a tip or a stop, whether the words are clear, and whether they are true.</li>
+</ul>
+
+<h2>Questions for you</h2>
+<ol>
+<li><b>A, B or C?</b></li>
+<li><b>Coins for a full chapter?</b> In the demo you get 🪙 10, once per chapter. Stamps alone give nothing.</li>
+<li><b>People who already use Claude Pals:</b> start with an empty book, or get stamps for what we can see they did, like pals, groups and bought items? I would do the second.</li>
+<li><b>May the guide offer the tour by itself on a first visit?</b> Today it only comes when you call it.</li>
+</ol>
+<h3>Changing the demo</h3>
+<p>All words are in <code>content.js</code>, and you can edit it by hand. Reload the page to see it. <code>demo.css</code> is the look, <code>guide.js</code> the guide, <code>mock.js</code> the pretend yard, and <code>app/</code> a frozen copy of the app. The Shop, the manager and the other worlds are not in the demo.</p>
+</main>
+<script>
+const V = { spot: 'Spotlight', tip: 'Tip', book: 'Book page', cut: 'Cut' };
+const table = (id, head, rows) => { const t = document.getElementById(id), line = (cells, tag) => { const r = t.insertRow(); for (const c of cells) { const n = document.createElement(tag); if (V[c]) { const s = document.createElement('span'); s.className = `v ${c}`; s.textContent = V[c]; n.append(s); } else n.textContent = c; r.append(n); } }; line(head, 'th'); rows.forEach((r) => line(r, 'td')); };
+table('compare', ['', 'A · Book', 'B · Tour + tips', 'C · Both'], [
+  ['First visit', 'Weak: a list of 33 pages when you have no question yet', 'Good: four stops, less than a minute', 'Good: the same four stops'],
+  ['Finding one answer later', 'Good: search, or browse the chapters', 'Fine if you know the word. You can\'t browse', 'Good: search, or browse the chapters'],
+  ['Hearing about something you didn\'t know', 'Only if you open the book', 'Good, but only the seven tips', 'Good: tips, and empty stamps show what is left'],
+  ['Play', 'Stamps and full chapters', 'Stickers for tips', 'Stamps and full chapters'],
+  ['Risk', 'Nobody opens it', 'A forgotten tip is hard to find again', 'The most parts, so the limits matter'],
+  ['Build effort', 'Medium', 'Medium', 'About half as much again as A or B'],
+]);
+table('stops', ['#', 'Stop today', 'Words', 'Verdict', 'Why'], [
+  ['1', 'Hello', '28', 'spot', 'Joined with the message box. "A pal is a real Claude Code session" is the one idea you need first.'],
+  ['2', 'Give a task, screenshots', '27', 'spot', 'Everything starts here. Screenshots get their own page.'],
+  ['3', 'New pal, folder, Ask', '35', 'book', 'The buttons have labels, and the box says who you write to.'],
+  ['4', 'What a pal holds', '14', 'book', 'The line under the pal\'s name already says it in words.'],
+  ['5', 'A pal needs your OK', '23', 'spot', 'The only thing that stops the work until you answer. You try it on a practice card.'],
+  ['6', 'Queue, Send now, Stop', '27', 'book', 'On a computer, a line under the box explains it while a pal works. The buttons have labels everywhere.'],
+  ['7', 'Big writing view (⤢)', '29', 'tip', 'Only useful when your text is long, so that is when it is told.'],
+  ['8', 'The wheel', '39', 'spot', 'Nothing on the screen shows that a click on a pal opens everything else.'],
+  ['9', 'Log and flag', '53', 'tip', 'A flag only means something once there is one. Told at the first flag.'],
+  ['10', 'Slash commands', '31', 'book', 'Typing / already lists them, each with an explanation.'],
+  ['11', 'Group, Card, burn-out', '48', 'tip', 'Three features in one stop. Only burn-out gets a tip, when it happens. Three pages.'],
+  ['12', 'Treat, Dress up, Say bye', '45', 'book', 'The labels are clear, and Say bye asks first.'],
+  ['13', 'Naps and houses', '51', 'tip', 'A pal that leaves the yard is a surprise. Told when the first one goes.'],
+  ['14', 'Messages, @, working from home', '60', 'tip', 'Three features in one stop. Only @ gets a tip, when you type a pal\'s name without it.'],
+  ['15, 16', 'The manager (written twice, for two buttons)', '62 and 64', 'book', 'The button is named Manager. A big feature, but not needed on a first visit.'],
+  ['17', 'XP, coins, happiness', '16', 'book', 'They count by themselves. You miss nothing by not knowing.'],
+  ['18', 'The Shop', '38', 'tip', 'With no coins there is nothing to do. Told when you can buy a first hat.'],
+  ['19', 'Worlds', '74', 'book', 'A new user has just picked a world, so the portal is known.'],
+  ['20', 'Themes', '41', 'book', 'Looks only. It has its own section in the Shop.'],
+  ['21', 'Keyboard', '36', 'book', 'Its button shows all keys, and the message box says what the keys do.'],
+  ['22', 'Alerts, weather, two kinds of updates', '96', 'book', 'Four features in one stop. Updates announce themselves. Two pages.'],
+  ['23', 'Phone', '35', 'book', 'Optional, and the switch walks you through it.'],
+  ['24', 'Goodbye', '13', 'cut', 'The new last stop shows where the book is, and that is the goodbye.'],
+]);
+table('parts', ['Part today', 'Words', 'Verdict', 'What happens to it'], [
+  ['Welcome', '52', 'cut', 'The tour says it.'],
+  ['Pals and tasks', '322', 'book', 'Five things on one page. Split: task, new pal, picture, long text, Log. The last two have a tip.'],
+  ['The wheel', '160', 'book', 'One page. The list of buttons goes: they have labels.'],
+  ['Everything with the keyboard', '172', 'book', 'Two lines. The ⌨️ card in the app is the full list, so this was written twice.'],
+  ['What a pal is doing', '121', 'book', 'One page.'],
+  ['When a pal needs you', '100', 'tip', 'One page, and a tip about "Always allow" at the third same question. One fact was off: alerts are not only for macOS, elsewhere the browser shows them.'],
+  ['While a pal works', '70', 'book', 'Two pages: add something, stop.'],
+  ['The manager', '490', 'book', 'The longest part. Three pages: hire, squads, standards. The panel explains the rest.'],
+  ['Today in short', '94', 'book', 'One page.'],
+  ['Information card', '87', 'book', 'One page.'],
+  ['Pals helping each other', '272', 'tip', 'Two pages: messages and @. The @ page has a tip.'],
+  ['Slash commands', '107', 'book', 'One page. The app has the list too.'],
+  ['Burn-out and vacations', '112', 'tip', 'One page, and a tip when it happens.'],
+  ['Sleeping, houses, saying bye', '283', 'tip', 'Two pages. The tip is about the house.'],
+  ['Groups', '132', 'book', 'One page.'],
+  ['Shop, coins and treats', '346', 'tip', 'Two pages. The lists of what the Shop sells go: you see them there.'],
+  ['Worlds', '264', 'book', 'One page. What each world looks like is for you to discover.'],
+  ['Themes', '154', 'book', 'One page. Making your own is already in docs/themes.md.'],
+  ['Settings', '147', 'book', 'Goes to the pages about alerts and updates.'],
+  ['On your phone', '267', 'book', 'One page. The app guides the setup, and docs/phone.md has the details.'],
+  ['Updates', '209', 'book', 'One page, for Claude Pals and Claude Code together.'],
+  ['Good to know', '144', 'book', 'Two pages: settings file and privacy. The list of settings goes: it is in docs/settings.md.'],
+]);
+document.getElementById('copy').onclick = async (e) => { const pre = document.getElementById('rules'); try { await navigator.clipboard.writeText(pre.textContent); e.target.textContent = '✓ Copied'; } catch { getSelection().selectAllChildren(pre); e.target.textContent = 'Selected: press ⌘C or Ctrl+C'; } };
+</script>
+</body>
+</html>
