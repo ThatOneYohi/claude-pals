@@ -2,7 +2,7 @@ import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
-import { setupSettings, setupClaude, showSwitch, closeSettings } from './settings.js';
+import { setupSettings, setupClaude, showSwitch, closeSettings, anchor, small } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
@@ -19,7 +19,7 @@ import { setupNews } from './news.js';
 import { setupWheel, RING } from './wheel.js';
 import { setupKeys } from './keys.js';
 import { splitTags, openTag, matchTags } from './tags.js';
-import { AWAY, touch, buzz, setupScreen, setupPairing, setupPhoneCard, setupOffline } from './phone.js';
+import { AWAY, touch, buzz, setupScreen, setupMenu, setupPairing, setupPhoneCard, setupOffline } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
 // The key to the server. On the laptop it comes in the link and is kept in this browser, so it doesn't stay in the address bar.
@@ -521,7 +521,7 @@ function arrangeYard() {
 }
 // One place per group (bunting, neon, vines…), sized to all of its pals together and standing on the ground, so they stay level even when
 // one pal is working (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one button on the top edge.
-const PLACE_H = 432;
+const placeH = () => (small.matches ? 332 : 432);   // (lower on a phone, so the name stays on the screen)
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
   const yard = $('yard'), runs = new Map();
@@ -536,7 +536,7 @@ function layoutFrames() {
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.nameBox.offsetTop + p.nameBox.scrollHeight)) + 6,
   }));
   if (!boxes.length) return;
-  const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
+  const high = placeH(), bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
   for (const b of boxes) {
     let f = yframes.get(b.id);
     if (!f) { 
@@ -544,10 +544,10 @@ function layoutFrames() {
       f.querySelector('.gtag').onclick = (e) => { e.stopPropagation(); const p = [...pets.values()].find((q) => q.group === b.id && !q.kid); if (p) { select(selected?.group === b.id ? selected : p); setMode('group'); $('prompt').focus(); } };
     }
     if (f.parentNode !== yard) yard.prepend(f);
-    const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low}`;
-    Object.assign(f.style, { left: `${b.left}px`, top: `${bottom - PLACE_H}px`, width: `${w}px`, height: `${PLACE_H}px` });
+    const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low} ${high}`;
+    Object.assign(f.style, { left: `${b.left}px`, top: `${bottom - high}px`, width: `${w}px`, height: `${high}px` });
     f.style.setProperty('--g', b.g.color);
-    if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${PLACE_H}" aria-hidden="true">${world().place(w, PLACE_H, low)}</svg>`; }
+    if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${high}" aria-hidden="true">${world().place(w, high, low)}</svg>`; }
     const tag = f.lastChild; if (tag.textContent !== b.g.name) tag.textContent = b.g.name;
     tag.title = `Write to everyone in ${b.g.name}`;
   }
@@ -654,8 +654,8 @@ function toggleGroupMenu(open, { pal = null, from = null } = {}) {
   (m.querySelector('.gm-pick') || m.querySelector('input')).focus({ preventScroll: true });
 }
 // A small window next to what it is about: on the right, else on the left, else under it
-function popBeside(m, anchor) {
-  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, low = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--kb')) || 0), right = r.right + 8, left = r.left - w - 8;
+function popBeside(m, from) {
+  const r = anchor(from).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, low = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--kb')) || 0), right = r.right + 8, left = r.left - w - 8;
   const side = right + w + 8 <= innerWidth ? right : left >= 8 ? left : null;
   m.style.left = `${side ?? Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
   m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, low - h - 8))}px`;
@@ -1238,7 +1238,7 @@ const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && sele
   fan: (from, items, closed) => {
     const hand = from.id === 'manager';
     return wheel.open({ owner: 'manager', label: 'Manager', fan: true, angles: hand ? [2, 46, 90] : [225, 180, 135], radius: hand ? 142 : 112, items, from: () => from, closed, letter: () => $('prompt').focus(),
-      at: () => { const r = from.getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
+      at: () => { const r = anchor(from).getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
   } });
 new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
@@ -1248,7 +1248,7 @@ function dockTop() {
   document.documentElement.style.setProperty('--dock-top', `${Math.round(innerHeight - document.querySelector('.dock').getBoundingClientRect().top) + 12}px`);
 }
 dockWatch.observe(document.querySelector('.dock'));
-setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); popAgain(); });
+setupMenu(); setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); popAgain(); });
 
 async function sayBye(p) {
   try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }

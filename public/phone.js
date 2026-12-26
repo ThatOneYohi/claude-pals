@@ -1,7 +1,7 @@
 // Claude Pals on your phone: pairing it with a code from the laptop, the 📱 window in the settings, the sign when the laptop can't be reached,
 // and room for the on-screen keyboard. How it looks on a small screen is in phone.css. Who may come in is up to the server (remote.mjs).
 import { qrSvg } from './qr.js';
-import { closeSettings, showSwitch } from './settings.js';
+import { anchor, closeSettings, showSwitch, small } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 export const AWAY = !['localhost', '127.0.0.1'].includes(location.hostname);   // this page was opened from outside the laptop
@@ -13,14 +13,22 @@ const btn = (className, textContent, onclick) => el('button', { type: 'button', 
 
 // ---------- room for the keyboard ----------
 // Chrome makes the page smaller when the keyboard opens (interactive-widget in index.html). Safari puts it over the page, so there we measure it.
-// The yard shrinks its pals when the screen is too low for them (landscape, or typing).
-const PAL = 430, root = document.documentElement;
+// The yard shrinks its pals when the screen is too low for them (a phone on its side). While you type they keep their size and stand on the message box.
+const PAL = 440, BODY = 215, root = document.documentElement;                  // how high a pal is, with its name, job and bubble, and without
+let still = null, typing = false;                                              // still: the screen without a keyboard
 function fit() {
-  const v = window.visualViewport, kb = v && v.scale < 1.05 ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0;
-  root.style.setProperty('--kb', `${kb > 60 ? Math.round(kb) : 0}px`);
-  const css = getComputedStyle(root), drawer = innerWidth <= 640 && !$('shop').hidden ? $('shop').offsetHeight - 40 : 0;   // (on a phone the Shop is a drawer, and the pals stand on it)
-  const room = innerHeight - parseFloat(css.getPropertyValue('--head')) - (drawer || (parseFloat(css.getPropertyValue('--low')) || 142) + (kb > 60 ? kb : 0));
-  root.style.setProperty('--small', Math.max(.4, Math.min(1, room / PAL)).toFixed(3));
+  const v = window.visualViewport, over = v && v.scale < 1.05 ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0, kb = over > 60 ? Math.round(over) : 0, at = document.activeElement;
+  root.style.setProperty('--kb', `${kb}px`);
+  typing = !!still && touch.matches && innerWidth === still.w && (kb > 0 || still.h - innerHeight > 120) && (typing || !!at?.matches('input, textarea, select'));
+  root.classList.toggle('typing', typing);
+  let size;
+  if (typing) size = Math.min(still.size, Math.max(still.size * .8, (document.querySelector('.dock').getBoundingClientRect().top - 8) / BODY));
+  else {
+    const css = getComputedStyle(root), drawer = innerWidth <= 640 && !$('shop').hidden ? $('shop').offsetHeight - 40 : 0;   // (on a phone the Shop is a drawer, and the pals stand on it)
+    size = (innerHeight - parseFloat(css.getPropertyValue('--roof')) - (drawer || (parseFloat(css.getPropertyValue('--low')) || 142) + kb)) / PAL;
+    still = { w: innerWidth, h: innerHeight, size: Math.max(.4, Math.min(1, size)) };
+  }
+  root.style.setProperty('--small', Math.max(.4, Math.min(1, size)).toFixed(3));
 }
 export function setupScreen(after) {
   const go = () => { fit(); after(); const at = document.activeElement; if (touch.matches && at?.matches?.('.askcard input, .gmenu input, .managerpanel :is(input, textarea)')) at.scrollIntoView({ block: 'nearest' }); };   // (the keyboard just took half the screen)
@@ -78,7 +86,7 @@ export function setupPhoneCard({ api, toast, onAdded }) {
     card.querySelector('button, a')?.focus({ preventScroll: true });
   }
   function place() {
-    const r = $('settingsBtn').getBoundingClientRect();
+    const r = anchor($('settingsBtn')).getBoundingClientRect();
     card.style.left = `${Math.max(8, Math.min(r.right - card.offsetWidth, innerWidth - card.offsetWidth - 8))}px`; card.style.top = `${r.bottom + 8}px`;
   }
   async function newCode() {
@@ -136,6 +144,26 @@ export function setupPhoneCard({ api, toast, onAdded }) {
       if (!remote.on) close(); else if (!same) draw();
     },
   };
+}
+
+// ---------- the menu behind the logo ----------
+// Your level, coins and the buttons, in one place, so the yard is free. The logo shows it when something is waiting in there.
+const menuOpen = (on) => { $('hud').classList.toggle('open', on); $('logo').setAttribute('aria-expanded', String(on)); };
+export function phoneMenu() { if (!small.matches) return false; menuOpen(!$('hud').classList.contains('open')); return true; }
+export function setupMenu() {
+  const logo = $('logo'), note = $('hudNote'), hand = $('manager'), boss = $('managerBtn'), news = $('newsBtn'), gear = $('settingsBtn'), label = logo.getAttribute('aria-label');
+  const look = () => {
+    const state = hand.dataset.state || '', waits = state === 'ready' ? hand.querySelector('.mg-badge')?.textContent || '1' : state === 'error' ? '!' : '';
+    const [icon, says] = waits ? ['👉', state === 'ready' ? 'the manager found someone' : 'the manager needs you'] : !news.hidden ? ['🎁', 'there is a new version'] : gear.classList.contains('dot') ? ['✳️', 'there is a new Claude Code'] : state === 'busy' ? ['🔎', 'the manager is looking'] : ['', ''];
+    if (waits) boss.dataset.badge = waits; else delete boss.dataset.badge;
+    if (note.textContent !== icon) { note.textContent = icon; note.hidden = !icon; if (waits) buzz(20); }
+    note.classList.toggle('busy', state === 'busy');
+    logo.setAttribute('aria-label', small.matches ? `Claude Pals: your level, coins, manager, shop, worlds and settings${says ? `. ${says}` : ''}` : label);
+  };
+  const watch = new MutationObserver(look); watch.observe(hand, { attributes: true, attributeFilter: ['data-state'] }); watch.observe(news, { attributes: true, attributeFilter: ['hidden'] }); watch.observe(gear, { attributes: true, attributeFilter: ['class'] });
+  small.addEventListener('change', () => { menuOpen(false); look(); }); look();
+  document.addEventListener('click', (e) => { const path = e.composedPath(); if (!path.includes(logo) && (!path.includes($('hud')) || path.some((n) => n.tagName === 'BUTTON')) && !path.some((n) => n.classList?.contains('tour'))) menuOpen(false); });   // (a tap on one of its buttons did its job)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && small.matches && $('hud').classList.contains('open')) { e.stopPropagation(); menuOpen(false); logo.focus(); } }, true);
 }
 
 // ---------- the laptop is asleep, or there is no connection ----------

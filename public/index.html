@@ -36,8 +36,8 @@
 <div class="fireflies" id="fireflies"></div>
 <canvas class="air" id="air" aria-hidden="true"></canvas>
 
-<header class="hud">
-  <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-label="Claude Pals: go to another world" aria-haspopup="dialog" aria-controls="gate"><span class="vortex"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="peek" id="peek"></span><span class="logotip">Go to another world</span></button></h1>
+<header class="hud" id="hud">
+  <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-label="Claude Pals: go to another world" aria-haspopup="dialog" aria-controls="gate"><span class="vortex"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="peek" id="peek"></span><span class="logotip">Go to another world</span><span class="hudnote" id="hudNote" hidden></span></button></h1>
   <button class="newsign" id="newsBtn" type="button" aria-label="A new version of Claude Pals" aria-haspopup="dialog" aria-controls="newsCard" aria-expanded="false" hidden>🎁 <span></span></button>
   <div class="hudright">
     <div class="stats">
@@ -48,10 +48,11 @@
       <span class="stat">🪙 <b id="coins">0</b></span>
     </div>
     <nav class="tools" aria-label="For the whole yard">
-      <button class="hudbtn" id="managerBtn" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, your standards, groups">👉</button>
-      <button class="hudbtn" id="shopBtn" type="button" aria-label="Shop" title="Shop">🎩</button>
-      <button class="hudbtn" id="keysBtn" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
-      <button class="hudbtn" id="settingsBtn" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts, weather, your phone and Claude Code">⚙️</button>
+      <button class="hudbtn" id="managerBtn" data-name="Manager" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, your standards, groups">👉</button>
+      <button class="hudbtn" id="shopBtn" data-name="Shop" type="button" aria-label="Shop" title="Shop">🎩</button>
+      <button class="hudbtn" id="keysBtn" data-name="Keys" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
+      <button class="hudbtn" id="worldsBtn" data-name="Worlds" type="button" aria-label="Go to another world" aria-haspopup="dialog" aria-controls="gate">🌀</button>
+      <button class="hudbtn" id="settingsBtn" data-name="Settings" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts, weather, your phone and Claude Code">⚙️</button>
     </nav>
   </div>
 </header>

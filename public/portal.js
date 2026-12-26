@@ -4,6 +4,7 @@
 // The server remembers the choice (/api/prefs { world }) and answers with that world's theme; theme.js then swaps the page inside through().
 import { WORLDS, world, paint, calm } from './worlds.js';
 import { LOOKS } from './pet.js';
+import { phoneMenu } from './phone.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const LOOK_MS = 30_000;                                                        // how long you may look at a world you don't have
@@ -115,7 +116,8 @@ export function setupPortal(given) {                                        // t
     return b;
   });
   $('worlds').replaceChildren(...buttons);
-  $('logo').onclick = openPortal; $('gateClose').onclick = () => gate.close();
+  $('worldsBtn').onclick = openPortal; $('logo').onclick = () => phoneMenu() || openPortal();   // (on a phone the logo opens the menu, and that has a button for this)
+  $('gateClose').onclick = () => gate.close();
   gate.onclose = () => { root.classList.remove('portal-open'); (visit ? $('tryBar').querySelector('button:not(:disabled)') : $('logo')).focus({ focusVisible: false, preventScroll: true }); };   // (Escape closes a dialog by itself)
   gate.onclick = (e) => { if (e.target === gate || e.target === $('worlds')) gate.close(); };
   gate.onkeydown = (e) => {
