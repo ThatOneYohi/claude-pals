@@ -49,6 +49,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- Say bye warns you when a pal isn't done yet: like when it waits for your answer, didn't finish its last task or mentioned work left to do. The check is free.
+- The manager tells you about your day: `/summarize`, or **📋 Summary** around its hand, says in a few plain sentences what needs you, what is done and what is still going. No technical words, and a click on a pal's name opens its Log. The Scribe pal is not needed for it any more: if you still have one, you can say bye to it.
 - With the Log open, a click on a pal shows its Log. A pal with unread messages opens its Log on the first click too. Click again, or double-click, for the wheel.
 - With the shop open, a click on a pal only selects it, so you can dress the next one. Click it again for its wheel.
 - The menus now look like the world you are in: bunting in the Yard, an arcade cabinet for the robots, wood and grass on the Critter Trail, and a thin line with a cursor in Binary. That goes for the Log, Hire, Standards, Groups, Shop, Settings and every other menu, with the colours of your theme. The title of a menu stays in sight while you scroll, what you picked has a ✓ or a bar next to its colour, and the list of keys fits on a phone.
