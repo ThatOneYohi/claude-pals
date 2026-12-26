@@ -1257,6 +1257,7 @@ const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' &
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
+  cheer: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '🎉'); },   // you ticked the last item of your list
   pal: (name) => { const p = [...pets.values()].find((q) => !q.kid && q.name === name); if (p) { select(p); setMode('continue'); openLog(); } else toast(`${name} is not here any more`); },   // from the report to who it is about
   // its wheel is a fan: around the hand in the corner, or under its button in a small window
   fan: (from, items, closed) => {
@@ -1905,7 +1906,7 @@ const handlers = {
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
 
-    manager.update(ev.manager); manager.tell(ev.report);
+    manager.update(ev.manager); manager.tell(ev.report, ev.todos);
     const ids = new Set(ev.pets.map((p) => p.id));
     for (const p of [...pets.values()]) if (!p.kid && !ids.has(p.id)) removePet(p);
     const now = Date.now();
@@ -2047,7 +2048,7 @@ const handlers = {
     setAction(a, ev.action, ev.detail);
   },
   manager(ev) { manager.update(ev.search); },
-  report(ev) { manager.tell(ev.report); },
+  report(ev) { manager.tell(ev.report, ev.todos); },
   hired(ev) { const p = owner(ev); if (p) setTimeout(() => sendMail({ el: $('manager') }, { el: p.el, pet: p.el }), 350 + (ev.nth || 0) * 300); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;

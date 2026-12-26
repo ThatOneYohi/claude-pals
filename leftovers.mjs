@@ -18,10 +18,11 @@ export function openSignals(p) {
   else if (mentionsMore(last.text)) add('its last message mentions work that is left', 'It mentioned work left to do', false);
   return out;
 }
-// For Say bye: short lines, and what the manager's last report says is open for this pal, unless it did something since.
-export function leftovers(p, report) {
+// For Say bye: short lines, and what is open for this pal on your to-do list. What only the last report says counts until the pal did something since.
+export function leftovers(p, report, todos = []) {
   if (p.special) return [];
   const said = openSignals(p).map((s) => s.say);
-  if (report?.phase === 'ready' && !report.plain && p.lastActive <= report.at) said.push(...[...report.needsYou, ...report.open].filter((e) => e.pal === p.name).map((e) => e.text));
+  const fresh = report?.phase === 'ready' && !report.plain && p.lastActive <= report.at;
+  said.push(...todos.filter((t) => !t.done && t.palId === p.id && (t.kept || fresh)).map((t) => t.text));
   return said.slice(0, 3);
 }
