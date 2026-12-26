@@ -66,10 +66,10 @@ Claude reports the tokens and cost of the whole session with every result, also 
 Every answer from Claude says how many tokens it read, and every result says how many fit. The server compares the two and marks the pal as tired. A vacation is a normal run with `/compact` as the message; Claude's own messages say when it starts and ends. When Claude compacts by itself in the middle of a task, the page shows that as a vacation too.
 
 ## How a usage limit pauses pals
-With a limit set, the server starts a bare `claude` once a minute while pals work and asks it `get_usage`, the numbers behind `/usage`. No message goes to a model. When a pal starts after a quiet time, it asks right away. It counts everything on your account, and it can end a little above your number, because usage grows between two checks.
+With the limit switched on, the server starts a bare `claude` once a minute while pals work and asks it `get_usage`, the numbers behind `/usage`. No message goes to a model. When a pal starts after a quiet time, it asks right away. It counts everything on your account, and it can end a little above your number, because usage grows between two checks.
 
 - **Pausing** interrupts every pal like Stop does. What it was doing, the messages it had not read and everything new wait in `pet.waiting`, which is saved, so a restart loses nothing. A cut-off command may have done part of its work, so the pal is told to check that first.
-- **The reset:** the server looks again after the reset time and every 5 minutes before it. Pals only go on when the usage really is below the limit, you change the limit, or you press **Keep working anyway**, which lifts it until that reset.
+- **The reset:** the server looks again after the reset time and every 5 minutes before it. Pals only go on when the usage really is below the limit, you change the limit or switch it off, or you press **Keep working anyway**, which lifts it until that reset.
 - **What still runs:** a search of the manager that had started already finishes. `/summarize` works too, because you ask for it and it is tiny. Its record says what each paused pal stopped on, and the server adds any paused pal that Claude left out.
 - **No answer:** `get_usage` is an internal part of Claude Code and can change. After three failed checks pals keep working and ⚙️ Settings says that the limit doesn't work. Pals that are paused already wait until the reset time first.
 - With an API key there are no such limits, so the setting is hidden.

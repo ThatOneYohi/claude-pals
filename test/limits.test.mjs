@@ -25,7 +25,7 @@ test('reading the usage, and when a limit is reached', () => {
 test('without an answer the limit does not hold pals for ever, and says so', async () => {
   let answer = { five: { used: 90, resets: Date.now() - 1 } }; const seen = [];
   const l = createLimits({ ask: async () => answer, working: () => true, onPause: () => seen.push('pause'), onResume: () => seen.push('resume') });
-  await l.set({ five: 80 }); assert.ok(l.paused);
+  await l.set({ on: true, five: 80 }); assert.ok(l.paused);
   answer = null; await l.look(); await l.look(); assert.ok(l.paused); assert.equal(l.info().broken, false);
   await l.look(); assert.equal(l.paused, null); assert.equal(l.info().broken, true); assert.deepEqual(seen, ['pause', 'resume']);
 });
@@ -72,7 +72,8 @@ test('above the limit pals stop, messages wait, and it all goes on afterwards, a
   const until = async (what, ok) => { for (let i = 0; i < 300; i++) { const h = await hello(); if (ok(h)) return h; await new Promise((r) => setTimeout(r, 25)); } assert.fail(`never happened: ${what}`); };
 
   assert.equal((await post('/api/limits', { five: 200 })).status, 400);
-  const set = await post('/api/limits', { five: 80 }); assert.deepEqual([set.five, set.usage.five.used, set.paused], [80, 10, null]);
+  const off = (await hello()).limits; assert.deepEqual([off.on, off.five, off.week], [false, 90, 90]);
+  const set = await post('/api/limits', { on: true, five: 80 }); assert.deepEqual([set.five, set.usage.five.used, set.paused], [80, 10, null]);
   const { petId } = await post('/api/task', { prompt: 'slow' });
   await until('working', (h) => h.pets[0].busy && h.pets[0].last?.action === 'edit');
   await post('/api/task', { petId, prompt: 'unread' });                         // queued, and never read before the pause
@@ -97,6 +98,9 @@ test('above the limit pals stop, messages wait, and it all goes on afterwards, a
   await until('went on anyway', (h) => h.pets[0].info.jobs === 2 && !h.limits.paused);
 
   await post('/api/limits', { five: 50 });                                      // a new number counts again
+  await post('/api/task', { petId, prompt: 'third' }); await until('waits', (h) => h.pets[0].resting === 1);
+  assert.equal((await post('/api/limits', { on: false })).paused, null); await until('off: it goes on at once', (h) => h.pets[0].info.jobs === 3 && !h.pets[0].busy);
+  const again = await post('/api/limits', { on: true }); assert.deepEqual([again.five, !!again.paused], [50, true], 'it kept your number');
   await post('/api/task', { petId, prompt: 'never' }); await until('waits', (h) => h.pets[0].resting === 1);
   await post('/api/stop', { petId }); await until('let go', (h) => h.pets[0].resting === 0);
   used(1); await post('/api/limits', {}); await new Promise((r) => setTimeout(r, 300));

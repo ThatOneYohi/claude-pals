@@ -1732,9 +1732,10 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/news/update') await updateNow();
       else if (url.pathname === '/api/claude') { await claude.look(); out = claude.info(); }
       else if (url.pathname === '/api/claude/update') out = await updateClaude();
-      else if (url.pathname === '/api/limits') {                               // { five, week } in %, 0 = off · { anyway: true } keeps working until the reset · nothing: just look
+      else if (url.pathname === '/api/limits') {                               // { on } the switch · { five, week } in %, 0 = no limit · { anyway: true } keeps working until the reset · nothing: just look
         const next = Object.fromEntries(['five', 'week'].filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
         if (Object.values(next).some((v) => !Number.isInteger(v) || v < 0 || v > 100)) throw fail(400, 'A limit is a whole number from 1 to 100. Leave it empty for no limit.');
+        if (typeof body.on === 'boolean') next.on = body.on;
         if (body.anyway === true) limits.goOn(); else if (Object.keys(next).length) { await limits.set(next); persistSoon(); } else await limits.look();
         out = limits.info();
       }
@@ -1884,7 +1885,7 @@ server.listen(PORT, HOST, () => {
   if (remote.on) console.log(`   📱 Phone access: ${remote.origin}\n`);
   phoneSetup.check();
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
-  if (limits.info().five || limits.info().week) limits.look();
+  if (limits.info().on) limits.look();
   setInterval(() => { if (handedOver) return; limits.tick(); if (!limits.paused) for (const p of pets.values()) wakePet(p); }, Math.min(15_000, Number(process.env.PALS_USAGE_MS) || 15_000));
   updates.check(); claude.look(); checking = setInterval(() => { updates.check(); claude.look(); }, CHECK_EVERY);
 });

@@ -43,6 +43,7 @@ export function setupLimits({ api, toast, used }) {
     const p = info?.paused, bar = $('restBar'); bar.hidden = !p;
     if (p) bar.querySelector('span').textContent = `😴 Your ${p.which.map((k) => fields[k][1]).join(' and ')} limit is reached. Pals rest until ${whenText(p.until)}`;
     if (!info) return;
+    showSwitch('limitBtn', info.on); $('limitRows').hidden = !info.on;
     $('limitSay').textContent = info.broken ? "⚠️ Claude Code doesn't say how much you used, so this limit doesn't work right now" : 'Pals stop above this much of your Claude plan, and carry on after the reset';
     for (const [k, [id]] of Object.entries(fields)) {
       const u = info.usage?.[k], input = $(`${id}In`);
@@ -54,8 +55,9 @@ export function setupLimits({ api, toast, used }) {
   for (const [k, [id]] of Object.entries(fields)) $(`${id}In`).onchange = async (e) => {
     const { value, validity } = e.target;
     if (!validity.valid) { toast('A limit is a whole number from 1 to 100. Leave it empty for no limit.'); e.target.value = info?.[k] || ''; return; }
-    if (await ask({ [k]: Number(value) || 0 }) && value) used('limit');
+    ask({ [k]: Number(value) || 0 });
   };
+  $('limitBtn').onclick = async () => { const on = !isOn('limitBtn'); if (await ask({ on }) && on) used('limit'); };
   $('restGo').onclick = () => ask({ anyway: true });
   $('settingsBtn').addEventListener('click', () => { if (!$('settingsMenu').hidden) ask({}); });
   return (next) => { info = next || null; draw(); };

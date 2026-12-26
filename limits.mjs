@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 
-export const WINDOWS = { five: 'five_hour', week: 'seven_day' }, KEYS = Object.keys(WINDOWS);
+export const WINDOWS = { five: 'five_hour', week: 'seven_day' }, KEYS = Object.keys(WINDOWS), START_AT = 90;   // START_AT: the % both begin with when you switch it on
 const GIVE_UP = 3;                                                             // after this many questions without an answer the limit doesn't work, and we say so
 export const cleanLimit = (v) => (Number.isFinite(v) && v >= 1 && v <= 100 ? Math.round(v) : 0);   // 0 = no limit
 
@@ -46,9 +46,9 @@ export function askUsage({ bin, env }) {
 
 // ask(): the usage now · working(): is any pal using it · every: ms between two questions while pals work
 export function createLimits({ ask, working, every = 60_000, onChange = () => {}, onPause = () => {}, onResume = () => {} }) {
-  let limits = { five: 0, week: 0 }, anyway = {}, paused = null, usage = null, plan = true, failed = 0, asked = 0, asking = null, told = '';
-  const on = () => KEYS.some((k) => limits[k]);
-  const info = () => ({ ...limits, usage, plan, paused, broken: on() && failed >= GIVE_UP });
+  let active = false, limits = { five: START_AT, week: START_AT }, anyway = {}, paused = null, usage = null, plan = true, failed = 0, asked = 0, asking = null, told = '';
+  const on = () => active && KEYS.some((k) => limits[k]);
+  const info = () => ({ on: active, ...limits, usage, plan, paused, broken: on() && failed >= GIVE_UP });
   function judge() {
     const was = paused;
     if (!on() || !plan) paused = null;
@@ -73,11 +73,12 @@ export function createLimits({ ask, working, every = 60_000, onChange = () => {}
       const wait = paused ? (Date.now() > paused.until ? every : every * 5) : working() ? every : Infinity;
       if (on() && Date.now() - asked >= wait) look();
     },
-    set(next) { for (const k of KEYS) if (next[k] !== undefined) { limits[k] = cleanLimit(next[k]); delete anyway[k]; } judge(); if (on()) return look(); },
+    set(next) { if (typeof next.on === 'boolean' && next.on !== active) { active = next.on; anyway = {}; } for (const k of KEYS) if (next[k] !== undefined) { limits[k] = cleanLimit(next[k]); delete anyway[k]; } judge(); if (on()) return look(); },
     goOn() { for (const k of paused?.which || []) anyway[k] = usage?.[k]?.resets || paused.until || Date.now() + 3600_000; if (paused) { paused = null; judge(); onResume(); } },   // "Keep working anyway", until the next reset
-    saved: () => ({ ...limits, anyway, paused }),
+    saved: () => ({ on: active, ...limits, anyway, paused }),
     load(d) {
-      for (const k of KEYS) { limits[k] = cleanLimit(d?.[k]); if (Number.isFinite(d?.anyway?.[k])) anyway[k] = d.anyway[k]; }
+      active = d?.on === true;
+      for (const k of KEYS) { limits[k] = d?.[k] === undefined ? START_AT : cleanLimit(d[k]); if (Number.isFinite(d?.anyway?.[k])) anyway[k] = d.anyway[k]; }
       const which = Array.isArray(d?.paused?.which) ? KEYS.filter((k) => d.paused.which.includes(k)) : [];
       if (on() && which.length) paused = { which, until: Number(d.paused.until) || 0 };
       told = JSON.stringify(info());
