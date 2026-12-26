@@ -2,7 +2,10 @@
 <html lang="en" data-world="__WORLD__" data-scene="__SCENE__">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#8ec9f5">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
 <title>Claude Pals</title>
 <meta name="build" content="__BUILD__">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐾%3C/text%3E%3C/svg%3E">
@@ -22,6 +25,7 @@
 <link rel="stylesheet" href="robot.css">
 <link rel="stylesheet" href="trail.css">
 <link rel="stylesheet" href="bin.css">
+<link rel="stylesheet" href="phone.css">
 <link rel="stylesheet" href="theme-base.css">
 <link rel="stylesheet" href="__THEME__" id="theme">
 </head>
@@ -32,8 +36,8 @@
 <div class="fireflies" id="fireflies"></div>
 <canvas class="air" id="air" aria-hidden="true"></canvas>
 
-<header class="hud">
-  <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-label="Claude Pals: go to another world" aria-haspopup="dialog" aria-controls="gate"><span class="vortex"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="peek" id="peek"></span><span class="logotip">Go to another world</span></button></h1>
+<header class="hud" id="hud">
+  <h1 class="logo"><button class="logobtn" id="logo" type="button" aria-label="Claude Pals: go to another world" aria-haspopup="dialog" aria-controls="gate"><span class="vortex"></span><span class="txt"><span class="a">Claude</span> <span class="b">Pals</span></span><span class="peek" id="peek"></span><span class="logotip">Go to another world</span><span class="hudnote" id="hudNote" hidden></span></button></h1>
   <button class="newsign" id="newsBtn" type="button" aria-label="A new version of Claude Pals" aria-haspopup="dialog" aria-controls="newsCard" aria-expanded="false" hidden>🎁 <span></span></button>
   <div class="hudright">
     <div class="stats">
@@ -44,10 +48,11 @@
       <span class="stat">🪙 <b id="coins">0</b></span>
     </div>
     <nav class="tools" aria-label="For the whole yard">
-      <button class="hudbtn" id="managerBtn" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, your standards, groups">👉</button>
-      <button class="hudbtn" id="shopBtn" type="button" aria-label="Shop" title="Shop">🎩</button>
-      <button class="hudbtn" id="keysBtn" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
-      <button class="hudbtn" id="settingsBtn" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts and weather">⚙️</button>
+      <button class="hudbtn" id="managerBtn" data-name="Manager" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, your standards, groups">👉</button>
+      <button class="hudbtn" id="shopBtn" data-name="Shop" type="button" aria-label="Shop" title="Shop">🎩</button>
+      <button class="hudbtn" id="keysBtn" data-name="Keys" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
+      <button class="hudbtn" id="worldsBtn" data-name="Worlds" type="button" aria-label="Go to another world" aria-haspopup="dialog" aria-controls="gate">🌀</button>
+      <button class="hudbtn" id="settingsBtn" data-name="Settings" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts, weather, your phone and Claude Code">⚙️</button>
     </nav>
   </div>
 </header>
@@ -90,6 +95,7 @@
       <button id="modeNew" type="button">✨ New pal</button>
     </div>
     <span class="grow tip" id="tip" aria-hidden="true"></span>
+    <button class="chip photo" id="photoBtn" type="button" aria-label="Add a picture">📷</button><input id="photo" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
   </div>
   <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
   <div class="queued" id="queued" hidden></div>
@@ -106,6 +112,7 @@
 </footer>
 
 <div class="update" id="update" hidden>✨ Claude Pals was updated. <button type="button" id="updateBtn">Refresh</button></div>
+<div class="update offline" id="offline" role="status" hidden><span></span><button type="button" id="offlineBtn">Try now</button></div>
 <div class="askdock" id="askdock" aria-live="polite"></div>
 <div class="toast" id="toast"></div>
 <div class="gmenu" id="groupMenu" hidden></div>
@@ -115,13 +122,23 @@
   <div class="gm-head">Settings</div>
   <button type="button" class="switch" id="notifyBtn" role="switch" aria-checked="false"><span class="e">🔔</span><span><b>Alerts</b><small>A ping when a pal needs you or is done</small></span><i></i></button>
   <button type="button" class="switch" id="weatherBtn" role="switch" aria-checked="true"><span class="e">🌦️</span><span><b>Weather</b><small>Wind, rain and snow that come and go. It is made up, not your real weather</small></span><i></i></button>
+  <button type="button" class="switch" id="phoneBtn" role="switch" aria-checked="false"><span class="e">📱</span><span><b>Phone</b><small>Use your pals from your phone or tablet too</small></span><i></i></button>
+  <button type="button" class="chip phonemore" id="phoneMore" hidden>📱 Your phones ›</button>
+  <div class="switch claudeline" id="claudeLine" hidden><span class="e">✳️</span><span><b>Claude Code</b><small id="claudeSay" role="status"></small></span></div>
+  <button type="button" class="go claudego" id="claudeGo" hidden></button>
 </div>
+<div class="gmenu phonecard" id="phoneCard" role="dialog" aria-label="Pals on your phone" hidden></div>
 <div class="gmenu cwdmenu" id="cwdMenu" role="menu" aria-label="Folders you used before" hidden></div>
 <div class="gmenu palmenu" id="palMenu" role="dialog" hidden></div>
 <div class="gmenu keyscard" id="keysCard" role="dialog" aria-label="Everything with the keyboard" hidden></div>
 <div class="wheel" id="wheel" role="menu" hidden></div>
 <div class="trybar" id="tryBar" role="region" aria-label="Having a look at a world" hidden></div>
 <dialog class="gate" id="gate" aria-labelledby="gateTitle"><h2 id="gateTitle">Where to?</h2><p class="gate-say" id="gateSay" hidden></p><div class="gate-row" id="worlds"></div><button class="close" id="gateClose" type="button">Stay here</button></dialog>
+<dialog class="pairing" id="pairing" aria-labelledby="pairTitle"><form id="pairForm" autocomplete="off">
+  <div class="pair-art" aria-hidden="true">🐱</div><h2 id="pairTitle">Knock, knock!</h2>
+  <p>Your pals only open the door for phones they know. On your laptop, click <b>⚙️ Settings</b>, then <b>📱 Phone</b>, and scan the code or type it here.</p>
+  <label for="pairCode">The code on your laptop</label><input id="pairCode" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="9" placeholder="ABCD-2345" enterkeyhint="go">
+  <p class="nw-error" id="pairOops" role="alert" hidden></p><button class="go" id="pairGo" type="submit">Let me in</button></form></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

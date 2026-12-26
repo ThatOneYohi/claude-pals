@@ -50,7 +50,7 @@
 .row { flex-wrap: wrap; justify-content: flex-end; }                          /* (no room for the buttons next to it: they go below) */
 .field { position: relative; flex: 1 1 200px; min-width: 0; display: flex; background: var(--panel); border-radius: 22px; }
 @media (max-width: 560px) { .hint { display: none; } .row:has(.now:not([hidden])) .field { flex-basis: 100%; } }   /* (the hint is about keys) */
-@media (max-width: 900px) { .homes { --low: max(182px, calc(var(--dock-top, 150px) - 4px)); bottom: var(--low); max-height: calc(100vh - var(--low) - 110px); } }   /* the houses stand above the message box, however tall it is */
+@media (max-width: 900px) { .homes { --low: max(182px, calc(var(--dock-top, 150px) - 4px)); bottom: var(--low); max-height: calc(100dvh - var(--low) - 110px); } }   /* the houses stand above the message box, however tall it is */
 /* the colour behind the @tags you type: the same text with the same shape, but invisible, right under the message box (app.js) */
 .marks { position: absolute; inset: 0 auto 0 0; width: 100%; box-sizing: border-box; border: 3px solid transparent; border-radius: 22px; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; user-select: none; }
 .marks mark { --m: color-mix(in srgb, var(--g, var(--accent)) 32%, transparent); color: transparent; background: var(--m); box-shadow: 0 0 0 2px var(--m); border-radius: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -62,11 +62,11 @@
 .writedim { position: fixed; inset: 0; z-index: 25; background: #1d2a3a52; } .writedim[hidden] { display: none; }
 .writing .dock { left: 50%; transform: translateX(-50%); width: min(1040px, calc(100vw - 24px)); z-index: 26; }
 .writing .field { flex: 0 0 100%; }
-.writing #prompt { height: auto !important; min-height: 44vh; max-height: 44vh; font-size: 18px; line-height: 27px; padding: 14px 56px 14px 20px; }
+.writing #prompt { height: auto !important; min-height: 44dvh; max-height: 44dvh; font-size: 18px; line-height: 27px; padding: 14px 56px 14px 20px; }
 .writing .widehint { display: block; flex: 1; align-self: center; color: var(--text-dim); font-size: 13px; }
-.writing .suggest:not(.tags) { max-height: 24vh; }
+.writing .suggest:not(.tags) { max-height: 24dvh; }
 .writing .askdock { z-index: 27; } .writing .gmenu { z-index: 30; }
-@media (max-width: 900px) { .writing #prompt { min-height: 34vh; max-height: 34vh; } }
+@media (max-width: 900px) { .writing #prompt { min-height: 34dvh; max-height: 34dvh; } }
 
 /* The keyboard (keys.js) */
 .tip { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text-dim); } .tip i { width: 6px; }
@@ -78,9 +78,9 @@
 .kb .entries:focus { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; } .entries { outline: none; }
 .kb :is(.name, .house-name)[data-num]::before { content: attr(data-num); display: inline-block; min-width: 17px; margin: 0 5px 0 -5px; border-radius: 6px; background: #23202e; color: #fff; font-size: 11px; line-height: 17px; text-align: center; vertical-align: 1px; }
 .kb .house-name[data-num]::before { min-width: 14px; line-height: 14px; font-size: 10px; margin: 0 3px 0 -3px; }
-.keyscard { display: block; width: min(720px, calc(100vw - 16px)); max-height: calc(100vh - 90px); padding: 14px 18px; font-size: 14px; columns: 300px; column-gap: 26px; }
+.keyscard { display: block; width: min(720px, calc(100vw - 16px)); max-height: calc(100dvh - 90px); padding: 14px 18px; font-size: 14px; columns: 300px; column-gap: 26px; }
 .keyscard .gm-head { column-span: all; }
-@media (max-width: 640px) { .keyscard { columns: auto; max-height: calc(100vh - 125px); } }   /* (one column that scrolls down) */
+@media (max-width: 640px) { .keyscard { columns: auto; max-height: calc(100dvh - 125px); } }   /* (one column that scrolls down) */
 .keyscard h4 { margin: 8px 0 2px; font-size: 13px; color: var(--link); break-after: avoid; }
 .keyscard p { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; margin: 0; padding: 3px 0; line-height: 1.25; break-inside: avoid; } .keyscard kbd + kbd { margin-left: 3px; }
 @media (hover: none) and (pointer: coarse) { #keysBtn { display: none; } }

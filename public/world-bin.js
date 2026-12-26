@@ -17,14 +17,17 @@ const place = (w, h, low = 0) => `<rect x="2" y="16" width="${w - 4}" height="${
 
 // ---------- the traces: one line from every chip to a shared bus. A working chip's line is moving; its agents hang on their own chip ----------
 let busY = 0;
+const edge = () => (innerWidth <= 640 ? 36 : 176);   // where the bus starts: next to the houses, or at the side of a phone
 const chipBox = (e) => {   // (a pal in its house: just above the roof)
   if (e.matches('.house, button')) { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top + 4 }; }
   const r = e.getBoundingClientRect(), k = r.width / 200; return { x: r.left + r.width / 2, y: r.top + 184 * k, h: 72 * k, top: r.top + 112 * k, k }; };
 function layout() {
-  const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter(({ pet }) => { const r = pet.getBoundingClientRect(); return r.right > 190 && r.left < innerWidth - 40; });   // (not the ones you have to scroll to)
+  const el = document.querySelector('.bus'), on = [...document.querySelectorAll('#yard > .pet-wrap:not(.homed, .leaving)')].map((wrap) => ({ pet: wrap.querySelector(':scope > .pet'), kids: [...wrap.querySelectorAll('.kid:not(.leaving) .pet')] })).filter(({ pet }) => { const r = pet.getBoundingClientRect(); const x = (r.left + r.right) / 2; return innerWidth <= 640 ? x > 50 && x < innerWidth - 50 : r.right > 190 && r.left < innerWidth - 40; });   // (not the ones you have to scroll to)
   if (!on.length) { el.replaceChildren(); return; }
   const box = on.map((p) => chipBox(p.pet)); busY = Math.round(Math.max(96, Math.min(...box.map((b) => b.top - 58), ...on.flatMap((p) => p.kids.map((k) => chipBox(k).top - 26)))));
-  const left = 176, right = innerWidth - 22, low = innerHeight - 190; let g = `<path d="M${left} ${busY}H${right - 14}l14 14V${low}l-14 14H${innerWidth - 77}l-14 14V${low + 34}M${left} ${busY}l-14 14V${innerHeight - 170}l-14 14H96"/>`;
+  // it ends at the manager and the shop; where those are buttons in the header, it runs into the message box
+  const left = edge(), right = innerWidth - 22, low = innerHeight - 190, there = (id) => document.getElementById(id).offsetWidth > 0, box0 = innerHeight - 40;
+  let g = `<path d="M${left} ${busY}H${right - 14}l14 14V${there('shopfront') ? `${low}l-14 14H${innerWidth - 77}l-14 14V${low + 34}` : box0}M${left} ${busY}l-14 14V${there('manager') ? `${innerHeight - 170}l-14 14H96` : box0}"/>`;
   on.forEach((p, i) => { const { x, top } = box[i], d = `M${x} ${top}V${busY + 14}l${x > innerWidth / 2 ? -14 : 14} -14`; g += `<path d="${d}"/>${!['idle', 'sleep', 'vacation', 'fresh', 'cheer'].includes(p.pet.dataset.action) ? `<path class="live ${p.pet.dataset.action}" d="${d}"/>` : ''}<circle cx="${x + (x > innerWidth / 2 ? -14 : 14)}" cy="${busY}" r="3.500"/>`;
     for (const k of p.kids) { const b = chipBox(k), s = Math.sign(b.x - x), y = Math.max(box[i].y - 44, Math.min(box[i].y + 44, b.y)), x0 = x + s * box[i].h, x1 = b.x - s * b.h; const turn = Math.abs(b.y - y) < 6 ? `M${x0} ${b.y}H${x1}` : `M${x0} ${y}H${x0 + s * 12}V${b.y}H${x1}`; g += `<path d="${turn}"/>${k.dataset.action === 'cheer' ? '' : `<path class="live" d="${turn}"/>`}`; } });
   el.replaceChildren(...parse(g));
@@ -47,6 +50,8 @@ export default {
   style: 'chip', whole: chipSVG,                                               // no arms, no props: a drawing of its own
   house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, plain: true,   // plain: no emoji
   words: { away: 'Compacting', give: 'Compact', booked: 'Compact booked', back: "I'm back, with plenty of free memory." },
+  meetup: { icon: '+1', signs: ['Recompiling', 'At a tech talk', 'Merging upgrades', 'Getting more bits', 'Shipping version n+1'],
+    back: ['Rebuilt. 0 errors, 0 warnings.', 'Now with more bits.', 'n = n + 1', 'Promoted to 64 bit.'] },
   gone: { any: ['Defragmenting', 'Zipping files', 'Flushing the cache', 'Swapping to disk', 'Counting to 1', 'Rounding down', 'Taking out the trash', 'Garbage collecting'] },
   trip: ({ dir, far, ghost }) => {                                        // shrinks to one bit and leaves along its trace
     const up = busY - chipBox(ghost).y, at = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`; ghost.style.transformOrigin = '50% 68%';

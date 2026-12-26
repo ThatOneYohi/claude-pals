@@ -23,7 +23,7 @@
 .logobtn:active > .txt { transform: scale(.94); }
 .logobtn:focus-visible { outline-offset: 0; }
 /* the world picker */
-.gate { border: 0; padding: 0; background: none; color: #fff; margin: auto; width: min(1240px, 100vw); max-width: none; max-height: 100vh; overflow: hidden auto; text-align: center; font-family: var(--font); }
+.gate { border: 0; padding: 0; background: none; color: #fff; margin: auto; width: min(1240px, 100vw); max-width: none; max-height: 100dvh; overflow: hidden auto; text-align: center; font-family: var(--font); }
 .gate::backdrop { background: radial-gradient(circle at 50% 50%, rgba(32,20,74,.86), rgba(14,9,36,.95)); }
 .gate h2 { font-size: 34px; margin: 8px 0 26px; }
 .gate-row { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; padding: 14px 20px 10px; }
@@ -86,7 +86,7 @@
 .air { width: 100%; height: 100%; }
 .fireflies { opacity: var(--starry, 0); }
 :root:is([data-world="yard"], [data-world="trail"])[data-shade] .scene::after { z-index: 1; content: ''; position: absolute; inset: 0; background: #1b2566; opacity: calc(var(--time-dim) * 1.05); -webkit-mask: linear-gradient(transparent 12%, #000 46%); mask: linear-gradient(transparent 12%, #000 46%); }
-.rainbow { position: fixed; left: 50%; top: 16vh; width: 1100px; height: 1100px; margin-left: -550px; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, transparent 80%, #b58cf0 81% 83.4%, #6fb4ff 84% 86.4%, #7fdc8a 87% 89.4%, #ffe066 90% 92.4%, #ffa34d 93% 95.4%, #ff6f7f 96% 98.6%, transparent 99.5%); }
+.rainbow { position: fixed; left: 50%; top: 16dvh; width: 1100px; height: 1100px; margin-left: -550px; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, transparent 80%, #b58cf0 81% 83.4%, #6fb4ff 84% 86.4%, #7fdc8a 87% 89.4%, #ffe066 90% 92.4%, #ffa34d 93% 95.4%, #ff6f7f 96% 98.6%, transparent 99.5%); }
 .rainbow.on { animation: rainbow 9s ease-in-out; }
 /* compacting: the pal is gone, its sign stays */
 .pet-wrap.out > .pet { visibility: hidden; }
@@ -97,6 +97,8 @@
 .pet-wrap:hover .gone svg { transform: rotate(-1.5deg); transform-origin: 50% 96%; }
 .pet-wrap.out { --pad: #46568f; }
 .pet-wrap:has(> .pet[data-action="fresh"]) { --pad: #7ff0ff; }
+.pet[data-promo] { position: relative; } .pet[data-promo]::after { content: attr(data-promo); position: absolute; right: 8%; top: 44%; min-width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; padding: 0 4px; border-radius: 17px; border: 3px solid var(--panel); background: #ffd23f; color: #23202e; font: 700 16px/1 var(--font); box-shadow: 0 2px 6px var(--shadow); animation: pop .5s cubic-bezier(.3,1.7,.5,1); }
+[data-world="robot"] .pet[data-promo]::after { border-radius: 0; background: #39ff6a; } [data-world="bin"] .pet[data-promo]::after { border-radius: 6px; background: var(--panel); border: 1.5px solid var(--line); color: inherit; box-shadow: none; }
 .ghost { position: fixed; z-index: 3; pointer-events: none; }
 .ghost .jet { position: absolute; left: 27%; width: 46%; top: 95%; animation: call8 .16s steps(1) infinite; }
 .ghost .case { position: absolute; right: -6%; bottom: 2%; width: 32%; }

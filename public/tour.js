@@ -55,6 +55,7 @@ class Tour {
     this.before = { mode: page.getMode(), log: $('logpanel').hidden, shop: $('shop').hidden, hat: pal.el.dataset.hat };
     $('logpanel').hidden = $('shop').hidden = true;
     page.setMode('continue');                                                               // (the small dock, so there is room for the panels)
+    $('hud').classList.add('open');                                                         // (on a phone the header is behind the logo: go() opens it when a step is about something in there)
     this.steps = steps = steps.filter((s) => !s.ifShown || document.querySelector(s.at)?.offsetWidth);
 
     const start = pal.el.getBoundingClientRect();
@@ -105,6 +106,7 @@ class Tour {
     this.bubble.classList.remove('show');
     try {
       const old = this.from || this.guide.getBoundingClientRect(); this.from = null;
+      $('hud').classList.toggle('open', !!this.step.at && this.step.at !== '#logo' && $('hud').contains(document.querySelector(this.step.at)));
       this.demo.open?.(t);
       const letters = this.write(this.step.text);
       this.backBtn.disabled = i === 0;

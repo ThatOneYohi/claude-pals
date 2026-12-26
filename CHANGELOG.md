@@ -5,6 +5,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Your pals on your phone: open Claude Pals on your phone or tablet and carry on with the pals on your computer. Switch on **📱 Phone** in **⚙️ Settings**: it [sets up a private connection](docs/phone.md) through Tailscale by itself and tells you when it needs you, like to install Tailscale. Then add your phone with its camera or a short code. It is off until you want it, and Claude Pals works fine without. You can put it on your home screen, and it connects again by itself after a nap.
+- Update Claude Code from **⚙️ Settings**. A dot on the button tells you there is a new version. Press **⬆️ Update**, and new pals start with it, and the pals you have use it from their next message. Meanwhile, pals with nothing to do go to a meetup, get an upgrade, evolve or recompile, whatever fits your world, and come back promoted.
+- Claude Pals fits every screen now, from a small phone to a big monitor, upright or on its side. Buttons are big enough for a finger, your level, coins and the buttons fold into a small logo that tells you when the manager is done, the Shop is a drawer your pals stand on, sleeping pals live in a row of small houses above the message box, and there is a **📷** button to send a picture. The scenery shrinks along, so you see the whole view and not a piece of it.
 - Four worlds: click the **Claude Pals** logo and a portal takes you to the Yard, the Robot Arcade, the Critter Trail or the calm Binary. Each has its own pals, houses, manager, shop, themes and signs for a pal on vacation. A new user picks a first world for free, after a look at each. The others cost 100, 200 and then 400 coins, and you can look around for 30 seconds before you buy. If you already use Claude Pals, the Yard is your free world.
 - Themes are sold in the shop: every world comes with one theme, and **🎨 Themes** in the Shop has the others for 60 coins each. Click one to look at it for 30 seconds before you buy. If you already use Claude Pals, you keep Autumn, Beach and Night. Theme files you make yourself stay free.
 - Weather: wind, clouds, rain or snow drift by, and some themes have their own, like petals, embers or meteors. It is made up, not your real forecast. Switch it off in **⚙️ Settings**.
@@ -53,6 +56,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
+- Pals can't pick up the private token from their environment any more, so a pal can't use that to approve its own cards. The token also stays out of the address bar and out of the log of `launch.sh`.
+- XP and coins count for every finished task, also with the page closed, and every open page shows the same number.
 - The Shop works with the keyboard: go to the building, press Enter, and the arrows move between the items.
 - The heads of sleeping pals no longer stick out of their houses: the houses have a real door and windows, a sleeping pal is out of sight, and its name no longer covers the house.
 - **⚡ Send now** no longer cancels your message when the pal was only waiting for background work, like a server it started. The pal starts on your message right away, and if a message does get cut off, the Log says so.

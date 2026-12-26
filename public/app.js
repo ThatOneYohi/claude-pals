@@ -2,7 +2,7 @@ import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
-import { setupSettings, showSwitch, closeSettings } from './settings.js';
+import { setupSettings, setupClaude, showSwitch, closeSettings, anchor, small } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
 import { setupInfo } from './info.js';
@@ -19,11 +19,18 @@ import { setupNews } from './news.js';
 import { setupWheel, RING } from './wheel.js';
 import { setupKeys } from './keys.js';
 import { splitTags, openTag, matchTags } from './tags.js';
+import { AWAY, touch, buzz, setupScreen, setupMenu, setupPairing, setupPhoneCard, setupOffline } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-let TOKEN = params.get('t') || '';
-try { if (TOKEN) sessionStorage.setItem('pals-token', TOKEN); else TOKEN = sessionStorage.getItem('pals-token') || ''; } catch {}
+// The key to the server. On the laptop it comes in the link and is kept in this browser, so it doesn't stay in the address bar.
+// From outside it is a cookie that this script can't read, and the token is no use there (see remote.mjs).
+let TOKEN = AWAY ? '' : new URLSearchParams(location.search).get('t') || '';
+try { if (TOKEN) localStorage.setItem('pals-token', TOKEN); else if (!AWAY) TOKEN = localStorage.getItem('pals-token') || ''; } catch {}
+if (new URLSearchParams(location.search).has('t')) history.replaceState(null, '', location.pathname + location.hash);
+let known = AWAY || !!TOKEN;                                                   // as far as we know, the server lets us in
+let live = false;                                                              // we hear from it right now, so what we show is up to date
+document.documentElement.toggleAttribute('data-away', AWAY);
+const PAGE = Math.random().toString(36).slice(2);
 
 // If the server restarts with newer page files, this tab would keep running old code and quietly ignore
 // anything new it doesn't understand. So: notice, and refresh (everything important is kept by the server).
@@ -46,7 +53,7 @@ let saveTimer;
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { if (TOKEN) api('/api/save', { save }).catch(() => {}); }, 600);
+  saveTimer = setTimeout(() => { if (live) api('/api/save', { save, page: PAGE }).catch(() => {}); }, 600);   // (never from a page that slept: it would undo what you earned since)
 }
 
 const levelOf = (xp) => 1 + Math.floor(Math.sqrt(xp / 25));
@@ -76,9 +83,9 @@ function toast(msg) {
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 async function api(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pet-token': TOKEN }, body: JSON.stringify(body) });
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...(TOKEN ? { 'x-pet-token': TOKEN } : {}) }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  if (!r.ok) throw Object.assign(new Error(data.error || (r.status >= 500 ? "I can't reach Claude Pals right now." : `Request failed (${r.status})`)), { status: r.status });
   return data;
 }
 
@@ -132,7 +139,7 @@ let armedSend = false, lastKeyAnswer = 0;                                       
 $('prompt').addEventListener('input', () => { armedSend = false; });
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  if (e.key !== 'Enter' && e.key !== 'Escape' || touch.matches) return;          // (on a phone you tap the buttons: the Enter of its keyboard never approves anything)
   const t = keyTarget(); if (!t) { armedSend = false; return; }
   const text = $('prompt').value.trim() || (attached.length ? '(picture)' : ''), el = document.activeElement;
   if (t._btns.querySelector('button:disabled')) { if (!text) e.preventDefault(); return; }   // that card is still being answered: wait for it, do not jump to the next one
@@ -195,7 +202,10 @@ function renderQuestionCard(p, a, box) {
 }
 async function answerAsk(p, a, decision, btns, answers) {
   btns.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-  try { await api('/api/answer', { petId: p.id, askId: a.id, decision, answers }); }   // the server's 'asked' event clears the card
+  try {
+    await api('/api/answer', { petId: p.id, askId: a.id, decision, answers });    // the server's 'asked' event clears the card
+    buzz(); floatUp(p, decision === 'deny' ? '🙅' : decision === 'answer' ? '💡' : '💚', decision === 'deny' ? 1 : 3); if (decision !== 'deny' && !p.homed) hop(p);
+  }
   catch (e) {
     if (/not waiting/.test(e.message)) dropAsk(p, a.id);                      // someone answered already (another tab?)
     else { toast(e.message); btns.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
@@ -334,6 +344,35 @@ function leaveForVacation(p) {
   setAction(p, 'vacation');
   if (!p.homed) leave(p);                                                      // (from its house nobody sees it go)
 }
+// Claude Code gets an update: pals with nothing to do go to a meetup, or whatever their world has for that, and come back promoted.
+// Who is working just works on, and who is needed comes back at once (setAction).
+let party = null;
+function meetup({ updating, version }) {
+  const all = () => [...pets.values()].filter((p) => !p.kid);
+  if (updating && !party) {
+    const cheer = () => { for (const p of all()) if (p.homed) floatUp(p, world().meetup.icon); };   // (from the houses you only see that something is going on)
+    party = { version, since: Date.now(), timer: setInterval(cheer, 2500) }; cheer();
+    for (const p of all()) if (!p.busy && !p.homed && ['idle', 'sleep', 'done'].includes(p.action) && p.wrap.style.visibility !== 'hidden') {   // (hidden: the guide, on its tour)
+      clearTimeout(p.sleepTimer); clearTimeout(p.homeTimer); p.bubble.classList.remove('show'); p.meetup = true; leave(p, 'meetup');
+    }
+  } else if (!updating && party) {
+    const { version: old, since, timer } = party; party = null; clearInterval(timer);
+    setTimeout(() => {                                                         // (stay away long enough to read the signs)
+      const { icon, back } = world().meetup, fresh = version !== old;
+      all().forEach((p, i) => {
+        const was = p.meetup; p.meetup = false;
+        Promise.resolve(was && comeBack(p)).then(() => {
+          if (was && !p.busy) setAction(p, 'idle');
+          if (fresh) promote(p, icon); if (was && fresh && !p.busy) say(p, back[i % back.length], 9000);
+        });
+      });
+    }, Math.max(0, 4500 - (Date.now() - since)));
+  }
+}
+function promote(p, icon) {                                                    // a little badge, for a minute
+  clearTimeout(p.promoTimer); p.el.dataset.promo = icon; floatUp(p, icon, 3); if (!p.homed && !p.busy) hop(p, 26);
+  p.promoTimer = setTimeout(() => { delete p.el.dataset.promo; }, 60_000);
+}
 function glow(p) {                                                             // the holiday glow (sparkles and a flower garland) lasts a little while
   clearTimeout(p.glowTimer);
   p.el.toggleAttribute('data-fresh', true); floatUp(p, '✨', 4);
@@ -344,7 +383,7 @@ function removePet(p) {
   if (menuFor === p) closePalMenu();
   if (groupFor === p) toggleGroupMenu(false);
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
-  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
+  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer); clearTimeout(p.promoTimer);
   p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes(); forget(p);
   for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
   p.wrap.classList.add('leaving');
@@ -371,6 +410,7 @@ function setAction(p, action, detail = '') {
   clearTimeout(p.oopsTimer);
   if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
   if (p.action === 'vacation' && action !== 'vacation') comeBack(p);
+  if (p.meetup && !['idle', 'sleep', 'vacation'].includes(action)) { p.meetup = false; comeBack(p); }   // (you need it: it hurries back)
   p.action = action; p.detail = detail;
   p.el.dataset.action = action;
   showStatus(p);
@@ -456,7 +496,7 @@ function leaveHome(p) {
 function layoutHomes() {
   arrangeGroups();
   // one scrollable column: it never gets wider, so the yard only moves over once
-  $('yard').style.left = $('homes').children.length ? '164px' : ''; layoutSoon();
+  $('yard').classList.toggle('has-homes', $('homes').children.length > 0); layoutSoon();
   for (const q of pets.values()) q.house?.classList.toggle('selected', q === selected);
 }
 // ---------- groups ----------
@@ -481,7 +521,7 @@ function arrangeYard() {
 }
 // One place per group (bunting, neon, vines…), sized to all of its pals together and standing on the ground, so they stay level even when
 // one pal is working (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one button on the top edge.
-const PLACE_H = 432;
+const placeH = () => (small.matches ? 332 : 432);   // (lower on a phone, so the name stays on the screen)
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
   const yard = $('yard'), runs = new Map();
@@ -496,7 +536,7 @@ function layoutFrames() {
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.nameBox.offsetTop + p.nameBox.scrollHeight)) + 6,
   }));
   if (!boxes.length) return;
-  const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
+  const high = placeH(), bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
   for (const b of boxes) {
     let f = yframes.get(b.id);
     if (!f) { 
@@ -504,10 +544,10 @@ function layoutFrames() {
       f.querySelector('.gtag').onclick = (e) => { e.stopPropagation(); const p = [...pets.values()].find((q) => q.group === b.id && !q.kid); if (p) { select(selected?.group === b.id ? selected : p); setMode('group'); $('prompt').focus(); } };
     }
     if (f.parentNode !== yard) yard.prepend(f);
-    const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low}`;
-    Object.assign(f.style, { left: `${b.left}px`, top: `${bottom - PLACE_H}px`, width: `${w}px`, height: `${PLACE_H}px` });
+    const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low} ${high}`;
+    Object.assign(f.style, { left: `${b.left}px`, top: `${bottom - high}px`, width: `${w}px`, height: `${high}px` });
     f.style.setProperty('--g', b.g.color);
-    if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${PLACE_H}" aria-hidden="true">${world().place(w, PLACE_H, low)}</svg>`; }
+    if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${high}" aria-hidden="true">${world().place(w, high, low)}</svg>`; }
     const tag = f.lastChild; if (tag.textContent !== b.g.name) tag.textContent = b.g.name;
     tag.title = `Write to everyone in ${b.g.name}`;
   }
@@ -545,7 +585,7 @@ const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#f
 let groupFor = null, groupFrom = null, groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
 function renderGroupMenu() {
   const m = $('groupMenu'); if (m.hidden) return;
-  const p = groupFor;
+  const p = groupFor, old = m.querySelector('.gm-new input'), typed = old?.value || '', typing = old && document.activeElement === old;   // (somebody else's change must not eat what you are typing)
   m.textContent = '';
   const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: click a name to write to all of it' });
   m.append(head);
@@ -589,11 +629,11 @@ function renderGroupMenu() {
   const make = async () => {
     const name = inp.value.trim(); if (!name) { inp.focus(); return; }
     go.disabled = true;
-    try { const g = await api('/api/group', { action: 'create', name }); if (p) await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
+    try { const g = await api('/api/group', { action: 'create', name }); m.querySelector('.gm-new input').value = ''; if (p) await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
   };
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') make(); else if (e.key === 'Escape') toggleGroupMenu(false); });
-  go.onclick = make;
-  add.append(inp, go); m.append(add);
+  go.onclick = make; inp.value = typed;
+  add.append(inp, go); m.append(add); if (typing) { inp.focus({ preventScroll: true }); popBeside(m, groupFrom); inp.scrollIntoView({ block: 'nearest' }); }
 }
 async function setGroup(p, id) {
   p.group = id; arrangeGroups(); renderGroupMenu(); renderDock();            // (shown right away; the server tells the other tabs)
@@ -614,11 +654,17 @@ function toggleGroupMenu(open, { pal = null, from = null } = {}) {
   (m.querySelector('.gm-pick') || m.querySelector('input')).focus({ preventScroll: true });
 }
 // A small window next to what it is about: on the right, else on the left, else under it
-function popBeside(m, anchor) {
-  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, right = r.right + 8, left = r.left - w - 8;
+function popBeside(m, from) {
+  const r = anchor(from).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, low = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--kb')) || 0), right = r.right + 8, left = r.left - w - 8;
   const side = right + w + 8 <= innerWidth ? right : left >= 8 ? left : null;
   m.style.left = `${side ?? Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
-  m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, innerHeight - h - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, low - h - 8))}px`;
+}
+// The window got another size, or the keyboard of a phone opened: what is open moves along
+function popAgain() {
+  if (!$('groupMenu').hidden) popBeside($('groupMenu'), groupFrom);
+  if (!$('palMenu').hidden) popBeside($('palMenu'), menuFrom);
+  if (!$('cwdMenu').hidden) { if (folderAt.input.offsetWidth) placeFolders(); else toggleFolders(false); }
 }
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 
@@ -629,8 +675,9 @@ setupWorlds(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
+const claudeLine = setupClaude({ api, toast });
 const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
-const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
+const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save, page: PAGE }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
   travel: (id) => api('/api/prefs', { world: id }), look: tryTheme, onError: (m) => toast(m), coins: () => save.coins,
   get: (id) => buy('/api/world', id),
@@ -855,6 +902,8 @@ document.addEventListener('paste', (e) => {
   if (!files.length) return;                                                                   // plain text pastes as usual
   e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
 });
+$('photoBtn').onclick = () => $('photo').click();                              // (a phone has nothing to paste or drop)
+$('photo').onchange = () => { [...$('photo').files].forEach(addImage); $('photo').value = ''; };
 document.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', (e) => {
   const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -879,6 +928,7 @@ async function send(now = false, asNew = false) {                               
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     clearDraft(from);                                                          // (you may be typing to another pal by now)
+    buzz(); if (touch.matches) $('prompt').blur();                             // (the keyboard makes room, so you see it start)
     if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
@@ -890,7 +940,7 @@ async function send(now = false, asNew = false) {                               
     else {
       p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…';
       select(p); setMode('continue');
-      say(p, 'On it!', 3000);
+      sendMail({ el: $('go') }, { el: p.el, pet: p.el }); say(p, 'On it!', 3000);   // your task flies over
     }
   } catch (err) { toast(err.message); }
   $('nowBtn').disabled = false;
@@ -901,7 +951,7 @@ async function sendToGroup(text, from) {
   $('go').disabled = true;
   try {
     const r = await api('/api/group/message', { id: selected.group, prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined });
-    clearDraft(from);
+    clearDraft(from); buzz(); if (touch.matches) $('prompt').blur();
     r.sent.map((id) => pets.get(id)).filter(Boolean).forEach((p, i) => setTimeout(() => {
       sendMail({ el: $('modeGroup').hidden ? $('go') : $('modeGroup') }, p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el });
       say(p, '📣 Got it!', 3000);
@@ -915,7 +965,7 @@ $('nowBtn').onclick = () => send(true);
 // (on the document) come first: they may keep an Enter for themselves.
 window.addEventListener('keydown', (e) => {
   if (e.target !== $('prompt') || e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;   // (229: Safari, still composing)
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || touch.matches) return;   // (on a phone Enter starts a new line, and Go! sends)
   e.preventDefault(); if (!e.repeat) $('form').requestSubmit();
 });
 
@@ -983,8 +1033,10 @@ function renderFolders() {
 function toggleFolders(open, at = folderAt) {
   const m = $('cwdMenu');
   m.hidden = !open; if (!open) return;
-  folderAt = at; renderFolders();
-  const r = at.input.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;   // where there is more room
+  folderAt = at; renderFolders(); placeFolders();
+}
+function placeFolders() {
+  const m = $('cwdMenu'), at = folderAt, r = at.input.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;   // where there is more room
   Object.assign(m.style, { left: `${r.left}px`, width: `${at.button.getBoundingClientRect().right - r.left}px`, bottom: up ? `${innerHeight - r.top + 8}px` : '', top: up ? '' : `${r.bottom + 8}px`, maxHeight: `${Math.min(innerHeight * .6, (up ? r.top : innerHeight - r.bottom) - 16)}px` });
 }
 function folderList(input, button, done) {
@@ -997,7 +1049,6 @@ function folderList(input, button, done) {
 }
 folderList($('cwd'), $('cwdBtn'), () => $('prompt').focus());
 document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes(folderAt.button)) toggleFolders(false); });
-window.addEventListener('resize', () => toggleFolders(false));
 
 // ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
 const NOTE_KEY = 'claudePals.notify';
@@ -1187,14 +1238,17 @@ const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && sele
   fan: (from, items, closed) => {
     const hand = from.id === 'manager';
     return wheel.open({ owner: 'manager', label: 'Manager', fan: true, angles: hand ? [2, 46, 90] : [225, 180, 135], radius: hand ? 142 : 112, items, from: () => from, closed, letter: () => $('prompt').focus(),
-      at: () => { const r = from.getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
+      at: () => { const r = anchor(from).getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
   } });
 new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
-new ResizeObserver(() => {
+const dockWatch = new ResizeObserver(() => dockTop());
+function dockTop() {
   if (wide.on()) return;                                                       // (the wide view goes over everything)
-  document.documentElement.style.setProperty('--dock-top', `${document.querySelector('.dock').offsetHeight + 28}px`);
-}).observe(document.querySelector('.dock'));
+  document.documentElement.style.setProperty('--dock-top', `${Math.round(innerHeight - document.querySelector('.dock').getBoundingClientRect().top) + 12}px`);
+}
+dockWatch.observe(document.querySelector('.dock'));
+setupMenu(); setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); popAgain(); });
 
 async function sayBye(p) {
   try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
@@ -1243,20 +1297,20 @@ function moreItems(p) {
     { icon: '🍰', label: 'Treat 🪙5', act: 'treat', stay: true, off: save.coins < 5 ? `Treats cost 🪙5 and you have 🪙${save.coins}. Finished tasks earn coins.` : '', run: () => giveTreat(p) },
     { icon: '🎩', label: 'Dress up', act: 'dress', run: () => WHEEL.dress(p) },
     { icon: '🏷️', label: 'Rename job', act: 'role', run: () => askRole(p) },
-    { icon: '⌨️', label: 'Terminal', act: 'terminal', off: serverDesktop ? '' : 'The Terminal button works on macOS only.', run: () => WHEEL.terminal(p) },
+    { icon: '⌨️', label: 'Terminal', act: 'terminal', off: AWAY ? 'Terminal opens on your laptop, so you can only do that there.' : serverDesktop ? '' : 'The Terminal button works on macOS only.', run: () => WHEEL.terminal(p) },
     { icon: '👋', label: 'Say bye', act: 'bye', run: () => askBye(p) },
     { icon: '↩️', label: 'Back', act: 'back', key: 8, stay: true, run: () => openWheel(p) },
   ];
 }
 // Around the pal, but always fully on the screen: near an edge (or at its house) the pal's face shows in the middle.
 function wheelAt(p, radius) {
-  const r = stand(p).getBoundingClientRect(), R = radius + 40, c = { x: r.left + r.width / 2, y: p.homed ? r.top + r.height * .4 : r.top + 74 + p.el.offsetHeight / 2 };
+  const r = stand(p).getBoundingClientRect(), R = radius + 40, pet = p.el.getBoundingClientRect(), c = { x: r.left + r.width / 2, y: p.homed ? r.top + r.height * .4 : pet.top + pet.height / 2 };
   const cards = $('askdock'), top = innerWidth <= 900 && cards.children.length ? Math.min(cards.getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 8;   // (a small window: stay clear of a card that needs an answer)
   const x = Math.max(R, Math.min(c.x, innerWidth - R)), y = Math.max(top + R, Math.min(c.y, innerHeight - R - 10));
   return { x, y, away: p.homed || p.wrap.style.visibility === 'hidden' || Math.hypot(x - c.x, y - c.y) > 40 };   // (hidden: the guide, out on its tour)
 }
 function openWheel(p, more = false, { focus = true } = {}) {
-  const radius = innerWidth <= 560 ? 134 : 142;
+  const radius = Math.max(96, Math.min(innerWidth <= 560 ? 134 : 142, (Math.min(innerWidth, innerHeight) - 96) / 2));   // (a phone on its side is low)
   return wheel.open({ owner: p, label: `What to do with ${p.name}`, angles: more ? [0, 60, 120, 180, 240, 315] : RING, radius, items: () => (more ? moreItems(p) : workItems(p)),
     at: () => wheelAt(p, radius), from: () => stand(p), gone: () => pets.get(p.id) !== p, back: more ? () => openWheel(p) : null, letter: () => chatWith(p),
     hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
@@ -1296,7 +1350,6 @@ function askRole(p) {
   openPalMenu(p, `🏷️ ${p.name}'s job`, [row], input); input.select();
 }
 document.addEventListener('click', (e) => { if (menuFor && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
-window.addEventListener('resize', closePalMenu);
 
 setupKeys({
   pals: () => [...pets.values()].filter((p) => !p.kid), stand, selected: () => (selected && !selected.kid ? selected : null), select, wheel, openWheel, openLog, chat: chatWith, manager, wide, isNew: () => mode === 'new',
@@ -1304,6 +1357,7 @@ setupKeys({
     { el: $('groupMenu'), close: () => { toggleGroupMenu(false); groupFrom?.focus({ preventScroll: true }); } },
     { el: $('palMenu'), close: () => { closePalMenu(); menuFrom.focus({ preventScroll: true }); } },
     { el: $('cwdMenu'), close: () => { toggleFolders(false); folderAt.input.focus(); } },
+    { el: $('phoneCard'), close: () => { phoneCard.close(); $('settingsBtn').focus(); } },
     { el: $('settingsMenu'), close: () => { closeSettings(); $('settingsBtn').focus(); } },
     { el: $('newsCard'), close: () => { $('newsBtn').click(); $('newsBtn').focus(); } },
     { el: $('infoCard'), close: () => infoCard.show(false), quiet: true },
@@ -1714,7 +1768,8 @@ const handlers = {
     groups = ev.groups || [];
     if (ev.look) showLook(ev.look);
     setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
-    serverMode = ev.mode; serverDesktop = !!ev.desktop; alertsPref = ev.alerts !== false; renderNotifyBtn();
+    phoneCard.update(ev); claudeLine(ev.claude); if (ev.claude) meetup(ev.claude);
+    serverMode = ev.mode; serverDesktop = !!ev.desktop || AWAY; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
     if (ev.mode === 'readonly') $('prompt').title = 'Read-only mode: pals can look around but not change anything.';
@@ -1803,7 +1858,14 @@ const handlers = {
     settle(); portal.gotTheme(themesHere().find((t) => t.id === ev.id)?.name || 'The theme');
   },
   theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
-  blocked(ev) { news.blocked(ev.why); },
+  blocked(ev) { if (!AWAY) news.blocked(ev.why); },                             // (from outside you can't update at all: see hello)
+  phones(ev) { phoneCard.update(ev, true); },
+  claude(ev) { claudeLine(ev.claude); meetup(ev.claude); },
+  save(ev) {                                                                   // your other page earned or spent something
+    if (ev.page === PAGE) return;
+    clearTimeout(saveTimer); save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+    renderStats(); wheel.refresh(); if (!$('shop').hidden) renderShop();
+  },
   news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },
   groups(ev) {
@@ -1907,23 +1969,39 @@ const handlers = {
   },
 };
 
+const phoneCard = setupPhoneCard({ api, toast, onAdded: (p) => { toast(`🎉 ${p.name} is in!`); if (selected && !selected.kid) floatUp(selected, '📱', 3); } });
+let es = null, lastMsg = 0, sawHb = false, retry = null;                       // sawHb: an older server only sends silent heartbeats, so then there is nothing to watch
+const offline = setupOffline(() => open());
+let refused = '';                                                              // why the code in the link didn't work: only matters when this phone isn't in already
+const pairing = setupPairing({ api, onPaired: () => { known = true; toast('🎉 You are in! Say hi to your pals'); open(); }, onRefused: (why) => { refused = why; known = true; open(); } });
+function open() {
+  es?.close(); clearTimeout(retry); retry = null; lastMsg = Date.now(); live = false;
+  if (!known) return;
+  const mine = es = new EventSource(AWAY ? '/events' : `/events?t=${encodeURIComponent(TOKEN)}`);
+  mine.onmessage = (m) => { lastMsg = Date.now(); live = true; offline(false); try { const ev = JSON.parse(m.data); if (ev.type === 'hb') sawHb = true; handlers[ev.type]?.(ev); renderDock(); } catch (e) { console.error(e); } };
+  // (2: it won't try again by itself. And a stream that was fine a moment ago may have ended because this phone was removed: ask at once)
+  mine.onerror = () => { const was = live; live = false; if (mine === es) { offline(true); if (was || mine.readyState === 2) whyClosed(); } };
+}
+// The server said no, or Tailscale says there is no server: find out which, and either ask for a code or keep trying.
+async function whyClosed() {
+  const status = await api('/api/presence', { focused: false }).then(() => 200, (e) => e.status);
+  if (status === 401) {
+    known = false; offline(false);
+    if (AWAY) pairing.ask(refused); else toast('Open the link printed in your terminal (it has the token).');
+  } else retry ??= setTimeout(open, status === 200 ? 500 : 4000);
+}
 function connect() {
-  if (!TOKEN) { toast('Open the link printed in your terminal (it has the token).'); return; }
-  let es, lastMsg = Date.now(), sawHb = false;   // sawHb: an older server only sends silent heartbeats, so then there is nothing to watch
-  const open = () => {
-    es?.close();
-    lastMsg = Date.now();
-    es = new EventSource(`/events?t=${encodeURIComponent(TOKEN)}`);
-    es.onmessage = (m) => { lastMsg = Date.now(); try { const ev = JSON.parse(m.data); if (ev.type === 'hb') sawHb = true; handlers[ev.type]?.(ev); renderDock(); } catch (e) { console.error(e); } };
-    es.onerror = () => toast('Lost the connection… retrying');
-  };
+  if (AWAY && pairing.fromLink()) known = false;                               // (paired in a moment, then it opens by itself)
+  else if (!known) toast('Open the link printed in your terminal (it has the token).');
   open();
-  // The server sends a heartbeat every 15s. A stream can die without an error (laptop sleep, network switch), and then
+  // The server sends a heartbeat every 15s. A stream can die without an error (laptop or phone sleep, network switch), and then
   // nothing the server does (pals sent home, messages) reaches the page. Silence for 45s → reconnect; the new hello re-syncs everything.
-  const revive = () => { if (sawHb && Date.now() - lastMsg > 45_000) open(); };
-  setInterval(revive, 10_000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
-  window.addEventListener('focus', revive);
+  // Coming back to the page is a good moment to be less patient.
+  const revive = (patience = 45_000) => { if (retry || (sawHb && Date.now() - lastMsg > patience)) open(); };
+  setInterval(() => { if (!retry) revive(); }, 10_000);
+  const back = () => { if (!document.hidden) revive(17_000); };
+  document.addEventListener('visibilitychange', back); window.addEventListener('focus', back);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) open(); });
   window.addEventListener('online', open);
 }
 
@@ -1935,7 +2013,7 @@ setInterval(() => {
 }, 7000);
 
 // Tell the server whether you're looking at this page, so desktop pings only fire when you're not.
-function reportPresence() { if (TOKEN) api('/api/presence', { focused: !document.hidden && document.hasFocus() }).catch(() => {}); }
+function reportPresence() { if (known && live) api('/api/presence', { focused: !document.hidden && document.hasFocus() }).catch(() => {}); }
 for (const ev of ['focus', 'blur']) window.addEventListener(ev, reportPresence);
 document.addEventListener('visibilitychange', reportPresence);
 setInterval(reportPresence, 10_000);

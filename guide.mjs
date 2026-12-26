@@ -3,30 +3,32 @@
 
 // 1. The tour: the guide hops around the page and shows each part (public/tour.js plays it).
 //    at: what to light up (a selector, or nothing) · demo: what happens there (see DEMOS in public/tour.js)
-//    ifShown: skip this stop when its button is hidden (Terminal is macOS only)
+//    ifShown: skip this stop when its button is hidden (the manager is a big hand, or a button in a small window)
 //    type: example messages that are typed in the box, never sent · acts: the poses for the "acts" demo
 export const TOUR = [
   { text: "Hi! I'm your **guide**! 🐾 Every pal in this yard is a real Claude Code session, working in a folder on your computer. Come, I'll show you around!", demo: 'wave' },
-  { at: '#form', text: 'It all starts here. Type a task, press **Go!** and a pal gets to work. You can paste or drop a **screenshot** here too.', demo: 'type', type: ['Fix the login bug', 'Tidy up my downloads folder'] },
+  { at: '#form', text: 'It all starts here. Type a task, press **Go!** and a pal gets to work. You can paste or drop a **screenshot** here too (on a phone, tap **📷**).', demo: 'type', type: ['Fix the login bug', 'Tidy up my downloads folder'] },
   { at: '.dock', text: '**✨ New pal** brings in a fresh pal: pick its folder (**▾** lists the ones you used before), and its look is a surprise. **Ask** keeps talking to the pal you selected, and it remembers the conversation.', demo: 'newPal' },
   { text: 'You can see what a pal is doing by what it holds. **Watch me!**', demo: 'acts', acts: [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching the code'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']] },
   { at: '.tour-dock .askcard', text: 'When a pal needs your OK, a card like this pops up. This one is just for practice: **go on, press a button!**', demo: 'card' },
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and the red **✋ Stop** under a working pal ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
-  { at: '#wideBtn', text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
+  { at: '#wideBtn', ifShown: true, text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
   { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
   { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **blue flag** until you read it: click the **blue number** to go there right away. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#wheel', text: "**🗂️ Group** keeps pals that belong together side by side, and **📣** at the bottom writes to all of them. **🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click on the button under it.", demo: 'wheel' },
   { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first.", demo: 'more' },
-  { text: "Pals with nothing to do take a nap and move into a **little house** on the left. A **mailbox** means there is unread mail. Click the house for the pal's wheel, to read its Log or wake it up. Zzz… oh! I'm awake!", demo: 'nap' },
+  { text: "Pals with nothing to do take a nap and move into a **little house** on the left, or above the message box on a phone. A **mailbox** means there is unread mail. Click the house for the pal's wheel, to read its Log or wake it up. Zzz… oh! I'm awake!", demo: 'nap' },
   { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house and pick **📣 Call** to get it to the yard." },
   { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
+  { at: '#managerBtn', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Tap **👉 Manager** behind our name: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
-  { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy. The **menus** dress up too: the Log, Hire and the others look like the world you are in.' },
+  { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it (on a phone: tap it, then **🌀 Worlds**) to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy. The **menus** dress up too: the Log, Hire and the others look like the world you are in.' },
   { at: '#shop', text: 'The Shop has **🎨 Themes** too. They give your world another look, and the sky follows the time of day. Every world starts with one theme. Click another one to **have a look** before you buy it. Your own themes are free.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
-  { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
+  { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. A **dot** on that button means there is a new **Claude Code**: press **⬆️ Update**, and all your pals use it from their next message. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
+  { at: '#settingsMenu', text: 'Off to the couch? Your pals fit in your **pocket** 📱! Switch on **📱 Phone** behind **⚙️ Settings** and I set up a private way in, for the phones you add yourself. Not for you? Leave it off.', demo: 'settings' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
 
@@ -44,7 +46,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
 - The message box grows while you type. Want more room? The round **⤢** button in it (or **Tab**) opens a **big writing view**. Tab again, Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
-- Paste or drop a screenshot into the box to send a picture along with your message.
+- Paste or drop a screenshot into the box to send a picture along with your message. On a phone or tablet, tap **📷**.
 
 ## 🎡 The wheel
 Click a pal, or its house, and its wheel opens around it. Clockwise from the top:
@@ -134,7 +136,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - If the memory gets completely full during a task, Claude does this by itself.
 
 ## 🏠 Sleeping, houses and saying bye
-- A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left, so the yard has room for pals that are working.
+- A pal that is idle for a while takes a **nap**. After 2 minutes asleep it moves into its **little house** on the left (on a phone: in the row above the message box, swipe to see more), so the yard has room for pals that are working.
 - **😴 Sleep** in its wheel sends a pal to its house right now.
 - Click a napping pal or its house for its wheel: read the **📜 Log** (it keeps napping) or **☀️ Wake up** to continue the work. Sending it a message wakes it up too.
 - **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call** to bring it out, also in the middle of its work.
@@ -157,7 +159,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
 
 ## 🌀 Worlds
-- Click the **Claude Pals** logo: a portal opens to the four worlds. **🐶 The Yard** has cats, dogs, bunnies and bears. **🤖 Robot Arcade** is an old video game. **🌱 Critter Trail** is a path with little creatures. **⬜ Binary** shows only faces, for a calm screen.
+- Click the **Claude Pals** logo: a portal opens to the four worlds. (On a phone, tap the logo and then **🌀 Worlds**.) **🐶 The Yard** has cats, dogs, bunnies and bears. **🤖 Robot Arcade** is an old video game. **🌱 Critter Trail** is a path with little creatures. **⬜ Binary** shows only faces, for a calm screen.
 - Your **first world is free**. When you are new you pick it yourself, and you can look at each one first.
 - The other worlds cost 🪙 coins: the first 100, the next 200, the last 400. **Have a look** shows a world for 30 seconds before you decide. What you bought stays yours.
 - Your pals, their work, your coins and your groups are the same in every world. Only the look changes: the pals, their houses, the manager's hand, the shop, the menus and how messages fly over.
@@ -173,17 +175,27 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - To start one, copy the first theme of a world from the \`themes\` folder of the app: \`meadow.css\`, \`city.css\`, \`islands.css\` or \`paper.css\`. It lists every setting.
 
 ## ⚙️ Settings
-- The **⚙️** button in the top right corner has two switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go).
+- The **⚙️** button in the top right corner (on a phone: behind the logo) has three switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go). The third one, **📱 Phone**, is explained below.
+- **✳️ Claude Code** shows which version your pals use. When there is a newer one, the ⚙️ gets a **dot** and an **⬆️ Update** button shows up here. New pals start with the new version, and the pals you have use it from their next message, with everything they remember. Meanwhile, pals with nothing to do go out for a **promotion**, a **meetup**, or whatever fits your world, and come back with a badge. A pal that is working finishes its task with the old one. (Did you install Claude Code with npm or Homebrew? Then the button only works when nobody is working.)
+
+## 📱 On your phone
+- Open this page on your phone or tablet and carry on with the same pals: give them work, answer their cards, hire, shop and travel. It is off until you want it, and everything else works without it.
+- Switch on **📱 Phone** in **⚙️ Settings**. It goes through **Tailscale**, a private network of your own devices, and sets that up by itself. When it needs you, like to install Tailscale or log in, the window says so and goes on when you are done.
+- Then point the phone's camera at the square, or type the code. A code works once, for 5 minutes.
+- Only phones you added get in, and only with your own Tailscale login. **📱 Your phones** below the switch adds another one, or removes one at once. Switching off **📱 Phone** closes the door for all of them. A phone you don't use for 30 days has to be added again.
+- **By touch:** tap a pal for its wheel, swipe the yard sideways, and tap **Go!** to send (Enter starts a new line). The small **Claude Pals logo** opens your level, happiness and coins, and the buttons for the manager, the Shop, the worlds and the settings. A sign on it means something is waiting in there: **👉** the manager is done, **🎁** a new version, **✳️** a new Claude Code.
+- Is your computer asleep? Then your pals are too, and the phone says so. It connects again by itself, and what you were writing is still there.
+- Alerts, updates and Terminal stay on your computer. The phone itself doesn't get a ping when a pal needs you.
 
 ## 🎁 Updates
 - When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.
 - While a pal is working or answering a \`/btw\` question, or the manager is looking for pals, you can't update: a restart would cut the work short. Point at the grey button to see what it is waiting for.
 - Did you change the app's own files, or are you on another branch than \`main\`? Then it may leave your copy alone and say so. **Do it yourself** in the same card shows the commands.
 - Updated, but still running the old version? Then the sign says **Restart to update**.
-- Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off.
+- Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off, also for Claude Code.
 
 ## 💡 Good to know
-- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\` (and loads its font from Google Fonts). The server checks GitHub for a new version.
+- Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`, or through your own Tailscale network if you use a phone (and loads its font from Google Fonts). The server checks GitHub for a new version.
 - Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\` and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
 

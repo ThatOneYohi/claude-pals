@@ -131,13 +131,13 @@ function others(el) { const r = seed(91), LY = (d, g) => `<svg class="layer move
   el.insertAdjacentHTML('beforeend', `<div class="falling">${Array.from({ length: 34 }, () => `<i style="left:${(r() * 106).toFixed(1)}%;--t:${(8 + r() * 9).toFixed(1)}s;--d:-${(r() * 17).toFixed(1)}s;--x:${(-60 - r() * 160).toFixed(0)}px;--s:${(6 + r() * 7).toFixed(1)}px"></i>`).join('')}</div>`);
 }
 
-// On the Trail every third pal stands on a little hill. It is part of the ground (it lives in .floor), so soil, grass and night always match.
+// On the Trail every third pal stands on a little hill. It is part of the ground (it lives in .floor), so soil, grass and night always match. (z: on a low screen the pals are smaller)
 function layout(scene) {
   const floor = document.querySelector('.trailw .floor'), yard = document.getElementById('yard'), c = SOILS[scene] || SOILS.morning;
   const on = [...yard.querySelectorAll(':scope > .pet-wrap:not(.homed, .leaving)')]; on.forEach((w, i) => w.classList.toggle('onhill', i % 3 === 1)); floor.replaceChildren();
-  const y0 = yard.getBoundingClientRect().top, x0 = yard.getBoundingClientRect().left - yard.scrollLeft, top = floor.getBoundingClientRect().top;
+  const box = yard.getBoundingClientRect(), z = box.width / yard.offsetWidth || 1, y0 = box.top, x0 = box.left - yard.scrollLeft * z, top = floor.getBoundingClientRect().top;
   on.forEach((wrap, i) => { if (i % 3 !== 1) return; const pet = wrap.querySelector(':scope > .pet');
-    const w = wrap.offsetWidth + 84, x = Math.round(x0 + wrap.offsetLeft - 42), up = Math.round(top + 22 - (y0 + wrap.offsetTop + pet.offsetTop + pet.offsetHeight - 16)), g = up + 10, t = 10;   // t: the top of the hill, g: the ground line
+    const w = Math.round(wrap.offsetWidth * z) + 84, x = Math.round(x0 + wrap.offsetLeft * z - 42), up = Math.round(top + 22 - (y0 + (wrap.offsetTop + pet.offsetTop + pet.offsetHeight - 16) * z)), g = up + 10, t = 10;   // t: the top of the hill, g: the ground line
     const side = (k) => `M0 ${g + k}C26 ${g + k} 30 ${t + k} 62 ${t + k}H${w - 62}C${w - 30} ${t + k} ${w - 26} ${g + k} ${w} ${g + k}`, n = Math.round((w - 60) / 34), s = (w - 60) / n, frill = (k, q) => { let o = `L${w} ${g + k}Q${w - 8} ${g + k + 20} ${w - 22} ${g + k + 8}Q${w - 26} ${g + k - 10} ${w - 30} ${t + k + 10}`; for (let j = n; j > 0; j--) o += `Q${30 + s * (j - .5)} ${t + k + (j % 2 ? 26 : 18) + q} ${30 + s * (j - 1)} ${t + k + 4}`; return `${o}Q26 ${g + k - 10} 22 ${g + k + 8}Q8 ${g + k + 20} 0 ${g + k}Z`; };
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), low = g + 74; el.setAttribute('class', 'mound'); el.setAttribute('width', w); el.setAttribute('height', low); el.style.cssText = `left:${x}px;top:${22 - g}px`;
     el.append(...parse(`<path d="M20 ${low}V${g + 14}C32 ${g - 6} 34 ${t + 8} 62 ${t + 8}H${w - 62}C${w - 34} ${t + 8} ${w - 32} ${g - 6} ${w - 20} ${g + 14}V${low}Z" fill="${c.a}"/>
@@ -167,6 +167,8 @@ export default {
   house: (look, kind) => `<svg viewBox="0 0 100 86" class="house-svg">${C_HOUSE[kind]}<circle class="lamp" cx="67.5" cy="${['conklin', 'glimjar'].includes(kind) ? 22 : 31}" r="4" fill="#5a6a72" stroke="${B}" stroke-width="2"/></svg>`,
   shop: C_SHOP, hand: C_HAND, place, sign, layout, send,
   words: { away: '⚔️ On a quest', give: '🏕️ Send on a quest', booked: '🎒 Quest booked', back: "I'm back, one level up! 🌟" },
+  meetup: { icon: '🌟', signs: ['Evolving…', 'At the guild meetup', 'Getting knighted', 'Learning a new spell', 'Training for level 99'],
+    back: ['I evolved! 🌟', 'The guild made me a captain! 🛡️', 'I learned a new spell! ✨', 'Level up! Let us go!'] },
   gone: {
     any: ['Gone hunting', 'Gone grinding', 'Off on a side quest', 'Fighting a boss', 'Restocking potions', 'Selling my loot', 'Looking for a party'],
     morning: ['Climbing the islands'], blossom: ['Collecting petals'], snow: ['Building a snowman', 'Gone sledding'], cave: ['Mining crystals', 'Exploring a dungeon'],
