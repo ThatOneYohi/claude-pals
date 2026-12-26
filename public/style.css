@@ -392,6 +392,8 @@ button { cursor: pointer; }
 
 /* ---------- /btw: a second little head pops up beside the pal ---------- */
 .btws { position: absolute; left: calc(-92px - var(--room, 0px)); top: 30px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
+.btws.right { left: auto; right: calc(-92px - var(--room, 0px)); }
+.yard > .pet-wrap:has(> .btws.right > .btw) { z-index: 5; }   /* (in front of the next pal, which comes later) */
 .btw { position: relative; width: 96px; cursor: pointer; animation: pop .45s cubic-bezier(.3,1.6,.5,1) both; }
 .btw.leaving { animation: leave .4s ease-in both; }
 .btw .pet { border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, var(--panel), var(--chip)); overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,.12); }

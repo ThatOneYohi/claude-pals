@@ -487,6 +487,7 @@ function arrangeYard() {
 const PLACE_H = 432;
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
+  for (const box of document.querySelectorAll('.btws')) placeHeads(box);
   const yard = $('yard'), runs = new Map();
   for (const p of pets.values()) if (!p.kid && !p.homed && p.wrap.parentNode === yard && groupOf(p)) { if (!runs.has(p.group)) runs.set(p.group, []); runs.get(p.group).push(p); }
   for (const [id, f] of yframes) if (!runs.has(id)) { f.remove(); yframes.delete(id); }
@@ -1180,7 +1181,7 @@ $('modeGroup').addEventListener('click', updateSuggest);
 // cards that need an answer, and the information card, stay next to their pal (beside.js)
 const placeCards = setupBeside({
   cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: wheel.owner() === c._beside ? wheel.box : stand(c._beside) })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: wheel.owner() === selected ? wheel.box : stand(selected) }] : [])],
-  pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
+  pals: () => [...[...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el), ...document.querySelectorAll('.btw > .pet, .btwbubble.show')],   // (and the heads of side questions)
 });
 const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
@@ -1701,6 +1702,11 @@ function headOf(p, action = 'idle') {                                          /
   return pet;
 }
 const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
+// They stand on its left. The first pal of a full row has nothing there (the yard ends), so then on its right.
+function placeHeads(box) {
+  const wrap = box.closest('.pet-wrap'), room = parseFloat(wrap?.style.getPropertyValue('--room')) || 0;
+  if (wrap) box.classList.toggle('right', wrap.offsetLeft - room < 126);
+}
 function btwHead(p, id, q) {
   const key = `${p.id}:${id}`;
   if (btwHeads.has(key)) return btwHeads.get(key);
@@ -1717,7 +1723,7 @@ function btwHead(p, id, q) {
   let dots = 0; h.timer = setInterval(() => { words.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
   // the bubble or the head: the log opens at this question, and once it is answered the head is done
   el.addEventListener('click', (e) => { e.stopPropagation(); showBtwInLog(p, h); if (h.text) btwLeave(h); });
-  box.append(el); btwHeads.set(key, h);
+  box.append(el); btwHeads.set(key, h); placeHeads(box);
   return h;
 }
 // Open the pal's log at the side question's answer, or at the question while the answer is still coming.

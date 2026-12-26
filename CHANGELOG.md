@@ -62,7 +62,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
-- With more side questions at once, the bubbles of the `/btw` heads no longer cover the other heads.
+- With more side questions at once, the bubbles of the `/btw` heads no longer cover the other heads. In a full row the first pal's heads stand on its right, where you can see them, and cards that need an answer keep clear of them.
 - A click on a `/btw` head or its bubble always opens the Log at that side question. Before, the head just closed, a click during the wait did nothing, and with a working pal the Log jumped away again.
 - In Binary, the main line always stays in place, also when nobody is there or a pal has many helpers. A pal's own line grows when it comes and shrinks back when it goes, and no longer jumps along with it.
 - In Binary, messages follow the lines: from the manager to a pal it hired, and from pal to pal. The line now reaches the manager and the shop.

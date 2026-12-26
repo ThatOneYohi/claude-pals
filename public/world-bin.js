@@ -37,7 +37,7 @@ function layout() {
   const right = innerWidth - 22, low = innerHeight - 190, shop = innerWidth - 91;
   put(el.firstChild, `M${toManager().join('L')}L${right - 14} ${busY}l14 14V${low}l-14 14H${shop + 14}l-14 14V${innerHeight - 134}`);
   const ends = el.children[1].children; ends[0].setAttribute('cy', innerHeight - 106); ends[1].setAttribute('cx', shop); ends[1].setAttribute('cy', innerHeight - 134);
-  for (const [pet, g] of lines) if (!on.some((p) => p.pet === pet)) { lines.delete(pet); g.classList.add('off'); setTimeout(() => g.remove(), 450); }
+  for (const [pet, g] of lines) if (!on.some((p) => p.pet === pet)) { lines.delete(pet); if (pet.offsetWidth && !pet.closest('.leaving')) g.remove(); else { g.classList.add('off'); setTimeout(() => g.remove(), 450); } }   // (only scrolled away: nothing to see)
   for (const { pet, kids, box } of on) {
     let g = lines.get(pet); if (!g) { [g] = parse('<g class="conn"><path class="tr" pathLength="1"/><path class="live"/><circle r="3.500"/><g class="kidlines"></g></g>'); lines.set(pet, g); el.append(g); }
     const [tr, live, dot, more] = g.children, { x, top } = box, d = `M${x} ${top}V${busY + 14}l${lean(x)} -14`, state = pet.dataset.action, rests = ['idle', 'sleep', 'vacation', 'fresh', 'cheer'].includes(state);
