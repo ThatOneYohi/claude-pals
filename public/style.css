@@ -573,6 +573,7 @@ body { --news: var(--accent-dark); --on-news: #fff; }
 .cwdmenu .gm-row:focus-within { background: var(--chip); }
 .cwdmenu .gm-pick { outline: none; white-space: normal; overflow-wrap: anywhere; }
 .palmenu { width: 210px; }
+.pm-left { margin: 4px 8px 8px; padding-left: 18px; font-size: 13px; line-height: 1.35; max-width: 250px; overflow-wrap: anywhere; }
 .pm-item { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; border-radius: 12px; background: none; padding: 6px 8px; text-align: left; }
 .pm-item:hover, .pm-item:focus-visible { background: var(--chip); }
 .pm-item.danger { background: var(--bad); }

@@ -75,3 +75,8 @@
 /* no room for both the hand and the shop next to the dock: the header gets a Manager button */
 @media (max-width: 1140px) { .manager { display: none; } #managerBtn { display: revert; } }
 @media (prefers-reduced-motion: reduce) { .manager, .manager *, .managerpanel, .managerpanel * { transition: none !important; animation: none !important; } }
+/* the report of the day: big enough to read at a glance, and what needs you stands out */
+.managerpanel .mg-headline { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.mg-part { border-radius: 14px; } .mg-part h4 { margin: 0 0 4px; font-size: 14px; } .mg-part.needs { background: var(--selected); padding: 9px 11px; }
+.mg-part ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.mg-part li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.35; } .mg-part li span { min-width: 0; overflow-wrap: anywhere; } .mg-part li .chip { flex: none; }

@@ -15,13 +15,13 @@ export const TOUR = [
   { at: '#wideBtn', ifShown: true, text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
   { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
   { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **flag** until you read it: **click the pal** to read it, and click again for its wheel. While the Log is open, a click on another pal shows the Log of that pal. My full guide is in here too.', demo: 'log' },
-  { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
+  { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and with **/summarize** the manager tells you in plain words what got done today and what needs you.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#wheel', text: "**🗂️ Group** keeps pals that belong together side by side, and **📣** at the bottom writes to all of them. **🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click on the button under it.", demo: 'wheel' },
-  { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first.", demo: 'more' },
+  { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first, and warns you when the pal **isn't done yet**.", demo: 'more' },
   { text: "Pals with nothing to do take a nap and move into a **little house** on the left, or above the message box on a phone. A **mailbox** means there is unread mail. Click the house for the pal's wheel, to read its Log or wake it up. Zzz… oh! I'm awake!", demo: 'nap' },
   { text: "Pals can **help each other**: tell one to ask another, and a **paper plane** flies over. Type **@** to **tag** a pal or a whole group, so it knows who you mean. Is the other one at home? Then its house **lights up** and it **works from home** (**WFH**). Click the house and pick **📣 Call** to get it to the yard." },
-  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
-  { at: '#managerBtn', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Tap **👉 Manager** behind our name: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
+  { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📋 Summary** for your day in short, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
+  { at: '#managerBtn', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Tap **👉 Manager** behind our name: **🤝 Hire**, **📋 Summary** for your day in short, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
   { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. Your pal stands in there too: point at something and see it on before you buy. How do I look?', demo: 'shop' },
   { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it (on a phone: tap it, then **🌀 Worlds**) to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy. The **menus** dress up too: the Log, Hire and the others look like the world you are in.' },
@@ -105,6 +105,11 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 - **📏 Standards**, also around the hand, is where you write how you expect your pals to behave, sorted by **subject**. **👥 everyone** is for all pals. Add your own, like \`dev\` ("check sources against the standards from X") or \`qa\` ("follow the methodologies in Y"). The manager reads them before every new search and gives each candidate the ones that match its work, with the real tool names. Each card then lists **📏 From your standards**: what the manager says it took, and what it left out. Press **💾 Save** (or ⌘/Ctrl+Enter) for each subject. You get up to 12 subjects of your own, 4,000 characters each.
 - The search itself uses a small amount of your Claude plan. The panel shows how much, at API prices.
 
+### 📋 Today in short
+- Click the hand and pick **📋 Summary**, or type \`/summarize\`. The manager tells you about the day in a few plain sentences, without technical words: **🙋 Needs you** first, then **✅ Done** and **⏳ Still going**. Pals you already said bye to count too.
+- A name behind a line is the pal it is about. Click it to read its Log.
+- Ask as often as you like: it writes a new one (with Haiku, the cheapest model) only when something happened since the last one. Can't it reach Claude? Then you get a simple list.
+
 ## 🪪 Information card
 - Pick **🪪 Card** in a pal's wheel: a card next to it shows its **burn-out** (how full its memory is) and its **salary**: all the tokens it used, and what that would cost at API prices. With a Claude subscription you do not pay that per task.
 - It also shows the model, how many jobs it did and since when it is here. Leave the card open and click another pal to compare.
@@ -126,7 +131,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - \`/mcp\` lists the MCP servers a pal can use.
 - \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
 - \`/manager job\` asks the manager to find someone for a job.
-- \`/explain\` calls me. \`/summarize\` collects what was done today.
+- \`/explain\` calls me. \`/summarize\` asks the manager for **📋 Today in short**.
 
 ## 🏖️ Burn-out and vacations
 - A long conversation fills up a pal's memory. When it is nearly full (70%, see \`PET_TIRED\` below) the pal looks **burnt out** and shows a **🏖️ Give vacation** button.
@@ -141,7 +146,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Click a napping pal or its house for its wheel: read the **📜 Log** (it keeps napping) or **☀️ Wake up** to continue the work. Sending it a message wakes it up too.
 - **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call** to bring it out, also in the middle of its work.
 - A **mailbox** at the house means there are messages you haven't read. Every world has its own: a mailbox on a pole, a little screen, a mushroom or a plugged-in envelope, in the colours of your theme. Click it to read them.
-- **👋 Say bye** (the last one in the wheel, under **🎈 Fun & more**) ends the session and removes the pal for good. It asks first.
+- **👋 Say bye** (the last one in the wheel, under **🎈 Fun & more**) ends the session and removes the pal for good. It asks first, and warns you when the pal **isn't done yet**: it is working, waits for your answer, didn't finish its last task, or its last message mentions work left to do. The check is instant and free. It can miss something, so have a look at the Log when you are not sure.
 - Pals and their chats are saved, so they are still here after a restart.
 
 ## 🗂️ Groups
@@ -189,7 +194,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 🎁 Updates
 - When there is something new, a **🎁 Update available** sign shows up next to the logo. Click it to see what changed. Press **⬆️ Update now** and Claude Pals gets the new version and restarts by itself. The page comes back on its own, and your pals and their chats are kept. Press **🐾 Let the guide tell me** and I walk you through the changes, one short line at a time. The longer version is then in my Log. Nothing updates until you ask.
-- While a pal is working or answering a \`/btw\` question, or the manager is looking for pals, you can't update: a restart would cut the work short. Point at the grey button to see what it is waiting for.
+- While a pal is working or answering a \`/btw\` question, or the manager is looking for pals or writing your summary, you can't update: a restart would cut the work short. Point at the grey button to see what it is waiting for.
 - Did you change the app's own files, or are you on another branch than \`main\`? Then it may leave your copy alone and say so. **Do it yourself** in the same card shows the commands.
 - Updated, but still running the old version? Then the sign says **Restart to update**.
 - Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off, also for Claude Code.

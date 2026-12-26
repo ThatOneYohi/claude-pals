@@ -1,9 +1,11 @@
 // The manager: a pointing hand in the bottom left corner. Give it a job, it looks into it, and up to three pals apply: you hire one. Or a squad does, for a job with big separate parts: you hire them all at once.
+// It also tells you about the day (/summarize): short, in plain words, and what needs you first.
 // You can also write down your standards, by subject (dev, qa…), which it works into the pals they are about.
 import { LOOKS } from './pet.js';
 import { paint } from './worlds.js';
 import { money } from './info.js';
 import { small } from './settings.js';
+import { reportView } from './report.js';
 
 const EXAMPLES = {
   everyone: `For every pal, whatever its job. For example:
@@ -32,9 +34,9 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, folder, folders, hired, fan, groups }) {
+export function setupManager({ api, toast, folder, folders, hired, fan, groups, pal }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
-  let search = null, draft = { task: '', folder: null }, view = 'hire', opener = hand;
+  let search = null, report = null, unseen = false, draft = { task: '', folder: null }, view = 'hire', opener = hand;
   // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
   // Those drafts are kept in the browser, so a reconnect or reload can't lose them.
   const std = { saved: null, drafts: new Map(), subject: 'everyone', max: 0, most: 0, error: '', saving: false, sure: '', sync() {} };
@@ -50,6 +52,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
   const show = (open, what = 'hire') => {
     view = what; panel.hidden = !open; mark();
     if (!open) return;
+    if (view === 'report') unseen = report?.phase === 'busy';
     draw(); [...panel.querySelectorAll('textarea, button')].filter((n) => n.offsetParent).sort((a, b) => (b.tagName === 'TEXTAREA') - (a.tagName === 'TEXTAREA'))[0]?.focus();
     if (view === 'standards') load();
   };
@@ -190,9 +193,12 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
       el('div', { className: 'mg-foot' }, again, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
+  // Every look asks the server: it writes a new one only when something happened since.
+  const askReport = () => api('/api/manager/report', {}).catch((e) => { toast(e.message); if (!report && view === 'report') show(false); });
   const head = (title) => el('div', { className: 'mg-head' }, el('h3', { textContent: title }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' }));
   function draw() {
     if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
+    if (view === 'report') { panel.dataset.phase = view; return panel.replaceChildren(head('📋 Today in short'), ...reportView(report, { again: askReport, pal: (name) => { show(false); pal(name); } })); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
     panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: search?.team ? SQUAD_TITLE : '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
@@ -208,6 +214,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
     const from = opener, hire = () => ({ busy: ['🔭', 'Looking…'], ready: [search?.team ? '🛡️' : '👀', 'See who I found'] }[search?.phase] || ['🤝', 'Hire']);
     mark(fan(from, () => [
       { icon: hire()[0], label: hire()[1], act: 'hire', badge: search?.phase === 'ready' ? search.candidates.length : search?.phase === 'error' ? '!' : '', run: () => show(true) },
+      { icon: '📋', label: 'Summary', act: 'report', badge: unseen && report?.phase === 'ready' ? '!' : '', run: () => { show(true, 'report'); askReport(); } },
       { icon: '📏', label: 'Standards', act: 'standards', badge: std.drafts.size ? '✎' : '', run: () => show(true, 'standards') },
       { icon: '🗂️', label: 'Groups', act: 'groups', run: () => groups(from) },
     ], () => mark()));
@@ -215,9 +222,16 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
   hand.onclick = choose;
   document.getElementById('managerBtn').onclick = choose;
   return {
-    open: () => show(true),
+    open: (what) => show(true, what),
     close: () => { show(false); opener.focus({ preventScroll: true }); },
     unsaved: () => std.drafts.size > 0,
+    tell(r) {                                                                  // the report of today
+      const was = report?.phase, watching = !panel.hidden && view === 'report';
+      if (JSON.stringify(r ?? null) === JSON.stringify(report)) return;
+      report = r ?? null; unseen = !watching && was === 'busy' && report?.phase === 'ready';
+      if (unseen) toast(`📋 Your summary is ready. ${small.matches ? 'Tap the logo, then Manager!' : 'Click the hand!'}`);
+      if (watching) { const had = panel.contains(document.activeElement); draw(); if (had) panel.querySelector('button').focus({ preventScroll: true }); }
+    },
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;
       if (JSON.stringify(s ?? null) === old) return;                           // (a reconnect: keep what you are typing)

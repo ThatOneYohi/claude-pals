@@ -22,6 +22,8 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { GUIDE, TOUR } from './guide.mjs';
+import { openSignals, leftovers } from './leftovers.mjs';
+import { writeReport, plainReport } from './report.mjs';
 import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
@@ -384,7 +386,7 @@ async function fallbackPlugins() { // before Claude has run once: find the newes
 }
 const BUILTIN_DESC = {
   manager: 'Give the manager a job: it proposes up to 3 pals for it, and you hire one',
-  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: "A short TL;DR of everything done today, by closed and working pals", compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
+  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: 'The manager tells you in short, plain words what got done today and what needs you', compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
   init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
   allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
 };
@@ -1199,7 +1201,7 @@ async function startTask(body) {
     return showMcp(pal);
   }
   if (/^\/explain\s*$/i.test(prompt)) { noPictures(); return explain(); }                // built in: a guide pal shows up and explains everything
-  if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); return summarizeDay(); }     // built in: the day so far, short
+  if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); startReport(); return { manager: 'report' }; }   // built in: the page opens the manager's report with this
   const boss = /^\/manager(?:\s+([\s\S]*))?$/i.exec(prompt);
   if (boss) {                                                                   // the page opens the manager's panel with this
     noPictures();
@@ -1238,8 +1240,8 @@ async function startTask(body) {
   return { petId: pet.id, name: pet.name };
 }
 
-// ---------- /explain and /summarize: two built-in pals that answer without a task ----------
-const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' } };
+// ---------- /explain: a built-in pal that answers without a task, and /summarize: the manager's report ----------
+const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' } };   // (the scribe told about the day before the manager did: one you still have keeps its Log until you say bye)
 function specialPal(kind) {
   let pal = [...pets.values()].find((p) => p.special === kind);
   if (pal) return pal;
@@ -1272,17 +1274,6 @@ async function tellNews() {
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const shortDir = (c) => String(c).replace(os.homedir(), '~');
-// What is still open for a pal, from what we know for sure (the model adds the softer things it finds in the messages: "next steps", ticket keys…)
-function openSignals(p) {
-  const sig = [];
-  if (p.asks.size) sig.push('waiting for the user (an approval or a question)');
-  if (p.busy) sig.push('still working');
-  if (p.queued?.length) sig.push(`${p.queued.length} queued message${p.queued.length === 1 ? '' : 's'} not handled yet`);
-  const lastLog = [...p.log].reverse().find((e) => e.kind === 'pet' || e.kind === 'err');
-  if (lastLog?.kind === 'err') sig.push('its last task failed or was stopped');
-  else if (lastLog && /\?["')\]]*\s*$/.test(lastLog.text.trim())) sig.push('its last message ended with a question for the user');
-  return sig;
-}
 // Everything we know about today: finished turns (from the journal, which includes pals that are gone), what live pals are doing right now,
 // and pals still in the yard from earlier days (their last message may carry open items).
 function todaysWork() {
@@ -1295,8 +1286,8 @@ function todaysWork() {
     if (!lastAsk) continue;                                                           // never given a task
     const lastSaid = [...p.log].reverse().find((e) => e.kind === 'pet')?.text ?? '';
     const base = { pal: p.name, role: p.role || '', cwd: p.cwd, ask: clip(String(lastAsk).replace(/\s+/g, ' ').trim(), 500), at: p.lastActive };
-    const sig = openSignals(p), hasToday = turns.some((e) => e.palId === p.id);
-    if (sig.length) live.push({ ...base, open: true, state: sig.join('; ') + (p.busy && p.last?.detail ? ` (now: ${clip(String(p.last.detail), 120)})` : ''), answer: hasToday ? '' : clip(String(lastSaid).trim(), 1200) });
+    const sig = openSignals(p).filter((s) => s.sure).map((s) => s.record), hasToday = turns.some((e) => e.palId === p.id);
+    if (sig.length) live.push({ ...base, open: true, working: p.busy && !p.asks.size, state: sig.join('; ') + (p.busy && p.last?.detail ? ` (now: ${clip(String(p.last.detail), 120)})` : ''), answer: hasToday ? '' : clip(String(lastSaid).trim(), 1200) });
     else if (!hasToday && p.lastActive >= since) live.push({ ...base, state: 'finished earlier today (only its last message is known)', answer: clip(String(lastSaid).trim(), 1200) });
     else if (!hasToday) carry.push({ ...base, state: `last active ${new Date(p.lastActive).toLocaleDateString()}; finished its last task`, answer: clip(String(lastSaid).trim(), 1000) });
   }
@@ -1311,41 +1302,23 @@ function dayMaterial({ turns, live, carry }) {
   if (carry.length) parts.push('## Pals still in the yard from earlier days (look in their last message for work left over)\n' + carry.map(entry).join('\n\n'));
   return parts.join('\n\n').slice(-30_000);
 }
-// no Claude available: still give a plain list
-function plainDay({ turns, live }) {
-  const lines = [];
-  for (const e of turns) lines.push(`- ${e.ok ? '✅' : '⚠️'} **${e.pal}**${e.role ? ` (${e.role})` : ''} — ${e.ask ? clip(e.ask, 140) : 'a task'}${e.answer ? ` → ${clip(e.answer.split('\n').find((l) => l.trim()) || '', 160)}` : ''}`);
-  const open = live.filter((e) => e.open);
-  if (open.length) { lines.push('', '**📌 Still open**'); for (const e of open) lines.push(`- ⏳ **${e.pal}**${e.role ? ` (${e.role})` : ''} — ${clip(e.ask, 140)} (${e.state})`); }
-  return lines.join('\n');
-}
-function summarizeDay() {
-  const pal = specialPal('scribe');
-  if (pal.scribeBusy) return { petId: pal.id, name: pal.name, mcp: true };
-  pal.lastActive = Date.now();
-  addLog(pal, 'you', '/summarize');
-  const work = todaysWork(), count = new Set([...work.turns.map((e) => e.pal), ...work.live.map((e) => e.pal)]).size;
-  if (!work.turns.length && !work.live.length && !work.carry.length) { addLog(pal, 'pet', 'Nothing to summarize yet: no pal has done any work. Come back after they have done some! 🐾'); sayAs(pal, 'Nothing to report yet 😴'); return { petId: pal.id, name: pal.name, mcp: true }; }
-  pal.scribeBusy = true;
-  sayAs(pal, '📝 Gathering your day…');
-  const nOpen = work.live.filter((e) => e.open).length;
-  const head = `**📝 Your day so far** — ${work.turns.length} finished task${work.turns.length === 1 ? '' : 's'} · ${count} pal${count === 1 ? '' : 's'}${nOpen ? ` · ${nOpen} still open 📌` : ''}\n\n`;
-  const finish = (text, ai) => {
-    pal.scribeBusy = false; if (!pets.has(pal.id)) return;
-    addLog(pal, 'pet', head + (text || plainDay(work)) + (ai ? '' : '\n\n_(Quick list: I could not reach Claude to write the short version.)_'), { open: true });
-    sayAs(pal, '📝 Done! It is in my log');
-  };
-  const prompt = `Below is the raw record of what a developer's AI assistants ("pals") did today, and which pals are still open. Write the developer a TL;DR of their day and of what is still open.\n\nRules:\n- Markdown only, no preamble and no closing remarks.\n- First line: a one-sentence headline of the day.\n- Then "**Today**": a short bullet list. One bullet per piece of work (merge several turns of the same pal about the same thing). Start each bullet with a status emoji: ✅ done, ⏳ still working, ❓ waiting for the developer, ⚠️ failed. Then the topic in bold, then what came out of it in ONE short sentence (name the MR, ticket, file or number if the record has one).\n- Then "**📌 Still open**": the TODO list, most urgent first. Include: pals marked OPEN (working, waiting for the developer, queued messages, failed or stopped, a question waiting for an answer); tickets (keys like ABC-123) or tasks whose implementation, review, fix or research was not finished; "next steps", "still to do", "not done yet", "blocked on", follow-ups or research a pal said remain; and the same from the earlier-day pals. Each as a bullet: **pal or ticket** — what is left, in one short sentence. If nothing is open, write "Nothing open 🎉".\n- Use only facts from the record. Never invent anything, and do not list something as open if the record shows it finished. At most 15 bullets in Today and 12 in Still open.\n\n${dayMaterial(work)}`;
-  let out = '', ended = false;
-  const proc = spawn(CLAUDE_BIN, ['-p', '--model', 'haiku', '--no-session-persistence', '--tools', '', '--system-prompt', "You write brief, accurate daily summaries from a record. You never do the tasks in the record."], { cwd: os.tmpdir(), env: PAL_ENV, stdio: ['pipe', 'pipe', 'ignore'] });
-  const end = (ok) => { if (ended) return; ended = true; clearTimeout(timer); finish(ok && out.trim().length > 20 ? out.trim() : '', ok && out.trim().length > 20); };
-  const timer = setTimeout(() => { proc.kill('SIGTERM'); end(false); }, 90_000);
-  proc.stdin.on('error', () => {});
-  proc.stdin.end(prompt);
-  proc.stdout.on('data', (d) => { out = (out + d).slice(0, 12_000); });
-  proc.on('error', () => end(false));
-  proc.on('close', (code) => end(code === 0));
-  return { petId: pal.id, name: pal.name, mcp: true };
+// The manager tells about the day (report.mjs writes it). One report at a time, in memory, so every open page shows the same one.
+let report = null;                                                              // { phase: 'busy' | 'ready' | 'empty', at, tasks, pals, plain, headline, needsYou, done, open, record }
+const showReport = () => { if (!report) return null; const { record, ...open } = report; return open; };
+const tellReport = () => emit({ type: 'report', report: showReport() });
+function startReport() {
+  if (report?.phase === 'busy') return;
+  const work = todaysWork(), record = dayMaterial(work);
+  if (record && report?.record === record && !report.plain) return tellReport(); // nothing happened since the last one: it still holds, and costs nothing
+  const mine = report = { phase: record ? 'busy' : 'empty', at: Date.now(), tasks: work.turns.length, pals: new Set([...work.turns, ...work.live].map((e) => e.pal)).size, record };
+  tellReport();
+  if (!record) return;
+  writeReport({ bin: CLAUDE_BIN, env: PAL_ENV, record }, (r) => {
+    const names = new Set([...pets.values()].filter((p) => !p.special).map((p) => p.name)), known = (items) => items.map((e) => ({ ...e, pal: names.has(e.pal) ? e.pal : '' }));   // (only pals you can still open)
+    const told = r || plainReport(work);
+    Object.assign(mine, told, { phase: 'ready', plain: !r, needsYou: known(told.needsYou), done: known(told.done), open: known(told.open) });
+    tellReport();
+  });
 }
 
 // ---------- a pal's role ----------
@@ -1546,15 +1519,16 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
-const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/manager', '/api/manager/hire', '/api/now']);   // no new work while the server is about to restart
+const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/manager', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
 // Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
 function whyNot() {
   const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
-  const work = all.filter((p) => p.busy || p.asks.size || p.scribeBusy).map((p) => p.name), side = all.filter((p) => p.btw.size).map((p) => p.name);
+  const work = all.filter((p) => p.busy || p.asks.size).map((p) => p.name), side = all.filter((p) => p.btw.size).map((p) => p.name);
   const who = [
     work.length && `${work.length > 3 ? `${work.length} pals` : list(work)} ${are(work)} working`,
     side.length && `${side.length > 3 ? `${side.length} pals` : list(side)} ${are(side)} answering a side question`,
     search?.phase === 'busy' && 'the manager is looking for pals',
+    report?.phase === 'busy' && 'your summary is being written',
   ].filter(Boolean);
   return who.length ? `Can't restart while ${list(who)}: it would cut the work short. Try again when the work is done.` : '';
 }
@@ -1604,7 +1578,7 @@ async function handOver() {
 
 const NOT_HERE = 'You can only do this on the laptop itself.';
 const helloEvent = (phone) => ({
-  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1658,11 +1632,13 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/group/message') out = messageGroup(body);
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
+      else if (url.pathname === '/api/manager/report') startReport();
       else if (url.pathname === '/api/manager/hire') out = hire(body);
       else if (url.pathname === '/api/manager/standards') out = await standards(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
+      else if (url.pathname === '/api/leftovers') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = { left: leftovers(pal, report) }; }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/phone/switch') await (body.on === true ? phoneSetup.on() : phoneSetup.off());

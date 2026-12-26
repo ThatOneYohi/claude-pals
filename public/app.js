@@ -933,7 +933,7 @@ async function send(now = false, asNew = false) {                               
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     clearDraft(from);                                                          // (you may be typing to another pal by now)
     buzz(); if (touch.matches) $('prompt').blur();                             // (the keyboard makes room, so you see it start)
-    if (r.manager) { manager.open(); $('nowBtn').disabled = false; renderDock(); return; }   // /manager
+    if (r.manager) { manager.open(r.manager === 'report' ? 'report' : 'hire'); $('nowBtn').disabled = false; renderDock(); return; }   // /manager and /summarize
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
     else if (r.tour) playTour(r);   // /explain: the guide shows you around the page
@@ -1238,11 +1238,12 @@ const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && sele
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
+  pal: (name) => { const p = [...pets.values()].find((q) => !q.kid && q.name === name); if (p) { select(p); setMode('continue'); openLog(); } else toast(`${name} is not here any more`); },   // from the report to who it is about
   // its wheel is a fan: around the hand in the corner, or under its button in a small window
   fan: (from, items, closed) => {
     const hand = from.id === 'manager';
-    return wheel.open({ owner: 'manager', label: 'Manager', fan: true, angles: hand ? [2, 46, 90] : [225, 180, 135], radius: hand ? 142 : 112, items, from: () => from, closed, letter: () => $('prompt').focus(),
-      at: () => { const r = anchor(from).getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(120, Math.min(r.left + r.width / 2, innerWidth - 125)), y: r.top + r.height / 2 }; } });
+    return wheel.open({ owner: 'manager', label: 'Manager', fan: true, angles: hand ? [0, 32, 64, 96] : [240, 200, 160, 120], radius: hand ? 168 : 112, items, from: () => from, closed, letter: () => $('prompt').focus(),
+      at: () => { const r = anchor(from).getBoundingClientRect(); return hand ? { x: r.left + 62, y: r.top + r.height * .55 } : { x: Math.max(135, Math.min(r.left + r.width / 2, innerWidth - 135)), y: r.top + r.height / 2 }; } });
   } });
 new MutationObserver(() => { document.body.classList.toggle('has-asks', $('askdock').children.length > 0); placeCards(); }).observe($('askdock'), { childList: true });
 // the side panels stop above the dock however tall it gets (the pals stay put: .yard has a fixed bottom in style.css)
@@ -1349,10 +1350,13 @@ function menuItem(icon, label, note, onclick) {
   const t = document.createElement('span'); t.append(Object.assign(document.createElement('b'), { textContent: label }), Object.assign(document.createElement('small'), { textContent: note }));
   b.append(Object.assign(document.createElement('i'), { textContent: icon }), t); return b;
 }
-function askBye(p) {                                                           // a pal (and its chat log) is never lost by accident: staying comes first
-  const stay = menuItem('💛', `${p.name} stays`, 'Nothing changes', () => { closePalMenu(); stand(p).focus({ preventScroll: true }); });
+async function askBye(p) {                                                           // a pal (and its chat log) is never lost by accident: staying comes first
+  let left = []; try { left = (await api('/api/leftovers', { petId: p.id })).left; } catch {}   // (free: the server just looks at what it knows)
+  if (pets.get(p.id) !== p) return;
+  const stay = menuItem('💛', `${p.name} stays`, left.length ? 'Let it finish first' : 'Nothing changes', () => { closePalMenu(); stand(p).focus({ preventScroll: true }); });
   const bye = menuItem('👋', 'Bye for good', 'Ends its session, it can not come back', () => { closePalMenu(); sayBye(p); }); bye.classList.add('danger');
-  openPalMenu(p, `Say bye to ${p.name}?`, [stay, bye], stay);
+  const open = left.length && Object.assign(document.createElement('ul'), { className: 'pm-left' }); if (open) open.append(...left.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  openPalMenu(p, left.length ? `Wait, ${p.name} isn't done yet!` : `Say bye to ${p.name}?`, [open, stay, bye].filter(Boolean), stay);
 }
 function askRole(p) {
   const input = Object.assign(document.createElement('input'), { className: 'gm-input', value: p.role, maxLength: 40, placeholder: 'What is this pal responsible for?', ariaLabel: 'Job' });
@@ -1648,7 +1652,7 @@ function entryNode(p, en) {
     pre.append(b);
   }
   const actions = Object.assign(document.createElement('div'), { className: 'entry-actions' });
-  if (en.open) expanded.add(en);                               // (the tour and the day's summary open in full)
+  if (en.open) expanded.add(en);                               // (the tour opens in full)
   if (en.text.length > LONG_MESSAGE) {
     d.classList.toggle('collapsed', !expanded.has(en));
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'entry-btn', textContent: expanded.has(en) ? 'Show less ▴' : 'Read more ▾' });
@@ -1854,7 +1858,7 @@ const handlers = {
     if (ev.save) { save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     else persist(); // the server has no save yet: upload what this browser has
 
-    manager.update(ev.manager);
+    manager.update(ev.manager); manager.tell(ev.report);
     const ids = new Set(ev.pets.map((p) => p.id));
     for (const p of [...pets.values()]) if (!p.kid && !ids.has(p.id)) removePet(p);
     const now = Date.now();
@@ -1987,6 +1991,7 @@ const handlers = {
     setAction(a, ev.action, ev.detail);
   },
   manager(ev) { manager.update(ev.search); },
+  report(ev) { manager.tell(ev.report); },
   hired(ev) { const p = owner(ev); if (p) setTimeout(() => sendMail({ el: $('manager') }, { el: p.el, pet: p.el }), 350 + (ev.nth || 0) * 300); },
   start(ev) {                                                                  // it got to work without you: another pal wrote, or a message was waiting
     const p = owner(ev); if (!p) return;
