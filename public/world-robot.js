@@ -106,6 +106,8 @@ export default {
   style: 'robot', skin: robot, helper: ['top', 'propeller'],                   // an agent wears this item
   house: (look) => rHouse(look.species), shop: R_SHOP, hand: R_HAND, place, sign, send,
   words: { away: '🔧 In the workshop', give: '🔧 Send for a service', booked: '🔧 Service booked', back: 'Fresh oil, shiny bolts. I feel brand new!' },
+  meetup: { icon: '⬆️', signs: ['Getting an upgrade', 'At the robot expo', 'Installing new chips', 'Loading the next level', 'In the upgrade bay'],
+    back: ['LEVEL UP! New chips installed.', 'Upgrade complete. Beep boop!', 'My new firmware feels fast!', '+1 INTELLIGENCE'] },
   gone: {
     any: ['Gone for an oil change', 'Gone to get waxed', 'Charging batteries', 'Getting new bolts', 'In for a tune-up', 'Clearing my cache', 'Getting a firmware update'],
     city: ['Stuck in sky traffic'], space: ['Out on a moonwalk', 'Refuelling the rocket'], lava: ['Storming the castle', 'Cooling my circuits'], green: ['Rebooting, hold on', 'Following the cursor'],

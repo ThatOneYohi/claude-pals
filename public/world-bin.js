@@ -47,6 +47,8 @@ export default {
   style: 'chip', whole: chipSVG,                                               // no arms, no props: a drawing of its own
   house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, plain: true,   // plain: no emoji
   words: { away: 'Compacting', give: 'Compact', booked: 'Compact booked', back: "I'm back, with plenty of free memory." },
+  meetup: { icon: '+1', signs: ['Recompiling', 'At a tech talk', 'Merging upgrades', 'Getting more bits', 'Shipping version n+1'],
+    back: ['Rebuilt. 0 errors, 0 warnings.', 'Now with more bits.', 'n = n + 1', 'Promoted to 64 bit.'] },
   gone: { any: ['Defragmenting', 'Zipping files', 'Flushing the cache', 'Swapping to disk', 'Counting to 1', 'Rounding down', 'Taking out the trash', 'Garbage collecting'] },
   trip: ({ dir, far, ghost }) => {                                        // shrinks to one bit and leaves along its trace
     const up = busY - chipBox(ghost).y, at = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`; ghost.style.transformOrigin = '50% 68%';

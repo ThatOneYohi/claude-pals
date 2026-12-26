@@ -176,7 +176,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## ⚙️ Settings
 - The **⚙️** button in the top right corner has three switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go). The third one, **📱 Phone**, is explained below.
-- **✳️ Claude Code** shows which version your pals use. When there is a newer one, the ⚙️ gets a **dot** and an **⬆️ Update** button shows up here. New pals start with the new version, and the pals you have use it from their next message, with everything they remember. A pal that is working finishes its task with the old one. (Did you install Claude Code with npm or Homebrew? Then the button only works when nobody is working.)
+- **✳️ Claude Code** shows which version your pals use. When there is a newer one, the ⚙️ gets a **dot** and an **⬆️ Update** button shows up here. New pals start with the new version, and the pals you have use it from their next message, with everything they remember. Meanwhile, pals with nothing to do go out for a **promotion**, a **meetup**, or whatever fits your world, and come back with a badge. A pal that is working finishes its task with the old one. (Did you install Claude Code with npm or Homebrew? Then the button only works when nobody is working.)
 
 ## 📱 On your phone
 - Open this page on your phone or tablet and carry on with the same pals: give them work, answer their cards, hire, shop and travel. It is off until you want it, and everything else works without it.

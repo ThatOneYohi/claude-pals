@@ -167,6 +167,8 @@ export default {
   house: (look, kind) => `<svg viewBox="0 0 100 86" class="house-svg">${C_HOUSE[kind]}<circle class="lamp" cx="67.5" cy="${['conklin', 'glimjar'].includes(kind) ? 22 : 31}" r="4" fill="#5a6a72" stroke="${B}" stroke-width="2"/></svg>`,
   shop: C_SHOP, hand: C_HAND, place, sign, layout, send,
   words: { away: '⚔️ On a quest', give: '🏕️ Send on a quest', booked: '🎒 Quest booked', back: "I'm back, one level up! 🌟" },
+  meetup: { icon: '🌟', signs: ['Evolving…', 'At the guild meetup', 'Getting knighted', 'Learning a new spell', 'Training for level 99'],
+    back: ['I evolved! 🌟', 'The guild made me a captain! 🛡️', 'I learned a new spell! ✨', 'Level up! Let us go!'] },
   gone: {
     any: ['Gone hunting', 'Gone grinding', 'Off on a side quest', 'Fighting a boss', 'Restocking potions', 'Selling my loot', 'Looking for a party'],
     morning: ['Climbing the islands'], blossom: ['Collecting petals'], snow: ['Building a snowman', 'Gone sledding'], cave: ['Mining crystals', 'Exploring a dungeon'],

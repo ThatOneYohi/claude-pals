@@ -180,6 +180,8 @@ export default {
   extra: { look: '<g class="shut"><path d="M56 96Q70 108 84 96M116 96Q130 108 144 96" fill="none" stroke="#4a3347" stroke-width="4.6" stroke-linecap="round"/></g>' },   // closed eyes that look asleep, not squashed
   house: (look) => HOUSES[look.species] || HOUSES.cat, shop: SHOP, hand: HAND, place, sign,
   words: { away: '🏖️ On vacation', give: '🏖️ Give vacation', booked: '🧳 Vacation booked', back: "I'm back, and I feel brand new! 🌴" },
+  meetup: { icon: '🎓', signs: ['Off to a meetup', 'Getting a promotion', 'At a workshop', 'Back to school', 'Learning new tricks'],
+    back: ['I got promoted! 🎓', 'What a meetup! I learned so much.', 'New tricks, same me! 🐾', 'They gave me a diploma! 📜'] },
   gone: {
     any: ['Off on vacation', 'Gone fishing', 'Out for a walk', 'Getting ice cream', 'Chasing butterflies', 'Having a picnic'],
     meadow: ['Flying a kite'], night: ['Dancing with mushrooms', 'Counting stars'], beach: ['Gone surfing', 'Building a sandcastle'], autumn: ['Jumping in leaves', 'Picking apples'],

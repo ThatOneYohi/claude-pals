@@ -97,6 +97,8 @@
 .pet-wrap:hover .gone svg { transform: rotate(-1.5deg); transform-origin: 50% 96%; }
 .pet-wrap.out { --pad: #46568f; }
 .pet-wrap:has(> .pet[data-action="fresh"]) { --pad: #7ff0ff; }
+.pet[data-promo] { position: relative; } .pet[data-promo]::after { content: attr(data-promo); position: absolute; right: 8%; top: 44%; min-width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; padding: 0 4px; border-radius: 17px; border: 3px solid var(--panel); background: #ffd23f; color: #23202e; font: 700 16px/1 var(--font); box-shadow: 0 2px 6px var(--shadow); animation: pop .5s cubic-bezier(.3,1.7,.5,1); }
+[data-world="robot"] .pet[data-promo]::after { border-radius: 0; background: #39ff6a; } [data-world="bin"] .pet[data-promo]::after { border-radius: 6px; background: var(--panel); border: 1.5px solid var(--line); color: inherit; box-shadow: none; }
 .ghost { position: fixed; z-index: 3; pointer-events: none; }
 .ghost .jet { position: absolute; left: 27%; width: 46%; top: 95%; animation: call8 .16s steps(1) infinite; }
 .ghost .case { position: absolute; right: -6%; bottom: 2%; width: 32%; }

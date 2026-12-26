@@ -1,8 +1,9 @@
 // A pal that sums up its memory (/compact) is not on the page: it leaves in the way of its world, and a sign keeps its spot.
+// While Claude Code gets an update, pals with nothing to do go out for that in the same way (kind: 'meetup').
 import { world, sceneId, calm, paint } from './worlds.js';
 import { parse } from './drawing.js';
 
-const out = new Map();                                                         // pal -> { line, ghost }
+const out = new Map();                                                         // pal -> { line, ghost, kind }
 export const isAway = (p) => out.has(p);
 const side = (p) => { const r = p.el.getBoundingClientRect(); return r.left + r.width / 2 < innerWidth / 2 + 20 ? -1 : 1; };   // the nearest edge
 // Jumps along the ground: how far, how long and how high one jump is, and how much it leans
@@ -10,12 +11,12 @@ function hops(dir, far, long, high, lean) {
   const n = Math.max(3, Math.round(far / long));
   return Array.from({ length: n * 4 + 1 }, (_, i) => { const t = i / (n * 4), a = Math.sin(t * n * Math.PI), k = Math.abs(a); return { transform: `translate(${dir * far * t}px, ${-k * high}px) rotate(${lean ? dir * k * lean : a * 5}deg)` }; });
 }
-export const lineFor = (used = []) => { const { gone } = world(), all = [...(gone[sceneId()] || []), ...gone.any], free = all.filter((l) => !used.includes(l)), pool = free.length ? free : all; return pool[Math.floor(Math.random() * pool.length)]; };
+export const lineFor = (used = [], kind = '') => { const { gone, meetup } = world(), all = kind ? meetup.signs : [...(gone[sceneId()] || []), ...gone.any], free = all.filter((l) => !used.includes(l)), pool = free.length ? free : all; return pool[Math.floor(Math.random() * pool.length)]; };
 
 function putSign(p) {
   p.wrap.querySelector('.gone')?.remove();
-  const me = out.get(p); me.line = lineFor([...out.values()].map((o) => o.line));
-  const g = Object.assign(document.createElement('div'), { className: 'gone', innerHTML: '<svg viewBox="0 -30 200 270" aria-hidden="true"></svg><p><b></b><small>back soon!</small></p>', title: `${p.name} is summing up its conversation (/compact) to make room.` });
+  const me = out.get(p); me.line = lineFor([...out.values()].map((o) => o.line), me.kind);
+  const g = Object.assign(document.createElement('div'), { className: 'gone', innerHTML: '<svg viewBox="0 -30 200 270" aria-hidden="true"></svg><p><b></b><small>back soon!</small></p>', title: me.kind ? `${p.name} is back as soon as the new Claude Code is here.` : `${p.name} is summing up its conversation (/compact) to make room.` });
   g.querySelector('svg').append(...parse(world().sign(side(p)))); g.querySelector('b').textContent = me.line; p.el.after(g);
 }
 async function film(p, back) {                                                 // coming back is the same film, backwards
@@ -29,9 +30,9 @@ async function film(p, back) {                                                 /
   ghost.remove(); if (me.ghost !== ghost) return false;
   me.ghost = null; return true;
 }
-export function leave(p) {
-  if (p.wrap.querySelector('.gone')) return;
-  out.get(p)?.ghost?.remove(); out.set(p, { line: '', ghost: null }); putSign(p); film(p, false); p.wrap.classList.add('out');
+export function leave(p, kind = '') {
+  const gone = !!p.wrap.querySelector('.gone'); if (gone && out.get(p)?.kind === kind) return;
+  out.get(p)?.ghost?.remove(); out.set(p, { line: '', ghost: null, kind }); putSign(p); if (!gone) film(p, false); p.wrap.classList.add('out');
 }
 export async function comeBack(p) {
   if (!out.has(p)) return;

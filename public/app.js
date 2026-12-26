@@ -344,6 +344,35 @@ function leaveForVacation(p) {
   setAction(p, 'vacation');
   if (!p.homed) leave(p);                                                      // (from its house nobody sees it go)
 }
+// Claude Code gets an update: pals with nothing to do go to a meetup, or whatever their world has for that, and come back promoted.
+// Who is working just works on, and who is needed comes back at once (setAction).
+let party = null;
+function meetup({ updating, version }) {
+  const all = () => [...pets.values()].filter((p) => !p.kid);
+  if (updating && !party) {
+    const cheer = () => { for (const p of all()) if (p.homed) floatUp(p, world().meetup.icon); };   // (from the houses you only see that something is going on)
+    party = { version, since: Date.now(), timer: setInterval(cheer, 2500) }; cheer();
+    for (const p of all()) if (!p.busy && !p.homed && ['idle', 'sleep', 'done'].includes(p.action) && p.wrap.style.visibility !== 'hidden') {   // (hidden: the guide, on its tour)
+      clearTimeout(p.sleepTimer); clearTimeout(p.homeTimer); p.bubble.classList.remove('show'); p.meetup = true; leave(p, 'meetup');
+    }
+  } else if (!updating && party) {
+    const { version: old, since, timer } = party; party = null; clearInterval(timer);
+    setTimeout(() => {                                                         // (stay away long enough to read the signs)
+      const { icon, back } = world().meetup, fresh = version !== old;
+      all().forEach((p, i) => {
+        const was = p.meetup; p.meetup = false;
+        Promise.resolve(was && comeBack(p)).then(() => {
+          if (was && !p.busy) setAction(p, 'idle');
+          if (fresh) promote(p, icon); if (was && fresh && !p.busy) say(p, back[i % back.length], 9000);
+        });
+      });
+    }, Math.max(0, 4500 - (Date.now() - since)));
+  }
+}
+function promote(p, icon) {                                                    // a little badge, for a minute
+  clearTimeout(p.promoTimer); p.el.dataset.promo = icon; floatUp(p, icon, 3); if (!p.homed && !p.busy) hop(p, 26);
+  p.promoTimer = setTimeout(() => { delete p.el.dataset.promo; }, 60_000);
+}
 function glow(p) {                                                             // the holiday glow (sparkles and a flower garland) lasts a little while
   clearTimeout(p.glowTimer);
   p.el.toggleAttribute('data-fresh', true); floatUp(p, '✨', 4);
@@ -354,7 +383,7 @@ function removePet(p) {
   if (menuFor === p) closePalMenu();
   if (groupFor === p) toggleGroupMenu(false);
   for (const h of [...btwHeads.values()]) if (h.pal === p) { clearInterval(h.timer); clearTimeout(h.leave); btwHeads.delete(h.key); }
-  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer);
+  clearTimeout(p.sleepTimer); clearTimeout(p.bubbleTimer); clearTimeout(p.oopsTimer); clearTimeout(p.homeTimer); clearTimeout(p.glowTimer); clearTimeout(p.promoTimer);
   p.house?.remove(); p.house = null; keepHome(p, false); layoutHomes(); forget(p);
   for (const k of [...pets.values()].filter((q) => q.parent === p)) pets.delete(k.id);
   p.wrap.classList.add('leaving');
@@ -381,6 +410,7 @@ function setAction(p, action, detail = '') {
   clearTimeout(p.oopsTimer);
   if (p.action !== action || p.detail !== detail) p.stepAt = Date.now();
   if (p.action === 'vacation' && action !== 'vacation') comeBack(p);
+  if (p.meetup && !['idle', 'sleep', 'vacation'].includes(action)) { p.meetup = false; comeBack(p); }   // (you need it: it hurries back)
   p.action = action; p.detail = detail;
   p.el.dataset.action = action;
   showStatus(p);
@@ -639,7 +669,7 @@ setupWorlds(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
-const claudeLine = setupClaude({ api, toast, happy: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '✨', 2); } });
+const claudeLine = setupClaude({ api, toast });
 const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
 const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save, page: PAGE }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
@@ -1732,7 +1762,7 @@ const handlers = {
     groups = ev.groups || [];
     if (ev.look) showLook(ev.look);
     setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
-    phoneCard.update(ev); claudeLine(ev.claude);
+    phoneCard.update(ev); claudeLine(ev.claude); if (ev.claude) meetup(ev.claude);
     serverMode = ev.mode; serverDesktop = !!ev.desktop || AWAY; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
     $('cwd').placeholder = `${ev.cwd.replace(/^\/Users\/[^/]+/, '~')} (default)`; setFolders(ev.folders);
@@ -1824,7 +1854,7 @@ const handlers = {
   theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { if (!AWAY) news.blocked(ev.why); },                             // (from outside you can't update at all: see hello)
   phones(ev) { phoneCard.update(ev, true); },
-  claude(ev) { claudeLine(ev.claude); },
+  claude(ev) { claudeLine(ev.claude); meetup(ev.claude); },
   save(ev) {                                                                   // your other page earned or spent something
     if (ev.page === PAGE) return;
     clearTimeout(saveTimer); save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
