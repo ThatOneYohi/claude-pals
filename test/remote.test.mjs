@@ -14,14 +14,14 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = 'my-mac.tail1234.ts.net', ORIGIN = `https://${HOST}`, ME = 'you@example.com';
 const via = (more = {}) => ({ host: HOST, origin: ORIGIN, 'x-forwarded-host': HOST, 'x-forwarded-proto': 'https', 'x-forwarded-for': '100.64.0.2', 'tailscale-user-login': ME, 'user-agent': 'Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36', ...more });
 
-async function yard(t, env = {}) {
+async function yard(t, on = null, env = {}) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'pals-test-')), bin = path.join(home, 'claude.cjs');
   // This Claude answers with what it finds in its environment
   writeFileSync(bin, `#!${process.execPath}\nconst out = (o) => console.log(JSON.stringify({ session_id: 's1', ...o }));\nif (!process.argv.includes('stream-json')) { console.log('A job'); process.exit(0); }\nrequire('readline').createInterface({ input: process.stdin }).on('line', (l) => { out({ type: 'user', isReplay: true, message: JSON.parse(l).message }); const text = 'token:' + (process.env.PET_TOKEN || 'none'); out({ type: 'assistant', message: { content: [{ type: 'text', text }] } }); out({ type: 'result', is_error: false, result: text }); }).on('close', () => process.exit(0));\n`, { mode: 0o755 });
   const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
   let server, said = '';
   const start = async (more = {}) => {
-    server = spawn(process.execPath, ['server.mjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PALS_NO_UPDATE_CHECK: '1', PORT: port, PET_TOKEN: 'secret', PET_CWD: home, PALS_HOME: home, CLAUDE_BIN: bin, PALS_NOTIFY_DRYRUN: '1', PALS_REMOTE: '', PALS_REMOTE_USER: '', ...env, ...more } });
+    server = spawn(process.execPath, ['server.mjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PALS_NO_UPDATE_CHECK: '1', PORT: port, PET_TOKEN: 'secret', PET_CWD: home, PALS_HOME: home, CLAUDE_BIN: bin, PALS_NOTIFY_DRYRUN: '1', PALS_TAILSCALE: path.join(home, 'tailscale'), ...env, ...more } });
     await new Promise((r) => server.stdout.on('data', (d) => { said += d; if (said.includes('Open:')) r(); }));
   };
   const stop = async () => { const gone = new Promise((r) => server.once('close', r)); server.kill(); await gone; said = ''; };
@@ -38,10 +38,11 @@ async function yard(t, env = {}) {
   const phone = (url, body = {}, more = {}) => ask('POST', url, via(more), body);
   const hello = async (headers) => { const r = await ask('GET', '/events', headers); r.res.destroy(); return r.status === 200 ? { ...JSON.parse(r.text.split('\n\n')[0].slice(6)), cookie: r.headers['set-cookie'] } : r.status; };
   const pair = async () => { const { json } = await laptop('/api/phone/code'); const r = await phone('/api/pair', { code: json.code }); assert.equal(r.status, 200, r.text); return r.headers['set-cookie'][0]; };
+  if (on) writeFileSync(path.join(home, 'phone.json'), JSON.stringify(on));      // the 📱 switch is on
   await start();
   return { home, port, ask, laptop, phone, hello, pair, start, stop, said: () => said };
 }
-const ON = { PALS_REMOTE: ORIGIN, PALS_REMOTE_USER: ME };
+const ON = { on: true, address: ORIGIN, user: ME };
 const value = (cookie) => cookie.split(';')[0];
 
 test('phone access is off until you turn it on', async (t) => {
@@ -134,7 +135,7 @@ test('a phone is paired with a code that works once', async (t) => {
 
 test('what belongs to the laptop stays there', async (t) => {
   const { ask, laptop, phone, pair, hello, port } = await yard(t, ON), cookie = value(await pair());
-  for (const url of ['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/code', '/api/phone/forget']) assert.equal((await phone(url, {}, { cookie })).status, 403, url);
+  for (const url of ['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/switch', '/api/phone/code', '/api/phone/forget']) assert.equal((await phone(url, {}, { cookie })).status, 403, url);
   assert.equal((await phone('/mcp', { jsonrpc: '2.0', id: 1, method: 'ping' }, { cookie, 'x-pal-key': 'x' })).status, 404);
   assert.equal((await ask('POST', '/mcp', { host: `localhost:${port}` }, {})).status, 401, '(it is there on the laptop)');
   for (const url of ['/../server.mjs', '/%2e%2e/server.mjs', '/..%2fserver.mjs', '/%2e%2e%2f%2e%2e%2fetc/passwd', '/themes/..%2f..%2fserver.mjs']) assert.equal([403, 404].includes((await ask('GET', url, via({ cookie }))).status), true, url);
@@ -151,7 +152,7 @@ test('what belongs to the laptop stays there', async (t) => {
 test('a phone is out even when the file can not be written', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'pals-test-')), gone = [], file = path.join(dir, 'phones.json');
   try {
-    const r = createRemote({ address: ORIGIN, user: ME, port: 1, file, onChange: (ids) => gone.push(...ids) });
+    const r = createRemote({ port: 1, file, onChange: (ids) => gone.push(...ids) }); r.use(ORIGIN, ME);
     const { phone } = r.pair({ headers: via() }, r.newCode().code); assert.equal(r.list().length, 1);
     rmSync(dir, { recursive: true }); writeFileSync(dir, '');                   // (a file where the folder was)
     assert.throws(() => r.forget(phone.id)); assert.deepEqual([gone, r.list()], [[phone.id], []]);
@@ -164,6 +165,51 @@ test('the settings are checked before anything opens', () => {
   assert.deepEqual(readSettings('my-mac.tail1234.ts.net', ' You@Example.com '), { origin: ORIGIN, host: HOST, user: ME });
   assert.equal(readSettings(`${ORIGIN}:8443/`, ME).host, `${HOST}:8443`);
   for (const [a, u] of [['http://my-mac.tail1234.ts.net', ME], ['https://pals.example.com', ME], ['https://evilts.net', ME], [ORIGIN, ''], ['::', ME]]) { const r = readSettings(a, u); assert.ok(r.problem && !r.origin, a); }
-  const off = createRemote({ address: ORIGIN, user: '', port: 1, file: '/nowhere' }); assert.equal(off.on, false); assert.ok(off.problem);
+  const off = createRemote({ port: 1, file: '/nowhere' }); assert.throws(() => off.use(ORIGIN, '')); assert.equal(off.on, false);
   assert.equal(nameOf('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit CriOS/140 Mobile Safari/604'), 'iPhone, Chrome'); assert.equal(nameOf(''), 'Device');
+});
+
+// A Tailscale that does what a file tells it to, and keeps what it serves
+const TAILSCALE = (dir) => `#!${process.execPath}
+const fs = require('fs'), f = (n) => ${JSON.stringify(dir)} + '/ts-' + n + '.json', read = (n, d) => { try { return JSON.parse(fs.readFileSync(f(n))); } catch { return d; } }, a = process.argv.slice(2);
+fs.appendFileSync(f('calls'), a.join(' ') + '\\n');
+if (a[0] === 'status') console.log(JSON.stringify(read('status', {})));
+else if (a[1] === 'status') console.log(JSON.stringify(read('serve', {})));
+else { const port = /https=(\\d+)/.exec(a.join(' '))[1], s = read('serve', {}), name = 'my-mac.tail1234.ts.net:' + port;
+  if (a.at(-1) === 'off') { delete s.TCP[port]; delete s.Web[name]; fs.writeFileSync(f('serve'), JSON.stringify(s)); }
+  else { const go = () => { (s.TCP ??= {})[port] = { HTTPS: true }; (s.Web ??= {})[name] = { Handlers: { '/': { Proxy: 'http://127.0.0.1:' + a.at(-1) } } }; fs.writeFileSync(f('serve'), JSON.stringify(s)); process.exit(0); };
+    if (read('https', true)) go(); else { console.log('\\nServe is not enabled on your tailnet.\\nTo enable, visit:\\n\\n         https://login.tailscale.com/f/serve?node=abc\\n'); setInterval(() => read('https', true) && go(), 30); } } }
+`;
+test('the switch sets up Tailscale by itself, and asks for what only you can do', { skip: process.platform === 'win32' }, async (t) => {
+  const { home, laptop, phone, hello, pair, start, stop, port } = await yard(t), put = (n, v) => writeFileSync(path.join(home, `ts-${n}.json`), JSON.stringify(v));
+  const now = async () => (await hello({ host: `localhost:${port}`, 'x-pet-token': 'secret' })).remote;
+  const until = async (step) => { let r; for (let i = 0; i < 150; i++) { r = await now(); if (r.step === step) return r; await laptop('/api/phone/switch', { on: true }); await new Promise((ok) => setTimeout(ok, 30)); } assert.fail(`waited for ${step}, got ${JSON.stringify(r)}`); };
+  assert.deepEqual(await now(), { on: false, step: '', url: '', message: '', address: '' }, 'nothing is said about Tailscale before that');
+
+  await laptop('/api/phone/switch', { on: true }); await until('install');
+  writeFileSync(path.join(home, 'tailscale'), TAILSCALE(home), { mode: 0o755 });
+  put('status', { BackendState: 'NeedsLogin', AuthURL: 'https://evil.example/login' }); assert.equal((await until('login')).url, '', 'only links to Tailscale');
+  put('status', { BackendState: 'Stopped' }); await until('start');
+  // Port 443 belongs to another app, and 8443 is open to the internet: neither is touched
+  const others = { TCP: { 443: { HTTPS: true } }, Web: { [`${HOST}:443`]: { Handlers: { '/': { Proxy: 'http://127.0.0.1:3000' } } } }, AllowFunnel: { [`${HOST}:8443`]: true } };
+  put('serve', others); put('https', false);
+  const running = { BackendState: 'Running', Self: { DNSName: `${HOST}.`, UserID: 7 }, User: { 7: { LoginName: 'You@Example.com' } }, Peer: {} }; put('status', running);
+  assert.equal((await until('https')).url, 'https://login.tailscale.com/f/serve?node=abc');
+  assert.equal((await phone('/api/pair', { code: 'x' })).status, 403, 'still closed');
+  put('https', true);
+  const ready = await until('ready'); assert.equal(ready.address, `${ORIGIN}:10000`); assert.equal(ready.message, 'no phone');
+  put('status', { ...running, Peer: { a: { UserID: 7, OS: 'iOS' }, b: { UserID: 8, OS: 'android' } } }); await laptop('/api/phone/switch', { on: true });
+  for (let i = 0; i < 100 && (await now()).message; i++) await new Promise((ok) => setTimeout(ok, 30)); assert.equal((await now()).message, '');
+
+  const there = { host: `${HOST}:10000`, origin: `${ORIGIN}:10000` };
+  const { json } = await laptop('/api/phone/code'), cookie = value((await phone('/api/pair', { code: json.code }, there)).headers['set-cookie'][0]);
+  assert.equal((await phone('/api/presence', {}, { ...there, cookie })).status, 200);
+  await stop(); await start(); assert.equal((await phone('/api/presence', {}, { ...there, cookie })).status, 200, 'still on after a restart');
+
+  const line = await new Promise((ok) => http.get({ host: '127.0.0.1', port, path: '/events', headers: via({ ...there, cookie }) }, ok)), ended = new Promise((r) => line.on('close', r)); line.resume();
+  await laptop('/api/phone/switch', { on: false }); await ended;
+  assert.equal((await phone('/api/presence', {}, { ...there, cookie })).status, 403, 'off is off');
+  assert.deepEqual(JSON.parse(readFileSync(path.join(home, 'ts-serve.json'), 'utf8')), others, 'and Tailscale is as it was');
+  assert.ok(!/funnel/i.test(readFileSync(path.join(home, 'ts-calls.json'), 'utf8')));
+  await laptop('/api/phone/switch', { on: true }); await until('ready'); assert.equal((await phone('/api/presence', {}, { ...there, cookie })).status, 200, 'on again: your phone still knows the way');
 });

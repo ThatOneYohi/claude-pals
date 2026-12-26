@@ -1,6 +1,6 @@
 # 🐾 Claude Pals
 
-A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (your own phone can join [if you set that up](docs/phone.md), the page also loads its font from Google Fonts, and the server [checks GitHub for updates](docs/settings.md)).
+A cute local web page that replaces the Claude Code terminal. Every "pal" in the yard is a real Claude Code session working in a folder on your computer. Zero dependencies, and nothing leaves your machine except what Claude Code itself sends (your own phone can join [if you switch that on](docs/phone.md), the page also loads its font from Google Fonts, and the server [checks GitHub for updates](docs/settings.md)).
 
 ## Let your AI set it up
 Paste this into Claude Code, or any AI assistant that can run commands on your computer:

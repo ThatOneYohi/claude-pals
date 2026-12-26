@@ -1,4 +1,5 @@
-// Claude Pals on your phone: who may come in from outside, through Tailscale Serve. Off unless PALS_REMOTE and PALS_REMOTE_USER are set.
+// Claude Pals on your phone: who may come in from outside, through Tailscale Serve. Off until you flip the 📱 Phone switch
+// (tailscale.mjs then finds out the address and the login).
 // The server itself stays on 127.0.0.1. Serve passes a request on with the address you typed as Host, with X-Forwarded-* headers,
 // and with who you are in Tailscale-User-Login (it removes that header when a visitor sends it, and Funnel never sets it).
 // Someone from outside needs all of it: the right address, your Tailscale login, and a phone you paired with a code from the laptop.
@@ -17,14 +18,14 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export const cleanCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
 
-// The two settings -> { origin, host, user }, or { problem } to show, or null when it is off
+// Address and login -> { origin, host, user }, or { problem }, or null when it is off
 export function readSettings(address, user) {
   address = String(address || '').trim(); user = String(user || '').trim().toLowerCase();
   if (!address) return null;
-  let url; try { url = new URL(/^[a-z]+:\/\//i.test(address) ? address : `https://${address}`); } catch { return { problem: 'PALS_REMOTE is not an address.' }; }
+  let url; try { url = new URL(/^[a-z]+:\/\//i.test(address) ? address : `https://${address}`); } catch { return { problem: 'That is not an address.' }; }
   // Only Tailscale: behind another tunnel anyone could send the login header themselves.
-  if (url.protocol !== 'https:' || !url.hostname.endsWith('.ts.net')) return { problem: 'PALS_REMOTE has to be the address "tailscale serve" shows, like https://my-mac.tail1234.ts.net' };
-  if (!user) return { problem: 'PALS_REMOTE_USER is missing: the login you use for Tailscale, like you@example.com' };
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.ts.net')) return { problem: 'Only a Tailscale address works, like https://my-mac.tail1234.ts.net' };
+  if (!user) return { problem: 'The Tailscale login is missing.' };
   return { origin: url.origin, host: url.host, user };
 }
 
@@ -32,26 +33,31 @@ export function readSettings(address, user) {
 // sent, so "Host: localhost" alone doesn't mean the laptop.
 const viaProxy = (req) => Object.keys(req.headers).some((h) => h === 'forwarded' || h.startsWith('x-forwarded-') || h.startsWith('tailscale-'));
 
-export function createRemote({ address, user, port, file, onChange = () => {} }) {
-  const read = readSettings(address, user), set = read?.origin ? read : null;
+export function createRemote({ port, file, onChange = () => {} }) {
+  let set = null;
   const home = [`localhost:${port}`, `127.0.0.1:${port}`];
   let phones = [], code = null;
-  if (set) try {
-    phones = JSON.parse(readFileSync(file, 'utf8')).filter((p) => typeof p?.id === 'string' && /^[0-9a-f]{64}$/.test(p.key) && p.user === set.user && Number.isFinite(p.seen))
+  const told = new Set();                                                      // (say it once per login, so a visitor can't fill the log)
+  try {
+    phones = JSON.parse(readFileSync(file, 'utf8')).filter((p) => typeof p?.id === 'string' && /^[0-9a-f]{64}$/.test(p.key) && typeof p.user === 'string' && Number.isFinite(p.seen))
       .map((p) => ({ id: p.id, key: p.key, user: p.user, name: String(p.name).slice(0, 40), created: Number(p.created) || 0, seen: p.seen })).slice(0, MAX_PHONES);
   } catch {}
-  const live = (p) => Date.now() - p.seen < KEEP;
-  const list = () => phones.filter(live).map(({ id, name, created, seen }) => ({ id, name, created, seen }));
+  const live = (p) => Date.now() - p.seen < KEEP, mine = (p) => live(p) && p.user === set?.user;
+  // Another address or login, or off: from now on, and for the lines that are open too. A phone you added stays added, for when you switch it on again.
+  function use(address, user) {
+    const read = readSettings(address, user); if (read?.problem) throw fail(409, read.problem);
+    set = read; code = null; told.clear(); onChange(phones.filter((p) => !mine(p)).map((p) => p.id));
+  }
+  const list = () => phones.filter(mine).map(({ id, name, created, seen }) => ({ id, name, created, seen }));
   function store() {
     phones = phones.filter(live);
     mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     writeFileSync(`${file}.tmp`, JSON.stringify(phones), { mode: 0o600 }); renameSync(`${file}.tmp`, file);
   }
-  const told = new Set();                                                      // (say it once per login, so a visitor can't fill the log)
   function strange(login) {
     login = String(login || 'nobody').replace(/[^\x21-\x7e]/g, '').slice(0, 100);
     if (told.has(login) || told.size >= 20) return;
-    told.add(login); console.log(`   Refused a visitor from outside: the Tailscale login is "${login}", not the one in PALS_REMOTE_USER`);
+    told.add(login); console.log(`   Refused a visitor from outside: the Tailscale login is "${login}", not yours`);
   }
 
   // Where a request comes from: 'laptop', 'phone', or '' = refuse it. This only says it may knock; what it may do still needs the token or a paired phone.
@@ -71,14 +77,14 @@ export function createRemote({ address, user, port, file, onChange = () => {} })
     const key = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie || '')?.[1];
     if (!key || !ownPage(req)) return null;
     const h = hash(key), p = phones.find((x) => same(x.key, h));
-    if (!p || !live(p)) return null;
+    if (!p || !mine(p)) return null;
     if (Date.now() - p.seen > DAY / 24) { p.seen = Date.now(); try { store(); } catch {} }
     return p;
   }
 
   // A code to pair one phone: shown on the laptop, good for a few minutes and for one phone.
   function newCode() {
-    if (!set) throw fail(409, read?.problem || 'Phone access is off.');
+    if (!set) throw fail(409, 'Switch on 📱 Phone first.');
     if (list().length >= MAX_PHONES) throw fail(409, `That is plenty of phones (${MAX_PHONES} at most). Remove one first.`);
     const text = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     code = { text, until: Date.now() + CODE_MS, tries: TRIES };
@@ -101,7 +107,7 @@ export function createRemote({ address, user, port, file, onChange = () => {} })
     phones = phones.filter((p) => p.id !== id);
     try { store(); } finally { onChange([id]); }                               // (out now, even if the file can't be written. Then it says so, and you can try again)
   }
-  return { on: !!set, problem: read?.problem || '', origin: set?.origin || '', side, phoneOf, ownPage, newCode, pair, forget, list };
+  return { use, get on() { return !!set; }, get origin() { return set?.origin || ''; }, get user() { return set?.user || ''; }, side, phoneOf, ownPage, newCode, pair, forget, list };
 }
 
 const cookieFor = (key, age = KEEP / 1000) => `${COOKIE}=${key}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${age}`;

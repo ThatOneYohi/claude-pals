@@ -1,28 +1,18 @@
 # Your pals on your phone
 
-Open Claude Pals on your phone or tablet and carry on with the pals that run on your computer. It is off until you set it up.
+Open Claude Pals on your phone or tablet and carry on with the pals that run on your computer. This is optional: it is off until you switch it on, and everything else works without it.
 
-[Tailscale](https://tailscale.com) makes a private network of your own devices. `tailscale serve` puts the page on that network over HTTPS. Claude Pals itself keeps listening on `127.0.0.1` only. Tailscale has a [free plan for personal use](https://tailscale.com/pricing).
+It uses [Tailscale](https://tailscale.com), a free app (for [personal use](https://tailscale.com/pricing)) that makes a private network of your own devices. Claude Pals itself keeps listening on `127.0.0.1` only.
 
-**Never use `tailscale funnel`, port forwarding or another public tunnel for this.** Someone who gets in can run commands on your computer.
+## Switch it on
+On your computer, open **⚙️ Settings** and switch on **📱 Phone**. A window does the setup and shows what it needs from you, one step at a time. It goes on by itself when a step is done:
 
-## Set it up once
-1. Install Tailscale [on your computer and on your phone](https://tailscale.com/download). Log in with the same account on both, and switch it on.
-2. In a terminal on your computer, run this (with your own port if you changed it):
-   ```
-   tailscale serve --bg 4747
-   ```
-   The first time it gives you a link to switch on HTTPS for your network. Then it shows your address, like `https://my-mac.tail1234.ts.net`.
-   - `command not found` on a Mac? Use `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 4747`.
-   - HTTPS puts the name of your computer and your network in a [public list of certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). Rename the computer in Tailscale first if its name says something private.
-3. Add two lines to `~/.claude-pals/config`: that address, and the login you use for Tailscale. End the last line with Enter.
-   ```
-   PALS_REMOTE=https://my-mac.tail1234.ts.net
-   PALS_REMOTE_USER=you@example.com
-   ```
-   Your login is in the Tailscale menu. If you log in with GitHub it looks like `name@github`.
-4. Restart: `./launch.sh restart`. (Without `launch.sh`, set the two as environment variables, see [settings](settings.md).)
-5. On your computer, open **⚙️ Settings**, then **📱 Phone**, and press **📱 Add my phone**. Point the phone's camera at the square, or open the address on the phone and type the code. A code works once, for 5 minutes.
+1. **Tailscale on your computer.** If it isn't there yet: install it, log in and switch it on.
+2. **HTTPS.** The first time, one click on a page of Tailscale. This puts the name of your computer and your network in a [public list of certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). Rename the computer in Tailscale first if its name says something private.
+3. **Tailscale on your phone.** Install it and log in with the same account.
+4. **Your phone.** Point its camera at the square, or type the code. A code works once, for 5 minutes.
+
+To add or remove a phone later, press **📱 Your phones** below the switch.
 
 To get an icon on your home screen, pick **Add to Home screen** in the browser's menu. On an iPhone, do that first and then type a code in the new app: it doesn't share the pairing with Safari.
 
@@ -34,16 +24,18 @@ To keep a Mac awake: plug it in and leave the lid open, then switch on **System 
 ## If it doesn't work
 | You see | Try |
 |---|---|
-| The phone can't open the address | Is Tailscale on, on both? Does `tailscale serve status` show the address? |
-| `forbidden` | The address or login in the config is not the right one. `~/.claude-pals/server.log` names the login that was refused. Restart after a change |
-| Something in your settings is not right | **⚙️ Settings → 📱 Phone** says what |
+| The phone can't open the address | Is Tailscale on, on both? The very first visit can take half a minute |
+| `forbidden` | The phone uses another Tailscale account. `~/.claude-pals/server.log` names the login that was refused |
 | It asks for a code again | The phone was removed, or not used for 30 days. Make a new code |
+| `access denied` on Linux | Run `sudo tailscale set --operator=$USER` once, then **Try again** |
 
 ## Lost your phone, or want to stop?
-- **One phone:** **⚙️ Settings → 📱 Phone → Remove** on your computer. It is out at once. For a lost phone, also remove it in the [Tailscale admin page](https://login.tailscale.com/admin/machines).
-- **Everything:** run `tailscale serve --https=443 off`, take the two lines out of the config, and restart.
+- **One phone:** press **📱 Your phones**, then **Remove**. It is out at once. For a lost phone, also remove it in the [Tailscale admin page](https://login.tailscale.com/admin/machines).
+- **Everything:** switch off **📱 Phone**. Every phone is out at once, and Tailscale stops passing on the page. Phones you added can come back when you switch it on again.
 
 ## Who can get in
-From outside, a request needs all three: your exact address, your own Tailscale login, and a phone you paired. A paired phone can do what you can do at the computer: give pals work, approve commands and pick folders. So keep a lock on it. Don't serve other apps on the same address: they would share it with your pals.
+From outside, a request needs all three: your exact address, your own Tailscale login (the one your computer is logged in with), and a phone you added. Such a phone can do what you can do at the computer: give pals work, approve commands and pick folders. So keep a lock on it. Don't serve other apps on the same Tailscale address: they would share it with your pals.
 
-A phone can't add or remove phones, install an update, open a Terminal on your computer, or reach the tools pals use to message each other. The private link of your computer doesn't work from outside. How this is checked is in [How it works](how-it-works.md#how-a-phone-gets-in).
+A phone can't use the switch, add or remove phones, install an update, open a Terminal on your computer, or reach the tools pals use to message each other. The private link of your computer doesn't work from outside. How this is checked is in [How it works](how-it-works.md#how-a-phone-gets-in).
+
+**Never use `tailscale funnel`, port forwarding or another public tunnel for this page.** Someone who gets in can run commands on your computer. The switch never does.

@@ -11,7 +11,6 @@
 //      PET_LOCATION (from your time zone: "latitude,longitude", for the real sunrise and sunset)
 //      CLAUDE_BIN (claude) · PALS_HOME (~/.claude-pals, where state.json and standards.json live)
 //      PALS_NO_UPDATE_CHECK (1: never look for a new version on GitHub)
-//      PALS_REMOTE + PALS_REMOTE_USER (off: your Tailscale address and login, to open the page on your phone, see remote.mjs)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -33,6 +32,7 @@ import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
 import { tagNote } from './public/tags.js';
 import { createRemote, renew, NO_COOKIE } from './remote.mjs';
+import { createSetup } from './tailscale.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4747);
@@ -291,11 +291,14 @@ function authed(req, url) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 // Blocks DNS-rebinding and cross-site requests from other web pages, and everything from outside unless you turned that on.
-const remote = createRemote({ address: process.env.PALS_REMOTE, user: process.env.PALS_REMOTE_USER, port: PORT, file: path.join(PALS_HOME, 'phones.json'),
-  onChange: (gone) => { for (const res of clients) if (gone.includes(res.phone)) { clients.delete(res); res.end(); } emit({ type: 'phones', ...phoneInfo() }, (res) => !res.phone); } });
-const phoneInfo = () => ({ remote: { on: remote.on, problem: remote.problem, address: remote.origin }, phones: remote.list() });
+const remote = createRemote({ port: PORT, file: path.join(PALS_HOME, 'phones.json'),
+  onChange: (gone) => { for (const res of clients) if (gone.includes(res.phone)) { clients.delete(res); res.end(); } tellPhones(); } });
+const tellPhones = () => emit({ type: 'phones', ...phoneInfo() }, (res) => !res.phone);
+let phoneSetup = null;                                                         // (it switches remote on while it is being made)
+const phoneInfo = () => ({ remote: phoneSetup?.info() || { on: false }, phones: remote.list() });
+phoneSetup = createSetup({ port: PORT, file: path.join(PALS_HOME, 'phone.json'), remote, watched: () => clients.size > 0, onChange: tellPhones });
 // What only makes sense when you sit at the laptop: windows that open there, a restart you can't fix from afar, and who else may come in.
-const LAPTOP_ONLY = new Set(['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/code', '/api/phone/forget']);
+const LAPTOP_ONLY = new Set(['/api/terminal', '/api/news/update', '/api/alerts/test', '/api/phone/switch', '/api/phone/code', '/api/phone/forget']);
 
 function readJson(req, limit = 1_000_000) {
   return new Promise((resolve, reject) => {
@@ -1651,6 +1654,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
+      else if (url.pathname === '/api/phone/switch') await (body.on === true ? phoneSetup.on() : phoneSetup.off());
       else if (url.pathname === '/api/phone/code') out = remote.newCode();
       else if (url.pathname === '/api/phone/forget') remote.forget(String(body.id));
       else if (url.pathname === '/api/phone/leave' && phone) { remote.forget(phone.id); res.setHeader('set-cookie', NO_COOKIE); }
@@ -1798,7 +1802,8 @@ themes.scan();
 setInterval(() => { if (clients.size) checkThemes(); }, 1500);
 server.listen(PORT, HOST, () => {
   console.log(`\n🐾 Claude Pals is up (${MODE} mode, default folder: ${DEFAULT_CWD})\n   Open: ${byLauncher ? './launch.sh url shows the link' : `http://localhost:${PORT}/?t=${TOKEN}`}\n`);   // (launch.sh keeps this output in a file: no token in there)
-  if (remote.on || remote.problem) console.log(`   📱 Phone access: ${remote.on ? remote.origin : `off. ${remote.problem}`}\n`);
+  if (remote.on) console.log(`   📱 Phone access: ${remote.origin}\n`);
+  phoneSetup.check();
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
   updates.check(); checking = setInterval(updates.check, CHECK_EVERY);
 });

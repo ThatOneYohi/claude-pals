@@ -28,7 +28,7 @@ export const TOUR = [
   { at: '#shop', text: 'The Shop has **🎨 Themes** too. They give your world another look, and the sky follows the time of day. Every world starts with one theme. Click another one to **have a look** before you buy it. Your own themes are free.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
   { at: '#settingsMenu', text: 'Behind **⚙️ Settings** you turn on **alerts**, for a ping when a pal needs you or is done, even when you are looking at something else. You can switch the **weather** off there too. And when there is a new version of Claude Pals, a **🎁 Update available** sign shows up next to the logo: click it, and I can tell you the short story of what is new. **Update now** does the rest.', demo: 'settings' },
-  { at: '#settingsMenu', text: 'Off to the couch? Your pals fit in your **pocket** 📱! Behind **⚙️ Settings**, **📱 Phone** shows how to open this page on your phone: private, through Tailscale, and only on phones you add yourself.', demo: 'settings' },
+  { at: '#settingsMenu', text: 'Off to the couch? Your pals fit in your **pocket** 📱! Switch on **📱 Phone** behind **⚙️ Settings** and I set up a private way in, for the phones you add yourself. Not for you? Leave it off.', demo: 'settings' },
   { text: "That's everything! 🎉 Type **/explain** whenever you want to see me again. Have fun!", demo: 'party' },
 ];
 
@@ -175,12 +175,13 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - To start one, copy the first theme of a world from the \`themes\` folder of the app: \`meadow.css\`, \`city.css\`, \`islands.css\` or \`paper.css\`. It lists every setting.
 
 ## ⚙️ Settings
-- The **⚙️** button in the top right corner has two switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go). **📱 Phone** is explained below.
+- The **⚙️** button in the top right corner has three switches: **🔔 Alerts** (a ping when a pal needs you or is done) and **🌦️ Weather** (made-up wind, rain and snow that come and go). The third one, **📱 Phone**, is explained below.
 
 ## 📱 On your phone
-- Open this page on your phone or tablet and carry on with the same pals: give them work, answer their cards, hire, shop and travel. It is off until you set it up.
-- It goes through **Tailscale**, a private network of your own devices. **⚙️ Settings → 📱 Phone** shows the steps, and \`docs/phone.md\` has all of them. Then press **📱 Add my phone** and point the phone's camera at the square, or type the code. A code works once, for 5 minutes.
-- Only phones you added get in, and only with your own Tailscale login. **Remove** in the same window puts one out at once. A phone you don't use for 30 days has to be added again.
+- Open this page on your phone or tablet and carry on with the same pals: give them work, answer their cards, hire, shop and travel. It is off until you want it, and everything else works without it.
+- Switch on **📱 Phone** in **⚙️ Settings**. It goes through **Tailscale**, a private network of your own devices, and sets that up by itself. When it needs you, like to install Tailscale or log in, the window says so and goes on when you are done.
+- Then point the phone's camera at the square, or type the code. A code works once, for 5 minutes.
+- Only phones you added get in, and only with your own Tailscale login. **📱 Your phones** below the switch adds another one, or removes one at once. Switching off **📱 Phone** closes the door for all of them. A phone you don't use for 30 days has to be added again.
 - **By touch:** tap a pal for its wheel, swipe the yard sideways, and tap **Go!** to send (Enter starts a new line). On a small screen the manager and the Shop are the **👉** and **🎩** buttons at the top.
 - Is your computer asleep? Then your pals are too, and the phone says so. It connects again by itself, and what you were writing is still there.
 - Alerts, updates and Terminal stay on your computer. The phone itself doesn't get a ping when a pal needs you.
@@ -194,7 +195,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 
 ## 💡 Good to know
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`, or through your own Tailscale network if you use a phone (and loads its font from Google Fonts). The server checks GitHub for a new version.
-- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\`, \`PALS_REMOTE\` and \`PALS_REMOTE_USER\` (for your phone) and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
+- Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\` and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.
 
 Have fun! 🎈 When you say \`/explain\` again I'll be right here.`;

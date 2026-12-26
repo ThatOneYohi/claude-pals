@@ -18,6 +18,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `place.mjs`: finds roughly where you are, for the sunrise and sunset.
 - `update.mjs`: asks git if there is a newer version on GitHub, and gets it when you press Update now.
 - `remote.mjs`: decides who may come in from outside, and pairs phones.
+- `tailscale.mjs`: sets up Tailscale when you flip the 📱 Phone switch.
 - `public/`: the page. `app.js` runs it, `tour.js` plays the `/explain` tour, `pet.js` draws the pals, `md.js` shows Markdown, `sky.js` moves the sky with the clock, `weather.js` makes up the weather, `shopfront.js` opens the shop building, `helpers.js` puts helpers around their pal, `plane.js` throws the paper planes, `info.js` shows the information card, `manager.js` draws the manager and its panel, `beside.js` puts cards next to their pal, `news.js` shows the update sign, `wheel.js` draws the action wheel around a pal or the manager, `keys.js` does everything with the keyboard, `portal.js` is the portal behind the logo, `settings.js` is the window behind ⚙️, `away.js` puts up the sign of a pal on vacation, `phone.js` pairs a phone and makes room for its keyboard, `qr.js` draws the square for its camera. `worlds.js` draws whatever world you are in, from one drawing file per world (`world-yard.js`, `world-robot.js`, `world-trail.js`, `world-bin.js`), and `items.js` lists what each world sells and what a world costs. `face.js` (eyes, hair, tools…) and `tags.js` (finds the `@` tags in a message) are used by both the page and the server.
 - `launch.sh`: starts and stops the server on a Mac.
 
@@ -64,7 +65,9 @@ The menus are styled once, in `public/menus.css`, with `--m-` values for the fra
 The phone gets the same page as the computer; `phone.css` has everything for small screens and fingers. [Tailscale Serve](phone.md) takes the HTTPS request and passes it on to `127.0.0.1`. `remote.mjs` then puts every request on one of two sides:
 
 - **Laptop:** no proxy header at all, and `localhost` as Host and Origin. Serve adds `X-Forwarded-*` to everything, so a visitor who sends `Host: localhost` is still a visitor. Data and actions need the token.
-- **Phone:** the Host and Origin from `PALS_REMOTE`, over HTTPS, and `PALS_REMOTE_USER` in `Tailscale-User-Login`. Serve removes that header when a visitor sends it and fills in the real one. Funnel never sets it, so it is refused. Data and actions need the cookie of a paired phone; the token is ignored.
+- **Phone:** the Host and Origin of your own Tailscale address, over HTTPS, and your login in `Tailscale-User-Login`. Serve removes that header when a visitor sends it and fills in the real one. Funnel never sets it, so it is refused. Data and actions need the cookie of a paired phone; the token is ignored.
+
+The switch finds out both. It asks `tailscale status` for the name of this computer and who is logged in, runs `tailscale serve --bg`, and keeps the answer in `phone.json`. When it needs you (to install Tailscale, log in, or allow HTTPS), it says so on the page and looks again every 3 seconds while a page is open. It takes a port nothing else uses, so it never replaces something you serve yourself, and switching off removes only its own line.
 
 Anything else gets a 403. Pairing trades a code from the laptop for a random key in a cookie that scripts can't read. The server only keeps its hash, in `phones.json`. The code is in the part of the link after `#`, which browsers don't send, and it goes out of the address bar right away. Other machines in your Tailscale network count as the same site for cookies, so the Origin and `Sec-Fetch-Site` are checked too. `/mcp`, updates, Terminal and managing phones only work from the laptop.
 
