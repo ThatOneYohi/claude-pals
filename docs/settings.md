@@ -15,9 +15,10 @@ Restart the server after a change.
 | `PET_LOCATION` | the main city of your time zone | yes | Where you are, as `latitude,longitude`, like `31.78,35.22`. Only used on your computer, to work out sunrise and sunset. Without it, computers that have no time zone list (like Windows) use the same times all year |
 | `PORT` | `4747` | yes | The port of the page |
 | `PET_TOKEN` | a new one each start | no | The private token in the link. `launch.sh` makes one and keeps it in `~/.claude-pals/token` |
-| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes, the manager's standards and the config file are kept |
+| `PALS_HOME` | `~/.claude-pals` | no | Where pals, chats, rules, your themes, the manager's standards, paired phones and the config file are kept |
 | `CLAUDE_BIN` | `claude` | no | The Claude Code command to run |
-| `PALS_NO_UPDATE_CHECK` | not set | yes | Set it to `1` and Claude Pals doesn't check GitHub for a new version. Otherwise it runs `git fetch` in its own folder at the start and every 6 hours |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | no | Claude Code's own setting. Claude Pals only reads your update channel (`latest` or `stable`) there |
+| `PALS_NO_UPDATE_CHECK` | not set | yes | Set it to `1` and Claude Pals doesn't look for new versions. Otherwise, at the start and every 6 hours, it runs `git fetch` in its own folder and asks Anthropic's download server which Claude Code is the newest (also when you open ⚙️ Settings, at most every 10 minutes) |
 | `PALS_NO_OPEN` | not set | no | Set it to `1` and `launch.sh` doesn't open the browser |
 
 ## `PET_MODE`
@@ -33,3 +34,4 @@ Any other value counts as `auto`.
 |---|---|
 | `PALS_NOTIFY_DRYRUN` | Prints desktop alerts in the server's output instead of showing them |
 | `PALS_REMIND_MS` | Milliseconds before one "still waiting for you" reminder, instead of reminders at 3, 10 and 20 minutes |
+| `PALS_TAILSCALE` | The `tailscale` command to run for [the 📱 Phone switch](phone.md), instead of looking for it |

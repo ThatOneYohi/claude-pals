@@ -47,7 +47,7 @@ const drop = (first) => {
 export function setWeather(id) {                                               // null: the one of this moment
   picked = id; const next = !on ? 'clear' : id || weatherAt(Date.now(), sceneId(), south), bow = document.getElementById('bow'), wet = ['rain', 'storm'].includes(weather);
   bow.classList.toggle('on', next === 'clear' && (wet || bow.classList.contains('on')) && document.querySelector('#sky:not([hidden]) > .sun')?.style.opacity > 0);   // the sun after the rain
-  weather = next; air = airOf(next, sceneId()); splashes = []; bolt = null; drops = Array.from({ length: air.n || 0 }, () => drop(true));
+  weather = next; air = airOf(next, sceneId()); splashes = []; bolt = null; drops = Array.from({ length: Math.round((air.n || 0) * Math.max(.25, Math.min(1, innerWidth * innerHeight / 1e6))) }, () => drop(true));   // (less of it on a small screen, so it looks just as thick)
   document.documentElement.dataset.weather = next; setGloom(air.gloom || 0);
   cancelAnimationFrame(airLoop); cx.clearRect(0, 0, innerWidth, innerHeight); airTime = performance.now();
   if (air.n) { if (calm.matches) airFrame(airTime); else airLoop = requestAnimationFrame(airTick); }   // reduced motion: a still picture of it

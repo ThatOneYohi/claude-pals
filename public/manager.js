@@ -3,6 +3,7 @@
 import { LOOKS } from './pet.js';
 import { paint } from './worlds.js';
 import { money } from './info.js';
+import { small } from './settings.js';
 
 const EXAMPLES = {
   everyone: `For every pal, whatever its job. For example:
@@ -224,7 +225,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups }
       if (search?.phase === 'error') draft = { task: search.task, folder: search.folder };
       hand.dataset.state = search?.phase || '';
       badge.hidden = search?.phase !== 'ready'; badge.textContent = search?.candidates?.length || '';
-      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast(search.team ? '👉 The manager put a squad together. Click the hand!' : '👉 The manager found someone. Click the hand!');
+      if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast(`👉 The manager ${search.team ? 'put a squad together' : 'found someone'}. ${small.matches ? 'Tap the logo!' : 'Click the hand!'}`);
       if (!panel.hidden && view === 'hire') draw();                            // (the standards editor is left alone while you type)
     },
   };

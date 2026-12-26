@@ -1,7 +1,7 @@
 /* The colours of the page come from the theme: see themes/meadow.css for the full list. These three belong to the pals. */
 :root {
   --fur: #fff1dc; --dress: #ff82b8; --hair: #f3c98b;
-  --ground: max(46vh, 410px);   /* the top of the back hill: always high enough for the pals' feet (see .yard) */
+  --ground: max(46dvh, 410px);   /* the top of the back hill: always high enough for the pals' feet (see .yard) */
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -42,7 +42,7 @@ button { cursor: pointer; }
 /* the pals never move with the dock: its bottom is fixed, and clears the dock with its folder row open */
 .yard { position: fixed; left: 0; right: 0; bottom: 142px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: nowrap; padding: 260px 40px 86px; z-index: 2;
   /* one row that scrolls sideways when there are more pals than fit; the top padding leaves room for bubbles, hats and helpers, the bottom one for what stands under a name */
-  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100vh - 142px); }
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100dvh - 142px); }
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
 .yard > .pet-wrap { flex: none; margin: 0 var(--room, 0px); scroll-margin-inline: var(--room, 0px); }   /* --room: space for its helpers */
 .pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
@@ -180,8 +180,8 @@ button { cursor: pointer; }
 .chip.danger { background: var(--bad); }
 .chip[hidden] { display: none; }
 .row { display: flex; align-items: flex-end; gap: 10px; }
-/* grows with the text up to 40vh; the wide writing view is in wheel.css */
-#prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40vh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: none; position: relative; }
+/* grows with the text up to 40dvh; the wide writing view is in wheel.css */
+#prompt { flex: 1; min-width: 0; box-sizing: border-box; min-height: 49px; max-height: 40dvh; resize: none; field-sizing: content; overflow-y: auto; border: 3px solid var(--line); border-radius: 22px; padding: 10px 16px; font-size: 17px; line-height: 23px; outline: none; background: none; position: relative; }
 #prompt:focus { border-color: var(--accent-2); }
 .go { min-height: 46px; border: 0; border-radius: 22px; padding: 0 24px; font-weight: 700; font-size: 17px; color: var(--on-accent); background: linear-gradient(var(--accent-light), var(--accent)); box-shadow: 0 5px 0 var(--accent-dark); }
 .go:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
@@ -192,7 +192,7 @@ button { cursor: pointer; }
 
 /* ---------- permission card ---------- */
 .pet-wrap.asking .bubble { display: none; }
-.askdock { position: fixed; top: 84px; right: 18px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 250px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; z-index: 9; padding: 4px; pointer-events: none; }
+.askdock { position: fixed; top: 84px; right: 18px; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 250px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; z-index: 9; padding: 4px; pointer-events: none; }
 .askdock > * { pointer-events: auto; }
 @media (max-width: 900px) { .askdock { top: 108px; right: 50%; transform: translateX(50%); } .panel.log { top: 108px; } }   /* (the header has two rows there) */
 .askcard { cursor: default; user-select: text; background: var(--panel); border: 3px solid var(--ink); border-left-width: 9px; border-left-color: #ffc94d; border-radius: 22px; padding: 10px 12px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.14), 0 14px 30px var(--shadow); animation: cardin .35s cubic-bezier(.3,1.6,.5,1) both; transform-origin: top right; }
@@ -211,7 +211,7 @@ button { cursor: pointer; }
 
 /* ---------- "/" and "@" autocomplete ---------- */
 .dock { overflow: visible; }
-.suggest { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 10px); max-height: min(340px, 50vh); overflow-y: auto; background: color-mix(in srgb, var(--panel) 98%, transparent); border: 3px solid var(--panel); border-radius: 22px; box-shadow: 0 12px 34px var(--shadow); padding: 6px; z-index: 8; }
+.suggest { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 10px); max-height: min(340px, 50dvh); overflow-y: auto; background: color-mix(in srgb, var(--panel) 98%, transparent); border: 3px solid var(--panel); border-radius: 22px; box-shadow: 0 12px 34px var(--shadow); padding: 6px; z-index: 8; }
 .suggest[hidden] { display: none; }
 .sg { display: block; padding: 7px 12px; border-radius: 16px; cursor: pointer; }
 .sg.on { background: var(--chip); }
@@ -289,7 +289,7 @@ button { cursor: pointer; }
 .shoptabs { display: flex; flex-direction: column; gap: 6px; flex: none; width: 104px; }
 .shoptabs button { text-align: left; white-space: nowrap; border: 3px solid var(--line); background: var(--panel-soft); border-radius: 14px; padding: 5px 4px; font-weight: 600; font-size: 13px; }
 .shoptabs button.on { border-color: var(--accent); background: var(--selected); }
-.shop .items { max-height: 46vh; align-content: start; overflow-y: auto; padding: 2px; }
+.shop .items { max-height: 46dvh; align-content: start; overflow-y: auto; padding: 2px; }
 .shop { display: flex; flex-direction: column; } .shop > * { flex: none; } .shop > .shopbody { flex: 0 1 auto; min-height: 0; } .shoptabs { width: max-content; min-width: 104px; box-sizing: border-box; padding: 2px; overflow: hidden auto; scrollbar-width: thin; } .shoptabs button { flex: none; }   /* a low window: the items and the tabs scroll */
 /* the pal that tries things on */
 .fitting { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 4px 14px; border: 3px solid var(--line); border-radius: 18px; background: var(--panel-soft); overflow: hidden; }
@@ -321,7 +321,7 @@ button { cursor: pointer; }
 .chip.on, .hudbtn.on { background: var(--good); }
 
 /* ---------- multiple-choice question card ---------- */
-.qcard { max-height: min(70vh, 560px); overflow-y: auto; }
+.qcard { max-height: min(70dvh, 560px); overflow-y: auto; }
 .q-block { margin: 0 0 12px; }
 .q-head { display: inline-block; background: var(--chip); color: var(--link); border-radius: 10px; padding: 1px 9px; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
 .q-text { font-weight: 600; font-size: 15px; line-height: 1.25; margin-bottom: 6px; }
@@ -391,7 +391,7 @@ button { cursor: pointer; }
 [data-action="wait"] .cl-hr { transform-origin: 166px 6px; animation: spin 36s linear infinite; }
 
 /* ---------- /btw: a second little head pops up beside the pal ---------- */
-.btws { position: absolute; left: calc(-92px - var(--room, 0px)); top: 30px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
+.btws { position: absolute; left: calc(-92px - var(--room, 0px)); top: calc(30px + var(--down, 0px)); transition: top .25s; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
 .btws.right { left: auto; right: calc(-92px - var(--room, 0px)); }
 .yard > .pet-wrap:has(> .btws.right > .btw) { z-index: 5; }   /* (in front of the next pal, which comes later) */
 .btw { position: relative; width: 96px; cursor: pointer; animation: pop .45s cubic-bezier(.3,1.6,.5,1) both; }
@@ -406,6 +406,7 @@ button { cursor: pointer; }
 .btw + .btw .btwbubble { position: static; box-sizing: border-box; width: 160px; margin: 12px 0 8px -32px; transform-origin: 50% 100%; }   /* below another head: smaller, and in between them, so it covers nobody */
 .btw + .btw .btwbubble > span { -webkit-line-clamp: 3; }
 .btws:has(.btw + .btw + .btw) .btw + .btw .btwbubble > span { -webkit-line-clamp: 2; }
+@media (max-width: 640px), (max-height: 760px) { .btwbubble > span { -webkit-line-clamp: 3; } .btw + .btw .btwbubble > span { -webkit-line-clamp: 2; } }   /* (a low screen: click for the rest) */
 .btwbubble.err { background: var(--bad); }
 
 /* The cards that need an answer stand next to their pal: beside.js sets where. In a small window they are one stack in the middle. */
@@ -454,7 +455,7 @@ button { cursor: pointer; }
 .role-edit { margin-top: 4px; width: 190px; font: inherit; font-size: 11px; font-weight: 700; text-align: center; border: 2px solid var(--accent); border-radius: 12px; padding: 1px 6px; outline: none; }
 
 /* sleeping pals live in little houses on the left (after 2 minutes of napping) */
-.homes { position: fixed; left: 8px; bottom: 182px; width: 152px; max-height: calc(100vh - 250px); display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto; overflow-x: hidden; padding: 6px 4px 0; z-index: 3; pointer-events: auto; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; overscroll-behavior: contain; }
+.homes { position: fixed; left: 8px; bottom: 182px; width: 152px; max-height: calc(100dvh - 250px); display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto; overflow-x: hidden; padding: 6px 4px 0; z-index: 3; pointer-events: auto; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; overscroll-behavior: contain; }
 .homes:empty { display: none; }
 .homes > .house { flex: none; }
 .pet-wrap.homed { display: none; }
@@ -495,7 +496,7 @@ button { cursor: pointer; }
 .yard > .pet-wrap.glast { margin-right: calc(12px + var(--room, 0px)); }
 .hgroup { position: relative; flex: none; width: 148px; margin-top: 12px; padding: 10px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2.5px dashed var(--g); border-radius: 16px; background: color-mix(in srgb, var(--g) 14%, transparent); }
 .hg-name { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1.5; padding: 0 9px; border-radius: 10px; color: #fff; background: var(--g); border: 2px solid rgba(35,32,46,.55); text-shadow: 0 1px 0 rgba(0,0,0,.25); }
-.gmenu { position: fixed; z-index: 30; width: 270px; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px; padding: 8px; box-shadow: 0 6px 0 rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px; }
+.gmenu { position: fixed; z-index: 30; width: 270px; max-height: 60dvh; overflow-y: auto; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px; padding: 8px; box-shadow: 0 6px 0 rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px; }
 .gmenu[hidden] { display: none; }
 .gm-head { font-weight: 700; font-size: 13px; padding: 2px 6px 4px; }
 .gm-row { display: flex; align-items: center; gap: 4px; border-radius: 12px; padding: 2px 4px; }
@@ -581,7 +582,7 @@ body { --news: var(--accent-dark); --on-news: #fff; }
 .pm-item b { font-size: 14px; } .pm-item small { font-size: 11px; color: var(--text-dim); }
 
 /* ---------- information card ---------- */
-.infocard { gap: 4px; padding: 14px 16px; max-height: calc(100vh - 90px); transition: left .25s, top .25s; }
+.infocard { gap: 4px; padding: 14px 16px; max-height: calc(100dvh - 90px); transition: left .25s, top .25s; }
 @media (max-width: 900px) { .infocard { left: 50%; top: 112px; transform: translateX(-50%); } }
 .infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
 .ic-role { font-size: 13px; font-weight: 600; }
@@ -613,5 +614,7 @@ body { --news: var(--accent-dark); --on-news: #fff; }
 .switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-dim); transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s; }
 .switch[aria-checked="true"] i { background: var(--accent); border-color: var(--accent); }
 .switch[aria-checked="true"] i::after { transform: translateX(18px); background: var(--on-accent); }
+.claudeline[hidden], .claudego[hidden] { display: none; } .claudeline, .claudeline:hover { cursor: default; background: none; } .claudego { min-height: 44px; margin: 2px 6px 8px; font-size: 15px; } .claudeline small { overflow-wrap: anywhere; }
+.hudbtn.dot { position: relative; } .hudbtn.dot::after { content: ''; position: absolute; right: -2px; top: -2px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); animation: pop .4s cubic-bezier(.3,1.6,.5,1); }
 [data-world="robot"] :is(.switch, .switch i) { border-radius: 0; }
 [data-world="robot"] .switch i::after { border-radius: 0; }

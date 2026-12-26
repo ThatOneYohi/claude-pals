@@ -1,0 +1,15 @@
+{
+  "name": "Claude Pals",
+  "short_name": "Claude Pals",
+  "description": "Your Claude Code sessions, as pals in a yard",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#8ec9f5",
+  "theme_color": "#8ec9f5",
+  "icons": [
+    { "src": "icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

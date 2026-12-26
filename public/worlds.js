@@ -10,6 +10,7 @@
 //   house(look, kind), shop, hand           same size and class names as the Yard's, so hover, lights and WFH keep working
 //   place(w, h), sign(side), trip(…)        what stands around a group, the sign a pal leaves behind, how it leaves
 //   send(from, to)                          how a message flies over (none: a paper plane) · gone, words: what the signs and buttons say
+//   meetup                                  where pals go while Claude Code gets an update: signs, what they say when they are back, and an icon
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { SHOPS, itemOf, YARD_HATS } from './items.js';
 import { group, parse, seed } from './drawing.js';

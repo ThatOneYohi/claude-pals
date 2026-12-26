@@ -23,6 +23,7 @@ test('every world is complete', async () => {
     assert.match(w.mail, /var\(--accent\)/, `${w.id}: a mailbox in the colours of the theme`);
     for (const k of ['away', 'give', 'booked', 'back']) assert.ok(w.words[k], `${w.id}: words.${k}`);
     assert.equal(w.theme, THEMES[w.id].theme); assert.equal(w.scene, THEMES[w.id].scene);
+    assert.ok(w.meetup.icon && w.meetup.back.length >= 3 && w.meetup.signs.length >= 4 && w.meetup.signs.every((l) => l.length <= 26), `${w.id}: where pals go during an update`);
     assert.ok(w.gone.any.length >= 5 && Object.values(w.gone).flat().every((l) => l.length <= 26), `${w.id}: short lines for the sign`);
     for (const cls of ['house-svg']) assert.match(w.house({ species: 'cat', dress: '#fff' }, w.kind?.(0)), new RegExp(cls));
     assert.ok(!/NaN|undefined/.test(w.place(300, 432, 0) + w.sign(1) + w.shop + w.hand), `${w.id}: a drawing has a hole in it`);
