@@ -45,7 +45,7 @@ On a Mac, `./launch.sh` starts it in the background and opens the page; `./launc
 When there is a new version, a **🎁 Update available** sign on the page shows what changed and updates with one click.
 
 ## Learn more
-- **Everything the app can do:** type `/explain` in the box and a guide pal tells you.
+- **Everything the app can do:** click 📖 at the top for the guide book, or type `/explain` and a word.
 - [Your pals on your phone](docs/phone.md): private, through Tailscale.
 - [Settings](docs/settings.md): how pals ask for permission, the default folder, the port.
 - [Themes](docs/themes.md): switch the look, or make your own.

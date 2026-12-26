@@ -34,7 +34,7 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, folder, folders, hired, fan, groups, pal }) {
+export function setupManager({ api, toast, used, folder, folders, hired, fan, groups, pal }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
   let search = null, report = null, unseen = false, draft = { task: '', folder: null }, view = 'hire', opener = hand;
   // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
@@ -52,7 +52,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups, 
   const show = (open, what = 'hire') => {
     view = what; panel.hidden = !open; mark();
     if (!open) return;
-    if (view === 'report') unseen = report?.phase === 'busy';
+    if (view === 'report') { unseen = report?.phase === 'busy'; used('day'); }
     draw(); [...panel.querySelectorAll('textarea, button')].filter((n) => n.offsetParent).sort((a, b) => (b.tagName === 'TEXTAREA') - (a.tagName === 'TEXTAREA'))[0]?.focus();
     if (view === 'standards') load();
   };
@@ -80,6 +80,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups, 
     if (sent === undefined || std.saving || !std.max || sent.length > std.max) return;
     change({ subject: name, text: sent }, () => {
       if (std.drafts.get(name) === sent) keep(name, null);                     // (you may have typed on while it saved)
+      if (sent.trim()) used('standards');
       toast(sent.trim() ? '📏 Saved. New searches follow your standards.' : `🧹 Saved. Nothing is added for ${name}.`);
     });
   }
@@ -134,7 +135,7 @@ export function setupManager({ api, toast, folder, folders, hired, fan, groups, 
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
     const dir = el('input', { id: 'mgFolder', type: 'text', value: draft.folder ?? folder(), placeholder: '~/some/project (empty = your default folder)' });
-    const go = btn('go', '👉 Find me someone', () => attempt(go, () => api('/api/manager', { task: task.value, folder: dir.value })));
+    const go = btn('go', '👉 Find me someone', () => attempt(go, () => api('/api/manager', { task: task.value, folder: dir.value }).then(() => used('manager'))));
     task.oninput = () => { draft.task = task.value; }; dir.oninput = () => { draft.folder = dir.value; };
     task.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); go.click(); } };
     return [el('p', { textContent: 'Tell me the job. I look into it and bring you the right pals to choose from.' }), search?.error && el('p', { className: 'mg-error', textContent: `😖 ${search.error}` }), task, el('div', { className: 'mg-field' }, el('label', { htmlFor: 'mgFolder', textContent: '📁 Folder' }), el('div', { className: 'mg-dir' }, dir, folders(dir))), go];

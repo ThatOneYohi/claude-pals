@@ -20,17 +20,28 @@ Docs are part of the change: update them in the same commit as the code. Write e
 
 | You changed | Update |
 |---|---|
-| Something users see or do | `guide.mjs` (the in-app `/explain` guide, see below) + `CHANGELOG.md` |
+| Something users see or do | `public/guide.js` (the guide, see below) + `CHANGELOG.md` |
 | An environment variable | `docs/settings.md` + `CHANGELOG.md` |
 | Theme settings or behaviour | `docs/themes.md` + `CHANGELOG.md` |
 | Install, start or stop steps | `README.md` + `CHANGELOG.md` |
 | How the parts fit together, or a big design choice | `docs/how-it-works.md` |
 | Refactor, tests or typos only | nothing |
 
-- **Every new feature gets a TL;DR that the guide pal can tell.** In `guide.mjs`, add one or two plain sentences to `TOUR` (what it is and how to use it; extend a stop that fits, or add one) and the details to `GUIDE`. A feature without this is not finished. If a feature changes or goes away, update its TL;DR too.
 - `README.md` is a short front page. Details go in `docs/`.
-- Add a page to `docs/` only when a topic is too long for `guide.mjs`, and link it in `docs/README.md`.
+- Add a page to `docs/` only when a topic is too long for the guide, and link it in `docs/README.md`.
 - Edit or delete outdated text instead of adding to it. Plain words, short sentences.
 - Check every fact against the code. Never document something that isn't built yet, and don't invent reasons.
-- `CHANGELOG.md`: add a line under "Unreleased" saying what changes for the user. Make the first sentence a short TL;DR: the update sign and the guide pal show only that one.
+- `CHANGELOG.md`: add a line under "Unreleased" saying what changes for the user. Make the first sentence a short TL;DR: the update sign and the guide show only that one.
 - `npm test` checks links, settings, slash commands and page length. At the end, say which docs you updated, or why none were needed.
+
+### The guide: one entry per feature
+`public/guide.js` holds all its words: `TOUR` (the first visit), `PAGES` (the book) and, on a few pages, a `tip`.
+
+- **Every feature gets a page, not a spotlight.** Extend the page where a user would look for it, or add one. Name it after what the user wants to do. A feature without this is not finished.
+- **No page** for standard conventions, for a button whose label says it all, or for looks only. Say so in the pull request.
+- **A tip** only when all three are true: people would miss it or be surprised by it, the app knows the moment they need it, and nothing on the screen says it already. It shows once, never to someone who used the feature, and never takes the focus.
+- **A tour stop** only when a new user can't give a first task, answer a pal or find help without it. The list is closed: a new stop replaces one, and the user has to agree.
+- **Stamps:** call `used('page-id')` where the feature does its work. Set `stamp: false` when there is nothing to try.
+- **Changing or removing a feature** changes or removes its page, tip and stop in the same commit. When a page or chapter is full, shorten, split or merge.
+- **Limits:** tour 5 stops of 25 words · 8 tips of 25 words · 10 pages per chapter · a page has an answer of 25 words, 5 lines of detail and 100 words in all. `npm test` checks them. Never raise a limit to make a test pass: ask the user.
+- Details for developers, settings and theme files belong in `docs/`. The page only links to them.

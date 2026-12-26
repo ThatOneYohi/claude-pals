@@ -5,4 +5,4 @@
 - [Phone](phone.md): when you want to use your pals from your phone or tablet.
 - [How it works](how-it-works.md): before you change the code.
 
-What the app can do is explained in the app itself: type `/explain` (the text is in [guide.mjs](../guide.mjs)). What changed is in the [changelog](../CHANGELOG.md).
+What the app can do is explained in the app itself: open the 📖 guide book (the text is in [public/guide.js](../public/guide.js)). What changed is in the [changelog](../CHANGELOG.md).

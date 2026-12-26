@@ -3,7 +3,7 @@ import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './fac
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
 import { setupSettings, setupClaude, showSwitch, closeSettings, anchor, small } from './settings.js';
-import { startTour } from './tour.js';
+import { setupBook, used, moment } from './book.js';
 import { placeHelpers } from './helpers.js';
 import { watchSize } from './toosmall.js';
 import { setupInfo } from './info.js';
@@ -48,7 +48,7 @@ function outdated() {
 
 // ---------- game save (the server keeps the master copy; localStorage is a fallback) ----------
 const SAVE_KEY = 'claudePals.v1', SEL_KEY = 'claudePals.sel', HOME_KEY = 'claudePals.home';
-const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [], gear: [] };
+const defaults = { xp: 0, coins: 0, tasks: 0, joy: 70, hat: 'none', owned: ['none'], wardrobe: ['dress'], face: [], gear: [], guide: null };
 let save = { ...defaults };
 try { save = { ...defaults, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch {}
 let saveTimer;
@@ -72,8 +72,10 @@ function renderStats() {
 function addXp(xp, coins) {
   const before = levelOf(save.xp);
   save.xp += xp; save.coins += coins;
+  if (save.coins >= 10 && !hasClothes()) moment('afford');                     // (the cheapest hat)
   if (levelOf(save.xp) > before) toast(`🎉 Level up! You are level ${levelOf(save.xp)}`);
 }
+const hasClothes = () => save.owned.length > 1 || save.wardrobe.length > 1 || save.face.length > 0 || save.gear.length > 0;
 function addJoy(n) { save.joy = Math.max(0, Math.min(100, save.joy + n)); }
 
 // ---------- tiny helpers ----------
@@ -202,10 +204,13 @@ function renderQuestionCard(p, a, box) {
   skip.onclick = () => answerAsk(p, a, 'deny', btns);
   refresh();
 }
+const yeses = new Map();                                                       // how often you said Allow to the same kind of thing
 async function answerAsk(p, a, decision, btns, answers) {
   btns.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   try {
     await api('/api/answer', { petId: p.id, askId: a.id, decision, answers });    // the server's 'asked' event clears the card
+    used('ok'); if (decision === 'always') yeses.set('', 1);                    // (you know that button)
+    if (decision === 'allow' && a.canAlways && !yeses.has('')) { const kind = a.alwaysLabel || a.title, n = (yeses.get(kind) || 0) + 1; yeses.set(kind, n); if (n > 2) moment('third-ok', { where: () => stand(p) }); }
     buzz(); floatUp(p, decision === 'deny' ? '🙅' : decision === 'answer' ? '💡' : '💚', decision === 'deny' ? 1 : 3); if (decision !== 'deny' && !p.homed) hop(p);
   }
   catch (e) {
@@ -329,6 +334,7 @@ function showMemory(p, m) {
   p.el.toggleAttribute('data-tired', p.tired);
   p.vacEl.hidden = !p.tired; p.vacEl.disabled = !!m.booked;
   vacationButton(p); renderHouse(p);
+  if (p.tired && !firstHello) moment('tired', { where: () => stand(p), pal: p });
   if (p.action === 'idle') setAction(p, 'idle');                               // the status line says so too
 }
 function vacationButton(p) {
@@ -339,7 +345,7 @@ function vacationButton(p) {
 }
 async function giveVacation(p) {
   p.vacEl.disabled = true;
-  try { await api('/api/task', { petId: p.id, prompt: '/compact' }); }          // the server's events do the rest
+  try { await api('/api/task', { petId: p.id, prompt: '/compact' }); used('vacation'); }   // the server's events do the rest
   catch (e) { toast(e.message); p.vacEl.disabled = false; }
 }
 function leaveForVacation(p) {
@@ -355,7 +361,7 @@ function meetup({ updating, version }) {
   if (updating && !party) {
     const cheer = () => { for (const p of all()) if (p.homed) floatUp(p, world().meetup.icon); };   // (from the houses you only see that something is going on)
     party = { version, since: Date.now(), timer: setInterval(cheer, 2500) }; cheer();
-    for (const p of all()) if (!p.busy && !p.homed && ['idle', 'sleep', 'done'].includes(p.action) && p.wrap.style.visibility !== 'hidden') {   // (hidden: the guide, on its tour)
+    for (const p of all()) if (!p.busy && !p.homed && ['idle', 'sleep', 'done'].includes(p.action)) {
       clearTimeout(p.sleepTimer); clearTimeout(p.homeTimer); p.bubble.classList.remove('show'); p.meetup = true; leave(p, 'meetup');
     }
   } else if (!updating && party) {
@@ -453,11 +459,12 @@ function moveIn(p) {
   const head = h.querySelector('.house-pet');
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
   paint(head, p.look, { gear: p.gear, head: true }); h.style.setProperty('--dress', p.look.dress);
-  h.addEventListener('click', (e) => tapPal(p, e));
+  h.addEventListener('click', (e) => { used('house'); tapPal(p, e); });
   h.querySelector('.pal-stop').onclick = (e) => { e.stopPropagation(); stopPal(p); };
   p.house = h; renderHouse(p); renderUnread(p); renderStop(p);
   $('homes').appendChild(h);
   layoutHomes();
+  if (!firstHello) moment('homed', { where: () => stand(p), pal: p });
 }
 // the house shows the pal's role under its name, so you remember what each sleeper is responsible for
 function houseRole(p, h = p.house) {
@@ -476,13 +483,14 @@ function renderHouse(p) {
   houseRole(p);
 }
 function callToYard(p) {
+  used('house');
   if (p.homed) leaveHome(p);
   select(p); hop(p);
 }
 // Sleep, in the wheel: nap right now, in the house, without waiting for the 2 minutes
 function sendToSleep(p) {
   if (!p || p.kid || p.busy || p.asks.length || p.homed) return;
-  p.sleepSince = Date.now() - HOME_AFTER;
+  p.sleepSince = Date.now() - HOME_AFTER; used('house');
   setAction(p, 'sleep');
   toast(`${p.name} went to bed 😴`);
 }
@@ -640,6 +648,7 @@ function renderGroupMenu() {
   add.append(inp, go); m.append(add); if (typing) { inp.focus({ preventScroll: true }); popBeside(m, groupFrom); inp.scrollIntoView({ block: 'nearest' }); }
 }
 async function setGroup(p, id) {
+  if (id) used('group');
   p.group = id; arrangeGroups(); renderGroupMenu(); renderDock();            // (shown right away; the server tells the other tabs)
   try { await api('/api/pet-group', { petId: p.id, groupId: id }); } catch (e) { toast(e.message); }
   const g = groupOf(p); if (g) showPal(p);
@@ -673,17 +682,17 @@ function popAgain() {
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 
 const wheel = setupWheel({ toast });
-const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
+const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => guide.tell((await api('/api/news/tour', {})).tour), update: () => { used('updates'); return api('/api/news/update', {}); }, toast });
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
 setupWorlds(); watchSize(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
-setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
+setupThemes({ choose: (theme) => { used('themes'); return pref({ theme }); }, onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
-const claudeLine = setupClaude({ api, toast });
+const claudeLine = setupClaude({ api: (path, body) => { if (path === '/api/claude/update') used('updates'); return api(path, body); }, toast });
 const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
 const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save, page: PAGE }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
-  travel: (id) => api('/api/prefs', { world: id }), look: tryTheme, onError: (m) => toast(m), coins: () => save.coins,
+  travel: (id) => { used('worlds'); return api('/api/prefs', { world: id }); }, look: tryTheme, onError: (m) => toast(m), coins: () => save.coins,
   get: (id) => buy('/api/world', id),
 });
 document.addEventListener('themechange', () => { if (!$('shop').hidden && shopTab === 'themes') renderShop(); });
@@ -730,7 +739,7 @@ function wakeUp(p) {
   hop(p);
 }
 function petPal(p) {                                                           // (a sleeping pal sleeps on)
-  floatUp(p, '❤️', 3); addJoy(2); renderStats(); persist(); hop(p);
+  used('coins'); floatUp(p, '❤️', 3); addJoy(2); renderStats(); persist(); hop(p);
 }
 
 function select(p) {
@@ -885,7 +894,7 @@ async function addImage(file) {
   try {
     const p = await prepareImage(file);
     if (!p) throw new Error('unreadable');
-    Object.assign(im, p);
+    Object.assign(im, p); used('picture');
   } catch {
     for (const list of [attached, ...[...drafts.values()].map((d) => d.images)]) if (list.includes(im)) list.splice(list.indexOf(im), 1);
     URL.revokeObjectURL(im.url); renderAttached(); return toast('I could not read that picture.');
@@ -915,11 +924,6 @@ document.addEventListener('drop', (e) => {
   e.preventDefault(); $('prompt').focus(); files.forEach(addImage);
 });
 
-function playTour(r) {                                                          // the guide's answer to /explain, or to what is new
-  const p = pets.get(r.petId) || makePet(r.petId, r.name);
-  select(p); setAction(p, 'idle'); startTour(p, r.tour, { getMode: () => mode, setMode, openLog, openWheel: (more) => openWheel(p, more, { focus: false }), closeWheel: () => wheel.close(), wide: (on) => wide.set(on) });
-}
-
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
 async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
@@ -933,15 +937,18 @@ async function send(now = false, asNew = false) {                               
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
     clearDraft(from);                                                          // (you may be typing to another pal by now)
     buzz(); if (touch.matches) $('prompt').blur();                             // (the keyboard makes room, so you see it start)
-    if (r.manager) { manager.open(r.manager === 'report' ? 'report' : 'hire'); $('nowBtn').disabled = false; renderDock(); return; }   // /manager and /summarize
+    if (/^\//.test(text)) used('commands');
+    if (r.explain !== undefined) { $('nowBtn').disabled = false; renderDock(); return guide.open(r.explain); }   // /explain, or "/explain phone"
+    if (r.manager) { if (r.manager === true && /\s\S/.test(text)) used('manager'); manager.open(r.manager === 'report' ? 'report' : 'hire'); $('nowBtn').disabled = false; renderDock(); return; }   // /manager and /summarize
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
-    if (r.btw) { /* a head pops up beside the pal (btwStart) */ }
-    else if (r.tour) playTour(r);   // /explain: the guide shows you around the page
+    if (splitTags(text, tagList().map((t) => t.name)).some((t) => t.name)) used('tag');
+    if (r.btw) used('btw');   // (a head pops up beside the pal: btwStart)
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
-    else if (r.vacation) select(p);                                            // (the 'vacation' event does the rest)
+    else if (r.vacation) { select(p); used('vacation'); }                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
-    else if (r.queued) say(p, r.direct ? 'On it!' : r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500);
+    else if (r.queued) { used('queue'); say(p, r.direct ? 'On it!' : r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500); }
     else {
+      used('task'); if (!target) used('newpal');
       p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…';
       select(p); setMode('continue');
       sendMail({ el: $('go') }, { el: p.el, pet: p.el }); say(p, 'On it!', 3000);   // your task flies over
@@ -1005,6 +1012,7 @@ const wide = {
     if (open === wide.on()) return;
     document.body.classList.toggle('writing', open); $('writedim').hidden = !open;
     const b = $('wideBtn'), label = open ? 'Smaller' : 'Bigger writing view';
+    if (open) used('wide');
     b.setAttribute('aria-pressed', String(open)); b.setAttribute('aria-label', label); b.title = `${label} (Tab)`;
     fitBox();
   },
@@ -1078,6 +1086,7 @@ function renderNotifyBtn() {
   b.title = serverDesktop ? (on ? 'Desktop pings are on: you get a notification when a pal needs you and you are in another app. Click to turn off.' : 'Click to get a desktop notification when a pal needs you') : (on ? 'Click to turn off browser notifications' : 'Get a browser notification when a pal needs you');
 }
 $('notifyBtn').onclick = async () => {
+  used('alerts');
   if (serverDesktop) {                                                        // the server does the pinging
     alertsPref = !alertsPref; renderNotifyBtn();
     try { await api('/api/prefs', { alerts: alertsPref }); if (alertsPref) { await api('/api/alerts/test', {}); toast('🔔 Alerts on. You should get a test ping now. Nothing? System Settings → Notifications → Claude Pals → Allow.'); } else toast('🔕 Alerts off'); }
@@ -1202,6 +1211,11 @@ function chooseSuggest(idx) {
   hideSuggest();
 }
 $('prompt').addEventListener('input', updateSuggest);
+$('prompt').addEventListener('input', () => {                                 // two things you may not know are there
+  const text = $('prompt').value; if (text.length > 160 && !wide.on()) moment('long');
+  const at = text.length < 3 || mode === 'group' ? null : [...pets.values()].find((p) => !p.kid && !p.special && p !== selected && new RegExp(`(^|\\s)${p.name.replace(/[^\p{L}\d]/gu, '\\$&')}(?=[\\s,.!?])`, 'u').test(text));
+  if (at) moment('name', { pal: at });
+});
 $('prompt').addEventListener('blur', () => setTimeout(hideSuggest, 120));
 $('suggest').addEventListener('mousedown', (e) => { e.preventDefault(); const r = e.target.closest('.sg'); if (r) chooseSuggest(Number(r.dataset.i)); });
 $('suggest').addEventListener('mousemove', (e) => { const r = e.target.closest('.sg'); if (r && Number(r.dataset.i) !== sg.i) { sg.i = Number(r.dataset.i); $('suggest').querySelector('.sg.on')?.classList.remove('on'); r.classList.add('on'); } });
@@ -1234,7 +1248,7 @@ const placeCards = setupBeside({
   cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: wheel.owner() === c._beside ? wheel.box : stand(c._beside) })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: wheel.owner() === selected ? wheel.box : stand(selected) }] : [])],
   pals: () => [...[...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el), ...document.querySelectorAll('.btw > .pet, .btwbubble.show')],   // (and the heads of side questions)
 });
-const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
+const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
@@ -1256,7 +1270,7 @@ dockWatch.observe(document.querySelector('.dock'));
 setupMenu(); setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); popAgain(); });
 
 async function sayBye(p) {
-  try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
+  try { await api('/api/retire', { petId: p.id }); used('bye'); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
   // Don't wait for the live stream to say so: if it has gone stale the pal would stay on screen until a reload.
   if (pets.get(p.id) === p) removePet(p);
 }
@@ -1265,7 +1279,7 @@ async function sayBye(p) {
 // The first page is for work, the most used first, clockwise from the top. The second is for fun and rare things, with Say bye last.
 // Nothing ever moves: what can't be used now is grey and says why.
 const stand = (p) => p.house || p.wrap;                                        // what you see of a pal: itself, or its house
-const stopPal = (p) => api('/api/stop', { petId: p.id }).catch((e) => toast(e.message));
+const stopPal = (p) => api('/api/stop', { petId: p.id }).then(() => used('stop')).catch((e) => toast(e.message));
 const intoPanel = (find) => { if (document.body.classList.contains('kb')) find()?.focus({ preventScroll: true }); };   // with the keyboard you go along into what opened
 function chatWith(p) {
   select(p); setMode('continue'); $('prompt').focus();
@@ -1278,7 +1292,7 @@ const WHEEL = {
     if (!/^\/btw\b/.test(box.value)) box.value = `/btw ${box.value}`;
     box.setSelectionRange(box.value.length, box.value.length); box.dispatchEvent(new Event('input', { bubbles: true }));
   },
-  card(p) { select(p); infoCard.show(true); placeCards(); },
+  card(p) { used('card'); select(p); infoCard.show(true); placeCards(); },
   wake(p) { select(p); wakeUp(p); chatWith(p); },
   terminal(p) { select(p); api('/api/terminal', { petId: p.id }).then(() => toast('⌨️ Opened Terminal. Pick a server in /mcp to log in.')).catch((e) => toast(e.message)); },
   dress(p) { select(p); openShop(true); },
@@ -1312,11 +1326,12 @@ function wheelAt(p, radius) {
   const r = stand(p).getBoundingClientRect(), R = radius + 40, pet = p.el.getBoundingClientRect(), c = { x: r.left + r.width / 2, y: p.homed ? r.top + r.height * .4 : pet.top + pet.height / 2 };
   const cards = $('askdock'), top = innerWidth <= 900 && cards.children.length ? Math.min(cards.getBoundingClientRect().bottom + 4, innerHeight - 2 * R - 10) : 8;   // (a small window: stay clear of a card that needs an answer)
   const x = Math.max(R, Math.min(c.x, innerWidth - R)), y = Math.max(top + R, Math.min(c.y, innerHeight - R - 10));
-  return { x, y, away: p.homed || p.wrap.style.visibility === 'hidden' || Math.hypot(x - c.x, y - c.y) > 40 };   // (hidden: the guide, out on its tour)
+  return { x, y, away: p.homed || Math.hypot(x - c.x, y - c.y) > 40 };
 }
+const MORE_RING = [0, 60, 120, 180, 240, 315], wheelRadius = () => Math.max(96, Math.min(innerWidth <= 560 ? 134 : 142, (Math.min(innerWidth, innerHeight) - 96) / 2));   // (a phone on its side is low)
 function openWheel(p, more = false, { focus = true } = {}) {
-  const radius = Math.max(96, Math.min(innerWidth <= 560 ? 134 : 142, (Math.min(innerWidth, innerHeight) - 96) / 2));   // (a phone on its side is low)
-  return wheel.open({ owner: p, label: `What to do with ${p.name}`, angles: more ? [0, 60, 120, 180, 240, 315] : RING, radius, items: () => (more ? moreItems(p) : workItems(p)),
+  const radius = wheelRadius(); used('wheel');
+  return wheel.open({ owner: p, label: `What to do with ${p.name}`, angles: more ? MORE_RING : RING, radius, items: () => (more ? moreItems(p) : workItems(p)),
     at: () => wheelAt(p, radius), from: () => stand(p), gone: () => pets.get(p.id) !== p, back: more ? () => openWheel(p) : null, letter: () => chatWith(p),
     hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
 }
@@ -1367,9 +1382,33 @@ function askRole(p) {
 }
 document.addEventListener('click', (e) => { if (menuFor && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
 
+// ---------- the guide: the 📖 book, its stamps and the tips (book.js, tour.js; the words are in guide.js) ----------
+// used('stop') where a feature does its work gives its page a stamp, moment('flag', …) says that something happened that a page has a tip about.
+const GUIDE = { name: 'the guide', log: [], asks: [], busy: false, homed: false, action: 'idle' };   // enough of a pal to show a wheel with
+const guide = setupBook({
+  get: () => save.guide, set: (g) => { save.guide = g; }, keep: persist, toast, earn: (n) => { save.coins += n; renderStats(); },
+  clear: () => { wheel.close(); wide.set(false); closeSettings(); $('logpanel').hidden = $('shop').hidden = true; if (!$('managerPanel').hidden) manager.close(); infoCard.show(false); $('hud').classList.remove('open'); },
+  focus: () => { if (touch.matches) document.activeElement?.blur(); else $('prompt').focus({ preventScroll: true }); },   // (no keyboard on a phone)
+  mode: () => mode, setMode, openLog, wide: (on) => wide.set(on), closeWheel: () => wheel.close(),
+  wheel(more, face) {                                                          // the guide has a wheel like any pal, only to look at
+    const radius = wheelRadius(), low = innerHeight <= 520 && innerWidth > 640;  // (a phone on its side: the guide stands next to it, else below it)
+    wheel.open({ owner: GUIDE, label: 'What you can do with a pal', angles: more ? MORE_RING : RING, radius, items: () => (more ? moreItems(GUIDE) : workItems(GUIDE)).map((i) => ({ ...i, stay: true, run() {} })),
+      at: () => ({ x: low ? radius + 60 : innerWidth / 2, y: Math.max(radius + 44, innerHeight * .42 - (small.matches ? 56 : 0)), away: true }), from: () => null, hub: { label: 'The guide', run() {}, face: () => face({ round: true }) } }, { focus: false });
+  },
+});
+// What somebody who was here before there was a book surely did already
+function triedBefore(ev) {
+  const logs = ev.pets.flatMap((p) => p.log), had = (kind, test = () => true) => logs.some((e) => e.kind === kind && test(e.text || ''));
+  return Object.entries({
+    task: save.tasks > 0 || had('you'), newpal: ev.pets.length > 0 || save.tasks > 0, log: save.tasks > 4, wheel: save.tasks > 4, coins: save.tasks > 0, btw: had('you', (t) => /^\/btw\b/.test(t)), commands: had('you', (t) => /^\/[a-z]/.test(t)), picture: had('you', (t) => /\[Image #\d/.test(t)),
+    talk: had('mail'), group: (ev.groups || []).length > 0, shop: hasClothes(), worlds: (ev.worlds || []).length > 1, phone: AWAY || (ev.phones || []).length > 0, day: !!ev.report, alerts: notifyOn,
+  }).filter(([, did]) => did).map(([id]) => id);
+}
+
 setupKeys({
-  pals: () => [...pets.values()].filter((p) => !p.kid), stand, selected: () => (selected && !selected.kid ? selected : null), select, wheel, openWheel, openLog, chat: chatWith, manager, wide, isNew: () => mode === 'new',
+  pals: () => [...pets.values()].filter((p) => !p.kid), stand, selected: () => (selected && !selected.kid ? selected : null), select, wheel, openWheel, openLog, chat: chatWith, manager, wide, guide, used, isNew: () => mode === 'new',
   menus: [
+    { el: $('tipCard'), close: () => guide.closeTip(), quiet: true },
     { el: $('groupMenu'), close: () => { toggleGroupMenu(false); groupFrom?.focus({ preventScroll: true }); } },
     { el: $('palMenu'), close: () => { closePalMenu(); menuFrom.focus({ preventScroll: true }); } },
     { el: $('cwdMenu'), close: () => { toggleFolders(false); folderAt.input.focus(); } },
@@ -1552,6 +1591,7 @@ function renderShop() {
         save.coins -= h.price; bagOf(h).push(keyOf(h)); toast(`You bought the ${h.name}!`);
       }
       const putOn = (at, id) => { pal.gear = { ...pal.gear, [w]: { ...pal.gear?.[w], [at]: id } }; redress(pal); api('/api/gear', { petId: pal.id, world: w, slot: at, id }).catch((e) => toast(e.message)); };
+      used('shop');
       if (slot) { putOn(slot.id, h.id); persist(); renderStats(); renderShop(); return; }
       if (held) putOn(local.id, null);                                         // it puts down the one from here
       pal.el.dataset[key] = h.id; redress(pal);
@@ -1571,7 +1611,7 @@ function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpa
 const toggleShop = () => { if (!$('shop').hidden && !shopOwned) $('shop').hidden = true; else openShop(false); };
 $('shopBtn').onclick = toggleShop; setupShopfront(toggleShop);
 function giveTreat(p) {
-  save.coins -= 5; addJoy(15); floatUp(p, '🍰', 1); floatUp(p, '❤️', 3); say(p, 'Yummy!! 🍰', 4000);
+  used('coins'); save.coins -= 5; addJoy(15); floatUp(p, '🍰', 1); floatUp(p, '❤️', 3); say(p, 'Yummy!! 🍰', 4000);
   persist(); renderStats(); wheel.refresh();
 }
 
@@ -1590,6 +1630,7 @@ function renderUnread(p) {
   const n = unreadOf(p).length;
   showCount(p.wrap.querySelector('.label > .newdot'), n);
   p.el.toggleAttribute('data-flag', n > 0 && !p.busy);                          // (a working pal has its hands full)
+  if (n && !p.busy && !firstHello) moment('flag', { where: () => stand(p) });
   if (p.house) { const m = p.house.querySelector('.mailbox'); m.hidden = !n; showCount(m.querySelector('.newdot'), n); }
   if (wheel.owner() === p) wheel.refresh();
   if (p === selected) renderNewBtn();
@@ -1652,7 +1693,6 @@ function entryNode(p, en) {
     pre.append(b);
   }
   const actions = Object.assign(document.createElement('div'), { className: 'entry-actions' });
-  if (en.open) expanded.add(en);                               // (the tour opens in full)
   if (en.text.length > LONG_MESSAGE) {
     d.classList.toggle('collapsed', !expanded.has(en));
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'entry-btn', textContent: expanded.has(en) ? 'Show less ▴' : 'Read more ▾' });
@@ -1677,6 +1717,7 @@ let logView = { id: null, entries: [], nodes: [] };
 // ---------- "what is it doing right now" and the log of one helper ----------
 let logFocus = null;        // {id, label, task}: show only this helper's part of the log
 function openLog() {
+  used('log');
   const p = selected && !selected.kid ? selected : null, closed = $('logpanel').hidden;
   if (p && closed) p.newMark = null;
   if (closed || (p && unreadOf(p).length)) logView.id = null;                  // go to the latest message, even if you had scrolled up
@@ -1906,6 +1947,7 @@ const handlers = {
       if (pick) { select(pick); setMode('continue'); if (!pick.busy) say(pick, 'Welcome back! 💕', 5000); }
     } else if (selected) select(pets.get(selected.id) || null);
     renderStats(); renderEmpty(); portal.update(ev); if (!ev.worlds?.length) portal.starter();
+    guide.start({ isNew: !ev.pets.length && !save.tasks, tried: () => triedBefore(ev) }); if (AWAY) used('phone');
   },
   skillLocked(ev) { const p = owner(ev); if (!p || p.locks.some((l) => l.id === ev.id)) return; p.locks.push({ id: ev.id, skill: ev.skill, args: ev.args }); renderLocks(p); },
   lockGone(ev) { const p = owner(ev); if (p) dropLock(p, ev.id); },
@@ -1935,11 +1977,12 @@ const handlers = {
   worlds(ev) {
     if (ev.coins !== null) { save.coins = ev.coins; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} renderStats(); if (!$('shop').hidden) renderShop(); }
     if (portal.update(ev) === ev.got) settle();
+    if (ev.worlds?.length > 1) used('worlds');
     portal.welcome(ev.got);
   },
   themeGot(ev) {
     save.coins = ev.coins; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} renderStats();
-    settle(); portal.gotTheme(themesHere().find((t) => t.id === ev.id)?.name || 'The theme');
+    used('themes'); settle(); portal.gotTheme(themesHere().find((t) => t.id === ev.id)?.name || 'The theme');
   },
   theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { if (!AWAY) news.blocked(ev.why); },                             // (from outside you can't update at all: see hello)
@@ -1948,7 +1991,7 @@ const handlers = {
   save(ev) {                                                                   // your other page earned or spent something
     if (ev.page === PAGE) return;
     clearTimeout(saveTimer); save = { ...defaults, ...ev.save }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
-    renderStats(); wheel.refresh(); if (!$('shop').hidden) renderShop();
+    renderStats(); wheel.refresh(); if (!$('shop').hidden) renderShop(); guide.refresh();
   },
   news(ev) { news.update(ev.news, { error: ev.error }); },
   folders(ev) { setFolders(ev.folders); },
@@ -1997,7 +2040,7 @@ const handlers = {
     const p = owner(ev); if (!p) return;
     p.busy = true; p.wfh = !!p.homed; setAction(p, 'think', '');
   },
-  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) sendMail(end(a), end(b)); },
+  mail(ev) { const a = owner(ev), b = pets.get(ev.to); const end = (p) => (p.homed && p.house ? { el: p.house } : { el: p.el, pet: p.el }); if (a && b) { sendMail(end(a), end(b)); used('talk'); } },
   say(ev) {
     const a = actorOf(ev); if (!a) return;
     if (!a.kid) say(a, ev.text);
@@ -2054,7 +2097,7 @@ const handlers = {
   },
 };
 
-const phoneCard = setupPhoneCard({ api, toast, onAdded: (p) => { toast(`🎉 ${p.name} is in!`); if (selected && !selected.kid) floatUp(selected, '📱', 3); } });
+const phoneCard = setupPhoneCard({ api, toast, onAdded: (p) => { used('phone'); toast(`🎉 ${p.name} is in!`); if (selected && !selected.kid) floatUp(selected, '📱', 3); } });
 let es = null, lastMsg = 0, sawHb = false, retry = null;                       // sawHb: an older server only sends silent heartbeats, so then there is nothing to watch
 const offline = setupOffline(() => open());
 let refused = '';                                                              // why the code in the link didn't work: only matters when this phone isn't in already

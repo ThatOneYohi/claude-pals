@@ -5,6 +5,9 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- A **📖 guide book** at the top: search it, or pick a chapter, and press **▶ Show me** to see a feature on the page itself. What you use gets a stamp, and a full chapter earns 🪙 10. What you did before has its stamps already. **/explain phone** goes straight to a page.
+- The guide comes by with a tip when something is new to you, like a pal that holds up a flag or a memory that is almost full. Each tip comes once, never for something you used already, and **💡 Tips** in **⚙️ Settings** switches them off.
+- The tour is four short stops now, and you try things yourself: give a task, answer a card and open a wheel, all just for practice. The guide offers it on your first visit. The guide is no pal any more, so it takes no place in the yard. A Guide pal you still have keeps its Log until you say bye.
 - Unread messages fit the world and the theme: each world has its own mailbox at the houses and its own flag, and the numbers, the "New" line and the "new messages" button take the theme's main colour.
 - A window that is too small says so: Claude Pals needs at least 320 × 340. Make the window bigger or zoom out and the page is back, with your text still there.
 - Every kind of pal has things of its own in every world: like a fishing rod for cats, a hydrant buddy for dog-bots, sugar cubes for Teapuffs and an orbit for chips with a 0. The Shop shows what fits the pal you selected.
@@ -28,7 +31,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Squads: when a job has big separate parts, the manager proposes two or three pals that work at the same time, and you hire them with one click. They share one plan, may message each other, and the lead puts the parts together. Prefer it cheaper? **🧍 One pal instead** is one click too. A line above the cards says why it is one pal or a squad.
 - Write to a whole group or squad at once: select one of its pals and pick **📣** next to **Ask**, or click its name under **🗂️ Groups** around the manager's hand. Who is free starts right away, who is working reads it after the current step.
 - Tag a pal or a group: type **@** in the message box and pick a name from the small list above it. The tag lights up in the box, a group in its own colour. The pal you write to then knows who you mean: the job and folder of a pal, or who is in a group.
-- A **🎁 Update available** sign next to the logo when there is a new version. Click it to see what changed, or let the guide pal tell you the short version. **⬆️ Update now** gets it and restarts Claude Pals, as long as nobody is working. It checks GitHub at the start and every 6 hours; [`PALS_NO_UPDATE_CHECK`](docs/settings.md) turns that off.
+- A **🎁 Update available** sign next to the logo when there is a new version. Click it to see what changed, or let the guide tell you the short version. **⬆️ Update now** gets it and restarts Claude Pals, as long as nobody is working. It checks GitHub at the start and every 6 hours; [`PALS_NO_UPDATE_CHECK`](docs/settings.md) turns that off.
 - A manager: click the pointing hand (or type `/manager`) and describe a job. It checks online how to approach it and proposes up to three pals, each with its own model, effort and prompt. You can change the prompt before you hire one.
 - Working from home: when a pal in its house gets a message from another pal, the lights go on in its windows, with a **WFH** sign, and you see its shadow while it works from there. Click the house and choose **📣 Call** to bring it out.
 - The `/explain` tour now also shows the manager, the information card, and pals helping each other.
@@ -41,7 +44,6 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Unread messages: a number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).
-- `/explain` is now a live tour: the guide pal hops around the page, lights up each part and shows how it works. The full text is still in its Log.
 - Separate pages for [settings](docs/settings.md), [themes](docs/themes.md) and [how it works](docs/how-it-works.md), so the README stays short.
 - Themes: Meadow, Night, Beach and Autumn, or your own `.css` file. Open pages update when a theme file changes.
 - A prompt in the README that lets your AI assistant set up Claude Pals for you.

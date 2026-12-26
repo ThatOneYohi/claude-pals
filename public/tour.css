@@ -1,4 +1,4 @@
-/* The /explain tour (tour.js). The layer lets clicks through, so the page keeps working underneath. */
+/* The guide walking over the page: the tour, and "Show me" (tour.js). The layer lets clicks through, so the page keeps working underneath. */
 .tour { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
 body.touring > .askdock { z-index: 41; }   /* a real pal that needs you stays on top */
 
@@ -6,6 +6,7 @@ body.touring > .askdock { z-index: 41; }   /* a real pal that needs you stays on
 .tour-spot::after { content: ''; position: absolute; inset: -4px; border: 4px solid var(--accent); border-radius: 30px; animation: tourring 1.3s ease-in-out infinite; }
 .tour-spot.none { box-shadow: 0 0 0 200vmax rgba(16,12,40,.35); }
 .tour-spot.none::after { display: none; }
+.tour-spot.round, .tour-spot.round::after { border-radius: 50%; } .tour-spot.round::after { animation: none; }
 @keyframes tourring { 50% { inset: -10px; border-radius: 36px; opacity: .45; } }
 
 .tour-actor { position: absolute; display: flex; align-items: flex-end; gap: 14px; width: min(540px, calc(100vw - 24px)); }
@@ -14,31 +15,27 @@ body.touring > .askdock { z-index: 41; }   /* a real pal that needs you stays on
 .tour-act { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%) scale(0); transition: transform .25s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; background: var(--ink); color: #fff; border-radius: 14px; padding: 3px 11px; font-size: 13px; font-weight: 600; z-index: 2; }
 .tour-act.show { transform: translateX(-50%) scale(1); }
 
-.tour-bubble { position: relative; flex: 1; min-width: 0; margin-bottom: 34px; background: var(--panel); color: var(--text); border: 3px solid var(--ink); border-radius: 24px; padding: 14px 16px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.18); transform: scale(0); opacity: 0; transform-origin: left bottom; transition: transform .28s cubic-bezier(.3,1.5,.5,1), opacity .15s; }
-.tour-actor.flip .tour-bubble { transform-origin: right bottom; }
-.tour-bubble.show { transform: none; opacity: 1; pointer-events: auto; }
+.tour-bubble { position: relative; flex: 1; min-width: 0; margin-bottom: 34px; background: var(--panel); color: var(--text); border: 3px solid var(--ink); border-radius: 24px; padding: 14px 16px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.18); pointer-events: auto; }
 .tour-bubble::before { content: ''; position: absolute; left: -11px; bottom: 26px; width: 16px; height: 16px; background: var(--panel); border-left: 3px solid var(--ink); border-bottom: 3px solid var(--ink); transform: rotate(45deg); }
 .tour-actor.flip .tour-bubble::before { left: auto; right: -11px; transform: rotate(225deg); }
-.tour-text { font-size: 16px; line-height: 1.4; font-weight: 500; padding-right: 22px; }
+.tour-text { font-size: 16px; line-height: 1.4; font-weight: 500; padding-right: 22px; min-height: 2.8em; }
 .tour-text b { color: var(--accent-text); font-weight: 700; }
-.tour-word { white-space: nowrap; }
-.tour-letter { opacity: 0; }
-.tour-letter.on { opacity: 1; }
-.tour-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tour-x { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 15px; font-weight: 700; color: var(--text-dim); padding: 2px 5px; }
 .tour-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
-.tour-row .chip:disabled { opacity: .4; cursor: default; }
+.tour-row [hidden] { display: none; }
 .tour-row .tour-next { background: var(--accent); color: var(--on-accent); white-space: nowrap; }
 .tour-dots { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 3px; }
 .tour-dots i { flex: 0 1 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background .3s; }
 .tour-dots i.on { background: var(--accent); }
 
-.tour-dock { pointer-events: none; }
+.tour-guide.clickme { pointer-events: auto; cursor: pointer; border-radius: 30px; outline: 4px solid var(--accent); outline-offset: 6px; animation: clickme 1.2s ease-in-out infinite; }
+@keyframes clickme { 50% { outline-offset: 12px; } }
+.tour-guide .tour-prop { position: absolute; left: 50%; top: calc(100% - 26px); translate: -50% 0; margin: 0; white-space: nowrap; pointer-events: auto; z-index: 3; }   /* a button it shows on itself */
+.tour-actor { z-index: 2; } .tour-dock { pointer-events: auto; max-height: none !important; overflow: visible; }
 .tour-ghost { position: absolute; display: flex; align-items: center; background: var(--panel); border: 3px solid var(--accent-2); border-radius: 22px; padding: 0 16px; font-size: 16px; font-weight: 500; white-space: pre; overflow: hidden; }
 .tour-ghost::after { content: ''; width: 2px; height: 1.2em; margin-left: 2px; background: var(--accent); animation: curs .9s steps(2) infinite; }
 
-.tour.paused .tour-spot::after, .tour.paused .tour-ghost::after { animation-play-state: paused; }
-.tour.leaving .tour-spot { box-shadow: 0 0 0 200vmax transparent; }
-.tour.leaving .tour-spot::after { display: none; }
 @media (max-width: 640px) { .tour-guide { width: 92px; } .tour-text { font-size: 14px; } .tour-dots { display: none; } .tour-row .tour-next { margin-left: auto; } }
-@media (prefers-reduced-motion: reduce) { .tour * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tour *, .tour-guide.clickme { transition: none !important; animation: none !important; } }
+@media (max-height: 520px) { .tour-dock { top: calc(8px + var(--st)) !important; } .tour-dock :is(.ask-body, .ask-more) { display: none; } .tour-guide { width: 64px; } .tour-text { min-height: 0; } }   /* (a very low screen: room for the card and the guide) */
+@media (max-width: 360px) { .tour-guide { width: 70px; } }

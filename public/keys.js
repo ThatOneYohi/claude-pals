@@ -23,7 +23,7 @@ export function nearest(from, list, key) {
 const near = (from, list, key) => { const others = list.filter((n) => n !== from); return others[nearest(from.getBoundingClientRect(), others.map((n) => n.getBoundingClientRect()), key)]; };
 
 // pals(): every pal · stand(p): what you see of it (its house, or the pal) · menus: [{ el, close(), quiet }], the small windows (quiet: nothing in it to use, so the arrows go on as usual)
-export function setupKeys({ pals, stand, selected, select, wheel, openWheel, openLog, chat, manager, menus, wide, isNew }) {
+export function setupKeys({ pals, stand, selected, select, wheel, openWheel, openLog, chat, manager, menus, wide, isNew, guide, used }) {
   const prompt = $('prompt'), body = document.body, kb = () => body.classList.contains('kb');
   const palOf = (n) => pals().find((p) => p.wrap === n || p.house === n);
   const row = () => [...all($('homes'), '.house'), ...all($('yard'), '.pet-wrap, .kid').sort((a, b) => middle(a) - middle(b))];
@@ -34,10 +34,10 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   const ownOf = (p) => all(stand(p), '.vac, .pal-stop');
   const menu = () => menus.find((m) => !m.quiet && seen(m.el)), openMenu = () => menu() || menus.find((m) => seen(m.el));
   const lists = (a) => a.nextElementSibling?.matches('[data-folders]') && seen(a.nextElementSibling);   // a folder box with a ▾ list: ↓ opens that
-  const side = () => [$('logpanel'), $('shop'), $('managerPanel')].filter(seen);
+  const side = () => [$('logpanel'), $('shop'), $('managerPanel'), $('book')].filter(seen);
   const closeSide = (at) => {                                                  // the one you are in, else any
     const open = side(), p = open.find((x) => x.contains(at)) || open[0]; if (!p) return false;
-    if (p === $('managerPanel')) manager.close(); else { const at = p === $('shop') && p.getAttribute('aria-label') === 'Shop' && [$('shopfront'), $('shopBtn')].find(seen); p.hidden = true; goTo(at) || toPal(); }   // (Dress up goes back to the pal)
+    if (p === $('managerPanel')) manager.close(); else if (p === $('book')) guide.close(); else { const at = p === $('shop') && p.getAttribute('aria-label') === 'Shop' && [$('shopfront'), $('shopBtn')].find(seen); p.hidden = true; goTo(at) || toPal(); }   // (Dress up goes back to the pal)
     return true;
   };
 
@@ -82,13 +82,14 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
       if (n) goTo(n); else if (up) goTo(topRow()[0]); else if (down) goTo(card._beside ? stand(card._beside) : null) || toPal();
       return true;
     }
+    if (a.closest('.tipcard')) { if (flat) goTo(near(a, all($('tipCard')), key)); else if (up) toPal(); else goTo(prompt); return true; }
     if (a.closest('.hud')) { if (flat) goTo(near(a, topRow(), key)); else if (down) goTo(all($('askdock'))[0]) || toPal(); return true; }
     if (a.id === 'manager' || a.id === 'shopfront') { if (flat) goTo(corners().find((n) => n !== a)); else if (up) goTo(isNew() ? $('cwd') : prompt); return true; }
     if (a === prompt) {
       if (!$('suggest').hidden) return false;                                  // the list of commands and tags has its own arrows
       const v = a.value, start = !a.selectionStart && !a.selectionEnd, end = a.selectionStart === v.length && a.selectionEnd === v.length;
       if (wide.on()) return false;
-      if (up && start) return goTo(all($('queued'))[0]) || toPal();
+      if (up && start) return goTo(all($('queued'))[0]) || goTo(all($('tipCard'))[0]) || toPal();
       if (down && end) return goTo(isNew() ? $('cwd') : corners()[0]) || true;
       if (flat && !v) { const seg = all($('seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))]?.click(); goTo(prompt); return true; }
       return false;
@@ -146,7 +147,8 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     }
     if (e.key === '?') { help(); return mine(); }
     if (/^[1-9]$/.test(e.key)) { const q = inOrder()[e.key - 1]; if (q) goTo(stand(q)); return mine(); }
-    if (e.key.length === 1 && !a.closest('#managerPanel, #shop')) { if (p) chat(p); else goTo(prompt); }   // the letter itself still lands in the box
+    if (e.key.length === 1 && a.closest('#book')) guide.typing();             // (in the book your letters search)
+    else if (e.key.length === 1 && !a.closest('#managerPanel, #shop')) { if (p) chat(p); else goTo(prompt); }   // the letter itself still lands in the box
   }, true);
 
   // ---------- the line in the message box that says what the keys do right now, and the full list (?) ----------
@@ -179,6 +181,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   ];
   function help(open = card.hidden) {
     const inside = card.contains(document.activeElement); card.hidden = !open;
+    if (open) used('keys');
     if (!open) { if (inside) $('keysBtn').focus({ preventScroll: true }); return; }
     const line = ([keys, text]) => { const p = document.createElement('p'), k = document.createElement('span'), b = document.createElement('b'); k.append(...cap(...keys)); b.textContent = text; p.append(k, b); return p; };
     const done = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: 'Got it', onclick: () => help(false) });

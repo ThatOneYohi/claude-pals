@@ -1,240 +1,168 @@
-// The /explain tour: the guide pal leaves its spot, hops around the real page, lights up each part and shows how it works.
-// The words and the order are TOUR in guide.mjs. Nothing here changes your pals or sends anything: every demo is put back afterwards.
-import { paint, setGear, world } from './worlds.js';
-import { SHOPS } from './items.js';
+// The guide itself, walking over the page: the first tour, "Show me" from the book, and what is new. It lights up the real thing and stands next to it.
+// It is not one of your pals: it takes no place in the yard, and nothing here changes your pals or sends anything. Every demo is put back afterwards.
+// The words are in guide.js (and newsTour in update.mjs). The book and the tips are in book.js.
+import { paint, calm } from './worlds.js';
+import { LOOKS } from './pet.js';
 
 const $ = (id) => document.getElementById(id);
-const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
-const STOPPED = Symbol('stopped');   // thrown inside a step when you move on, so whatever it was doing ends there
-let tour = null;
+export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null && k !== false)); return n; };
+export const btn = (className, textContent, onclick, more = {}) => el('button', { type: 'button', className, textContent, onclick, ...more });
+export const rich = (text) => text.split('**').flatMap((t, i) => (i % 2 ? [el('b', { textContent: t })] : t.split('*').map((u, k) => (k % 2 ? el('i', { textContent: u }) : u))));   // **bold** and *italic*
+export const seen = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+export const first = (sel) => (sel ? [...document.querySelectorAll(sel)].find(seen) : null) || null;
+const inMenu = (sel) => !!sel && [...document.querySelectorAll(sel)].some((n) => $('hud').contains(n) && n !== $('logo'));   // (on a phone the header is behind the logo)
+export const spotOf = (sel) => first(sel) || (inMenu(sel) ? $('logo') : null);
 
-// What happens at a stop. open: before the guide gets there · run: while it talks · close: put everything back.
+// ---------- what the guide looks like ----------
+export function guidePet(opts = {}) {
+  const look = LOOKS[0], n = el('div', { className: 'pet' });
+  Object.assign(n.dataset, { action: 'idle', mood: 'ok', species: look.species, hat: 'glasses', outfit: 'dress' });
+  for (const k of ['eyes', 'nose', 'mouth', 'skin', 'hair', 'laptop', 'book', 'glass', 'hammer', 'flash']) n.dataset[k] = 'default';
+  paint(n, look, opts); return n;
+}
+// Little things that fly up from something
+export function sparkle(at, emojis) {
+  if (calm.matches || !seen(at)) return;
+  const r = at.getBoundingClientRect(), box = el('div', { className: 'sparkle' }); box.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top}px`;
+  emojis.forEach((e, i) => { const s = el('span', { className: 'float', textContent: e }); s.style.setProperty('--dx', `${(i - emojis.length / 2) * 34}px`); s.style.animationDelay = `${i * .08}s`; box.append(s); });
+  document.body.append(box); setTimeout(() => box.remove(), 1900);
+}
+// Next to r (a rectangle on the screen), where it covers the least of it. The box is turned around when that is on its right.
+export function beside(box, r) {
+  const w = box.offsetWidth, h = box.offsetHeight, gap = 18, edge = 12, cx = (x) => Math.max(edge, Math.min(x, innerWidth - w - edge)), cy = (y) => Math.max(edge, Math.min(y, innerHeight - h - edge));
+  let at = { x: cx((innerWidth - w) / 2), y: cy((innerHeight - h) * .4) };
+  if (r) {
+    const mx = r.left + r.width / 2 - w / 2, my = r.top + r.height / 2 - h / 2;
+    const over = (p) => Math.max(0, Math.min(p.x + w, r.right) - Math.max(p.x, r.left)) * Math.max(0, Math.min(p.y + h, r.bottom) - Math.max(p.y, r.top));
+    const above = [mx, r.top - h - gap], below = [mx, r.bottom + gap], sides = [[r.right + gap, my], [r.left - w - gap, my]];
+    at = (r.bottom < 90 ? [below, ...sides, above] : [above, ...sides, below]).map(   // (the first that covers least; under the header, not over it)
+      ([x, y]) => ({ x: cx(x), y: cy(y) })).reduce((a, b) => (over(b) < over(a) ? b : a));
+  }
+  box.style.left = `${at.x}px`; box.style.top = `${at.y}px`; box.classList.toggle('flip', !!r && r.left + r.width / 2 > at.x + w / 2 + 1);
+}
+
+// ---------- what happens at a stop. open: when the guide gets there · close: put everything back ----------
+const later = async (t, list, ms, run) => { const at = t.i; for (const x of list) { if (tour !== t || t.i !== at) return false; run(x); await new Promise((r) => setTimeout(r, ms)); } return tour === t && t.i === at; };
+const prop = (t, cls, text, act) => { t.at = null; t.prop = btn(`tour-prop ${cls}`, text, () => { t.act('cheer'); t.prop.disabled = true; }); t.guide.append(t.prop); t.act(act); };   // the guide shows it on itself, because no pal of yours has one now
+const PRACTICE = ['submit', 'keydown', 'click'];
 export const DEMOS = {
-  wave: { run: async (t) => { t.act('ask'); await t.wait(2600); t.act('idle'); } },
-  type: { open: (t) => t.ghost(''), run: (t) => t.typeAll(t.step.type), close: (t) => t.ghost(null) },
-  newPal: { open: (t) => t.page.setMode('new'), close: (t) => t.page.setMode('continue') },
-  acts: {
-    run: async (t) => { for (const [action, label] of t.step.acts) { t.act(action, label); await t.wait(1900); } t.act('idle'); },
+  wave: { open: (t) => t.act('ask') },
+  party: { open: (t) => { t.act('cheer'); sparkle(t.guide, ['🎉', '⭐', '💖']); } },
+  type: { open: (t) => { t.page.setMode('continue'); t.ghost(t.step.type[0]); if (!calm.matches) later(t, [...t.step.type.slice(1), t.step.type[0]], 2600, (line) => t.ghost(line)); }, close: (t) => t.ghost(null) },
+  practice: {                                                                  // Go!, but nothing is sent
+    open: (t) => {
+      t.page.setMode('new'); t.ghost(t.step.type[0]);
+      t.stopIt = (e) => {
+        const go = e.type === 'submit' || (e.type === 'click' && e.target.closest?.('#go, #nowBtn')) || (e.type === 'keydown' && e.key === 'Enter' && e.target === $('prompt'));
+        if (!t.did && go) { e.preventDefault(); e.stopImmediatePropagation(); t.done(); t.ghost(null); sparkle($('go'), ['✨', '📨', '✨']); }
+      };
+      for (const k of PRACTICE) addEventListener(k, t.stopIt, true);
+    },
+    close: (t) => { t.ghost(null); for (const k of PRACTICE) removeEventListener(k, t.stopIt, true); },
   },
+  new: { open: (t) => t.page.setMode('new') },
   card: {
     open: (t) => {
-      const card = el('div', 'askcard'), title = el('div', 'ask-title'), btns = el('div', 'ask-btns');
-      title.append('🙋 Your pal would like to ', el('b', '', { textContent: 'run a command' }));
-      const answer = (ok) => { for (const b of btns.children) b.disabled = true; t.act(ok ? 'cheer' : 'idle', ok ? '✅ Thank you!' : '🙅 Okay, I won\'t!'); t.float(ok ? '⭐' : '👍', 4); };
-      btns.append(el('button', 'ask-yes', { type: 'button', textContent: '✅ Allow', onclick: () => answer(true) }), el('button', 'ask-no', { type: 'button', textContent: '🙅 No', onclick: () => answer(false) }));
-      card.append(title, el('pre', 'ask-body', { textContent: 'npm install confetti' }), btns, el('div', 'ask-more', { textContent: 'Practice card: nothing really runs' }));
-      t.parts.dock = el('div', 'askdock tour-dock'); t.parts.dock.append(card); t.layer.append(t.parts.dock);
+      const answer = (ok) => { for (const b of t.dock.querySelectorAll('button')) b.disabled = true; sparkle(t.guide, [ok ? '⭐' : '👍']); t.done(); };
+      t.dock = el('div', { className: 'askdock tour-dock' }, el('div', { className: 'askcard' }, el('div', { className: 'ask-title' }, '🙋 Your pal would like to ', el('b', { textContent: 'run a command' })), el('pre', { className: 'ask-body', textContent: 'npm install confetti' }),
+        el('div', { className: 'ask-btns' }, btn('ask-yes', '✅ Allow', () => answer(true)), btn('ask-no', '🙅 No', () => answer(false))), el('div', { className: 'ask-more', textContent: 'Practice card: nothing really runs' })));
+      t.layer.append(t.dock);
     },
-    run: (t) => t.wait(7000),
-    close: (t) => t.parts.dock?.remove(),
+    close: (t) => t.dock.remove(),
   },
-  log: { open: (t) => t.page.openLog(), run: (t) => { t.act('read'); }, close: () => { $('logpanel').hidden = true; } },
-  nap: { run: async (t) => { t.act('sleep'); await t.wait(6500); t.act('idle'); t.hop(); } },
-  coins: { run: async (t) => { t.act('cheer'); for (const e of ['⭐', '🪙', '❤️']) { t.float(e, 4); await t.wait(1100); } t.act('idle'); } },
-  shop: {
-    open: () => { if ($('shop').hidden) $('shopBtn').click(); },
-    run: async (t) => {                                                        // it tries on five things from this world's shop
-      const w = world().id, try5 = w === 'yard' ? ['party', 'crown', 'wizard', 'shades', 'flowers'] : SHOPS[w].slots[0].items.slice(0, 5).map(([id]) => id);
-      for (const id of try5) { if (w === 'yard') t.pet.dataset.hat = id; else setGear(t.pet, { [w]: { [SHOPS[w].slots[0].id]: id } }); t.hop(); t.float('✨', 2); await t.wait(1400); }
+  clickme: {
+    open: (t) => {
+      const g = t.guide; g.classList.add('clickme'); g.tabIndex = 0; g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Click me');
+      g.onclick = g.onkeydown = (e) => { if (t.did || (e.key && e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); t.page.wheel(false, guidePet); t.at = '#wheel'; g.classList.remove('clickme'); t.done('wheel'); };
     },
-    close: (t) => { $('shop').hidden = true; t.pet.dataset.hat = t.before.hat; setGear(t.pet, t.pal.gear); },
+    close: (t) => { t.page.closeWheel(); const g = t.guide; g.classList.remove('clickme'); g.onclick = g.onkeydown = null; for (const k of ['tabindex', 'role', 'aria-label']) g.removeAttribute(k); },
   },
-  wheel: { open: (t) => t.page.openWheel(false), close: (t) => t.page.closeWheel() },
-  more: { open: (t) => t.page.openWheel(true), close: (t) => t.page.closeWheel() },
-  write: { open: (t) => t.page.wide(true), close: (t) => t.page.wide(false) },
-  theme: { open: () => { if ($('shop').hidden) $('shopBtn').click(); $('shopsecs').lastElementChild.click(); }, close: () => { $('shopsecs').firstElementChild.click(); $('shop').hidden = true; } },
+  wheel: { open: (t) => t.page.wheel(false, guidePet), close: (t) => t.page.closeWheel() },
+  more: { open: (t) => t.page.wheel(true, guidePet), close: (t) => t.page.closeWheel() },
+  log: { open: (t) => t.page.openLog(), close: () => { $('logpanel').hidden = true; } },
+  wide: { open: (t) => t.page.wide(true), close: (t) => t.page.wide(false) },
   settings: { open: () => { if ($('settingsMenu').hidden) $('settingsBtn').click(); }, close: () => { if (!$('settingsMenu').hidden) $('settingsBtn').click(); } },
-  party: { run: async (t) => { t.act('cheer'); for (const e of ['🎉', '🎈', '⭐', '💖']) { t.float(e, 5); await t.wait(700); } } },
+  house: { open: (t) => { if (!first(t.at)) t.act('sleep'); } },
+  busy: { open: (t) => { if (!first(t.at)) prop(t, 'pal-stop', '✋ Stop', 'edit'); } },
+  tired: { open: (t) => { if (!first(t.at)) { prop(t, 'vac', '🏖️ Give vacation', 'idle'); t.pet.toggleAttribute('data-tired', true); } }, close: (t) => t.pet.removeAttribute('data-tired') },
+  acts: { open: (t) => { later(t, [['run', '💻 Running a command'], ['read', '📖 Reading files'], ['search', '🔍 Searching'], ['edit', '🔨 Editing files'], ['web', '🔭 Looking online']], 1800, ([a, text]) => t.act(a, text)).then((here) => { if (here) t.act('idle'); }); } },
 };
 
-export function startTour(pal, steps, page) { tour?.end(true); tour = new Tour(pal, steps, page); tour.go(0); }
+let tour = null;
+export const touring = () => !!tour;
+export const stopTour = () => tour?.end(true);
+// steps: [{ text, at, demo, do, then, type }] · page: what a demo may use of the page (app.js) · back(): this is one stop from the book, and where it goes back to · tried(id): you did it · over(): at the end
+export function play(steps, opts) { tour?.end(true); tour = new Tour(steps, opts); tour.go(0); }
 
 class Tour {
-  constructor(pal, steps, page) {
-    Object.assign(this, { pal, steps, page, parts: {}, run: 0, i: -1, paused: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
-    this.before = { mode: page.getMode(), log: $('logpanel').hidden, shop: $('shop').hidden, hat: pal.el.dataset.hat };
-    $('logpanel').hidden = $('shop').hidden = true;
-    page.setMode('continue');                                                               // (the small dock, so there is room for the panels)
-    $('hud').classList.add('open');                                                         // (on a phone the header is behind the logo: go() opens it when a step is about something in there)
-    this.steps = steps = steps.filter((s) => !s.ifShown || document.querySelector(s.at)?.offsetWidth);
-
-    const start = pal.el.getBoundingClientRect();
-    this.layer = el('div', 'tour'); this.spot = el('div', 'tour-spot'); this.actor = el('div', 'tour-actor');
-    this.guide = el('div', 'tour-guide'); this.pet = pal.el.cloneNode(false); this.badge = el('div', 'tour-act');
-    this.pet.removeAttribute('style'); this.pet.removeAttribute('data-flag'); paint(this.pet, pal.look, { gear: pal.gear });
-    this.guide.append(this.badge, this.pet);
-
-    this.bubble = el('div', 'tour-bubble', { role: 'region', ariaLabel: 'Tour' });
-    this.text = el('div', 'tour-text', { ariaHidden: 'true' }); this.spoken = el('div', 'tour-spoken', { ariaLive: 'polite' });
-    this.dots = el('div', 'tour-dots', { ariaHidden: 'true' });
-    this.dots.append(...steps.map(() => el('i')));
-    const btn = (label, title, onclick, cls = 'chip') => el('button', cls, { type: 'button', textContent: label, title, ariaLabel: title, onclick });
-    this.backBtn = btn('←', 'Back', () => this.go(this.i - 1));
-    this.pauseBtn = btn('⏸', 'Pause', () => this.pause(!this.paused)); this.pauseBtn.hidden = this.calm;
-    this.nextBtn = btn('Next →', 'Next', () => this.next(), 'chip tour-next');
-    const row = el('div', 'tour-row'); row.append(this.backBtn, this.pauseBtn, this.dots, this.nextBtn);
-    this.bubble.append(btn('✕', 'Stop the tour (Esc)', () => this.end(), 'tour-x'), this.text, this.spoken, row);
+  constructor(steps, { page, back = null, tried = () => {}, over = () => {} }) {
+    Object.assign(this, { steps, page, home: back, tried, over, i: -1, mode: page.mode() });
+    page.clear();
+    this.layer = el('div', { className: 'tour' }); this.spot = el('div', { className: 'tour-spot' }); this.actor = el('div', { className: 'tour-actor' });
+    this.guide = el('div', { className: 'tour-guide' }); this.pet = guidePet(); this.badge = el('div', { className: 'tour-act' }); this.guide.append(this.badge, this.pet);
+    this.text = el('div', { className: 'tour-text' }); this.text.setAttribute('aria-live', 'polite');
+    this.dots = el('div', { className: 'tour-dots' }, ...(back ? [] : steps.map(() => el('i')))); this.dots.setAttribute('aria-hidden', 'true');
+    this.backBtn = btn('chip', back ? '← Back to the book' : '←', () => (back ? this.end(true, true) : this.go(this.i - 1))); if (!back) this.backBtn.setAttribute('aria-label', 'Previous');
+    this.nextBtn = btn('chip tour-next', 'Next →', () => this.next());
+    const stop = btn('tour-x', '✕', () => this.end()); stop.setAttribute('aria-label', 'Stop');
+    this.bubble = el('div', { className: 'tour-bubble' }, stop, this.text, el('div', { className: 'tour-row' }, this.backBtn, this.dots, this.nextBtn)); this.bubble.setAttribute('role', 'region'); this.bubble.setAttribute('aria-label', 'The guide');
     this.actor.append(this.guide, this.bubble); this.layer.append(this.spot, this.actor);
-    this.layer.addEventListener('click', (e) => e.stopPropagation());                       // (a click elsewhere closes menus, and a demo may have one open)
+    this.layer.addEventListener('click', (e) => e.stopPropagation());          // (a click elsewhere closes menus, and a demo may have one open)
     document.body.append(this.layer); document.body.classList.add('touring');
-    pal.wrap.style.visibility = 'hidden';                                                   // the guide is out: its spot in the yard is empty for now
-    this.from = start.width ? start : null;
-
     this.onKey = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
-      const field = e.target.closest?.('input, textarea, [contenteditable]');
-      if (field && (field !== $('prompt') || (field.value && e.key !== 'Escape'))) return;   // you are writing something
-      const go = { ArrowRight: () => this.next(), ArrowLeft: () => this.go(this.i - 1), Escape: () => this.end() }[e.key];
-      if (go) { e.preventDefault(); e.stopPropagation(); go(); }                            // (Esc must not also say no to a real approval)
+      if (e.target.closest?.('input, textarea') && e.target.value && e.key !== 'Escape') return;   // you are writing something
+      const run = { ArrowRight: () => { if (!back) this.next(); }, ArrowLeft: () => { if (!back) this.go(this.i - 1); }, Escape: () => this.end() }[e.key];
+      if (run) { e.preventDefault(); e.stopImmediatePropagation(); run(); }    // (Esc must not also say no to a real question)
     };
-    document.addEventListener('keydown', this.onKey, true);
-    this.timer = setInterval(() => this.fit(), 200);                                        // follow the page: windows get resized, panels grow
-    this.nextBtn.focus({ preventScroll: true });
+    addEventListener('keydown', this.onKey, true);
+    this.timer = setInterval(() => this.fit(), 200);                           // follow the page: windows get resized, panels grow
   }
-
-  next() { if (this.i >= this.steps.length - 1) this.end(); else this.go(this.i + 1); }
-  pause(on) { this.paused = on; this.layer.classList.toggle('paused', on); this.pauseBtn.textContent = on ? '▶' : '⏸'; this.pauseBtn.title = this.pauseBtn.ariaLabel = on ? 'Play' : 'Pause'; }
-
-  async go(i) {
+  next() { if (this.i < this.steps.length - 1) this.go(this.i + 1); else this.end(); }
+  go(i) {
     if (i < 0 || i >= this.steps.length) return;
-    this.closeDemo();
-    const run = ++this.run;
-    this.i = i; this.step = this.steps[i]; this.demo = DEMOS[this.step.demo] || {};
-    // Everything a step does goes through t. Once you have moved on, its next wait stops it.
-    const t = this.t = Object.create(this, { wait: { value: (ms) => this.wait(ms, run) } });
-    this.act('idle');
-    this.bubble.classList.remove('show');
-    try {
-      const old = this.from || this.guide.getBoundingClientRect(); this.from = null;
-      $('hud').classList.toggle('open', !!this.step.at && this.step.at !== '#logo' && $('hud').contains(document.querySelector(this.step.at)));
-      this.demo.open?.(t);
-      const letters = this.write(this.step.text);
-      this.backBtn.disabled = i === 0;
-      const last = i === this.steps.length - 1;
-      this.nextBtn.textContent = last ? 'Done 🎉' : 'Next →'; this.nextBtn.title = this.nextBtn.ariaLabel = last ? 'Done' : 'Next';
-      [...this.dots.children].forEach((d, k) => d.classList.toggle('on', k <= i));
-      this.fit();
-      await this.fly(old);
-      if (run !== this.run) return;
-      this.bubble.classList.add('show');
-      this.spoken.textContent = this.step.text.replaceAll('**', '');
-      const show = Promise.resolve(this.demo.run?.(t));
-      show.catch(() => {});                                                                 // (it is awaited below; this only keeps an early stop quiet)
-      for (const s of letters) { s.classList.add('on'); if (!this.calm) await t.wait(/[.!?:]/.test(s.textContent) ? 170 : 24); }
-      await show;
-      if (last || this.calm) return;                                                        // without motion you turn the pages yourself
-      await t.wait(2200 + this.step.text.length * 18);
-      this.go(i + 1);
-    } catch (e) { if (e !== STOPPED) console.error(e); }
+    const from = (this.i < 0 ? first('#bookBtn') || $('logo') : this.guide).getBoundingClientRect(), last = i === this.steps.length - 1;   // it comes out of its book
+    this.close(); this.i = i; this.step = this.steps[i]; this.at = this.step.at; this.did = false; this.act('idle');
+    $('hud').classList.toggle('open', !!this.at && this.at !== '#logo' && inMenu(this.at) && (!first(this.at) || $('hud').contains(first(this.at))));
+    DEMOS[this.step.demo]?.open?.(this);
+    this.text.replaceChildren(...rich(this.step.text));
+    this.backBtn.hidden = !this.home && i === 0; this.nextBtn.textContent = this.home ? 'Got it' : last ? 'Done 🎉' : this.step.do ? 'Skip →' : 'Next →';
+    [...this.dots.children].forEach((d, k) => d.classList.toggle('on', k <= i));
+    const at = first(this.at); if (at?.closest('.yard, .homes')) at.scrollIntoView({ inline: 'center', block: 'nearest' });
+    this.fit(); this.fly(from); (this.step.demo === 'clickme' ? this.guide : this.nextBtn).focus({ preventScroll: true });
   }
-  closeDemo() { const d = this.demo; this.demo = null; d?.close?.(this.t); }
-
-  // A pause that holds while the tour is paused or the tab is hidden.
-  async wait(ms, run) {
-    for (let left = ms, at = performance.now(); left > 0;) {
-      await new Promise((r) => setTimeout(r, Math.min(left, 60)));
-      if (run !== this.run) throw STOPPED;
-      const now = performance.now(); if (!this.paused && !document.hidden) left -= now - at; at = now;
-    }
+  // You did what this stop asked for
+  done(id) {
+    if (this.did) return; this.did = true; if (id) this.tried(id);
+    if (this.step.then) this.text.replaceChildren(...rich(this.step.then));
+    this.act('cheer'); const at = this.i; setTimeout(() => { if (tour === this && this.i === at) this.act('idle'); }, 1600);
+    this.nextBtn.textContent = 'Next →'; this.fit(); this.nextBtn.focus({ preventScroll: true });
   }
-
-  // The whole text is laid out at once (invisible), so the bubble has its final size before the first letter shows.
-  write(text) {
-    const letters = [];
-    this.spoken.textContent = '';
-    this.text.replaceChildren(...text.split('**').map((part, k) => {
-      const box = el(k % 2 ? 'b' : 'span');
-      for (const w of part.split(/(\s+)/)) {
-        const word = el('span', w.trim() ? 'tour-word' : '');
-        const graphemes = globalThis.Intl?.Segmenter ? [...new Intl.Segmenter('en').segment(w)].map((g) => g.segment) : [...w];
-        for (const c of graphemes) { const s = el('span', 'tour-letter', { textContent: c }); letters.push(s); word.append(s); }
-        box.append(word);
-      }
-      return box;
-    }));
-    return letters;
-  }
-
-  target() {
-    const r = this.step?.at && document.querySelector(this.step.at)?.getBoundingClientRect();
-    return r && r.width ? r : null;
-  }
-  // Put the light on the target, and the guide next to it where there is room.
-  fit() {
-    if (this.leaving) return;
-    const r = this.target(), pad = 8, gap = 22, edge = 12, w = this.actor.offsetWidth, h = this.actor.offsetHeight;
-    const box = r ? { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 } : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
-    for (const [k, v] of Object.entries(box)) this.spot.style[k] = `${v}px`;
-    this.spot.classList.toggle('none', !r);
-    const clampX = (x) => Math.max(edge, Math.min(x, innerWidth - w - edge)), clampY = (y) => Math.max(edge, Math.min(y, innerHeight - h - edge));
-    let at = { x: clampX((innerWidth - w) / 2), y: clampY((innerHeight - h) * 0.4) };
-    if (r) {
-      const cx = r.left + r.width / 2 - w / 2, cy = r.top + r.height / 2 - h / 2;
-      const spots = [[cx, r.top - h - gap], [cx, r.bottom + gap], [r.left - w - gap, cy], [r.right + gap, cy]].map(([x, y]) => ({ x: clampX(x), y: clampY(y) }));
-      const covers = (p) => Math.max(0, Math.min(p.x + w, r.right) - Math.max(p.x, r.left)) * Math.max(0, Math.min(p.y + h, r.bottom) - Math.max(p.y, r.top));
-      at = spots.reduce((a, b) => (covers(b) < covers(a) ? b : a));
-    }
-    this.actor.style.left = `${at.x}px`; this.actor.style.top = `${at.y}px`;
-    this.actor.classList.toggle('flip', !!r && r.left + r.width / 2 > at.x + w / 2 + 1);   // the guide stands on the side of what it shows
-    if (this.parts.ghost) { const p = $('prompt').getBoundingClientRect(); Object.assign(this.parts.ghost.style, { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }); }
-  }
-  // Hop from where the guide was to where it is now.
-  async fly(old) {
-    if (this.calm) return;
-    const now = this.guide.getBoundingClientRect();
-    const dx = old.left + old.width / 2 - (now.left + now.width / 2), dy = old.bottom - now.bottom, size = old.width / now.width || 1;
-    const far = Math.hypot(dx, dy); if (far < 4) return;
-    const hops = Math.max(1, Math.min(3, Math.round(far / 330))), frames = [];
-    for (let k = 0; k <= hops * 8; k++) {
-      const f = k / (hops * 8), up = Math.abs(Math.sin(f * hops * Math.PI)) * 70;
-      frames.push({ transform: `translate(${dx * (1 - f)}px, ${dy * (1 - f) - up}px) scale(${size + (1 - size) * f})` });
-    }
-    await this.guide.animate(frames, { duration: 380 * hops + 160 }).finished.catch(() => {});
-  }
-
+  close() { if (!this.step) return; DEMOS[this.step.demo]?.close?.(this); this.prop?.remove(); this.prop = null; }
   act(action, label = '') { this.pet.dataset.action = action; this.badge.textContent = label; this.badge.classList.toggle('show', !!label); }
-  hop() { if (!this.calm) this.pet.animate([{ transform: 'none' }, { transform: 'translateY(-22px)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); }
-  float(emoji, n) {
-    if (this.calm) return;
-    for (let k = 0; k < n; k++) {
-      const s = el('span', 'float', { textContent: emoji });
-      s.style.setProperty('--dx', `${(Math.random() - 0.5) * 150}px`); s.style.animationDelay = `${k * 0.1}s`;
-      s.addEventListener('animationend', () => s.remove()); this.guide.append(s);
-    }
-  }
-  // Example text drawn over the input. The input itself is never touched, so your own draft is safe and nothing can be sent.
+  // Example text drawn over the message box. The box itself is never touched, so your own draft is safe.
   ghost(text) {
-    if (text === null) { this.parts.ghost?.remove(); this.parts.ghost = null; return; }
-    if (!this.parts.ghost) { this.parts.ghost = el('div', 'tour-ghost', { ariaHidden: 'true' }); this.layer.insertBefore(this.parts.ghost, this.actor); }
-    this.parts.ghost.textContent = text;
+    if (text === null) { this.ghostEl?.remove(); this.ghostEl = null; return; }
+    this.ghostEl ??= this.layer.insertBefore(el('div', { className: 'tour-ghost' }), this.actor); this.ghostEl.textContent = text; this.fit();
   }
-  async typeAll(list) {
-    const t = this;
-    if (t.calm) return t.ghost(list[0]);
-    for (const [k, line] of list.entries()) {
-      for (let n = 1; n <= line.length; n++) { t.ghost(line.slice(0, n)); await t.wait(55); }
-      await t.wait(1500);
-      if (k < list.length - 1) for (let n = line.length; n >= 0; n--) { t.ghost(line.slice(0, n)); await t.wait(14); }
-    }
+  fit() {                                                                      // the light on the thing, and the guide next to it
+    const at = this.at === '.tour-guide' ? null : first(this.at), r = at?.getBoundingClientRect(), pad = 8;
+    this.spot.classList.toggle('none', !r); this.spot.classList.toggle('round', this.at === '#wheel');
+    Object.assign(this.spot.style, r ? { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${r.height + 2 * pad}px` } : { left: '50%', top: '50%', width: 0, height: 0 });
+    beside(this.actor, r);
+    if (this.ghostEl) { const p = $('prompt').getBoundingClientRect(); this.ghostEl.style.cssText = `left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px`; }
   }
-
-  async end(now = false) {
-    if (this.leaving) { if (now) this.remove(); return; }
-    this.closeDemo(); this.run++; this.leaving = true;
-    clearInterval(this.timer); document.removeEventListener('keydown', this.onKey, true);
-    $('logpanel').hidden = this.before.log; $('shop').hidden = this.before.shop;
-    if (!this.before.log) this.page.openLog();
-    this.page.setMode(this.before.mode);
-    this.layer.classList.add('leaving'); this.bubble.classList.remove('show'); this.act('idle');
-    const home = this.pal.el.getBoundingClientRect(), here = this.guide.getBoundingClientRect();
-    if (!now && !this.calm && home.width) {                                                 // hop back into the yard
-      const x = home.left + home.width / 2 - (here.left + here.width / 2), y = home.bottom - here.bottom;
-      await this.guide.animate([{ transform: 'none' }, { transform: `translate(${x / 2}px, ${Math.min(0, y) - 90}px)` }, { transform: `translate(${x}px, ${y}px) scale(${home.width / here.width})` }], { duration: 650, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
-    }
-    this.remove();
+  fly(old) {                                                                   // one hop from where it was
+    if (calm.matches || !old.width) return;
+    const now = this.guide.getBoundingClientRect(), dx = old.left + old.width / 2 - now.left - now.width / 2, dy = old.bottom - now.bottom; if (Math.hypot(dx, dy) < 4) return;
+    this.guide.animate(Array.from({ length: 17 }, (_, k) => { const t = k / 16; return { transform: `translate(${dx * (1 - t)}px, ${dy * (1 - t) - Math.sin(t * Math.PI) * 70}px)` }; }), { duration: 480 });
   }
-  remove() {
-    this.layer.remove(); this.pal.wrap.style.visibility = '';
-    if (tour === this) { tour = null; document.body.classList.remove('touring'); $('prompt').focus({ preventScroll: true }); }
+  end(silent = false, goBack = false) {
+    if (tour !== this) return;
+    this.close(); tour = null; clearInterval(this.timer); removeEventListener('keydown', this.onKey, true);
+    this.layer.remove(); document.body.classList.remove('touring'); $('hud').classList.remove('open'); this.page.setMode(this.mode);
+    if (goBack) return this.home();
+    if (!silent) this.page.focus();
+    this.over();
   }
 }
