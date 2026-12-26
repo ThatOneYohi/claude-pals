@@ -585,7 +585,7 @@ const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#f
 let groupFor = null, groupFrom = null, groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
 function renderGroupMenu() {
   const m = $('groupMenu'); if (m.hidden) return;
-  const p = groupFor;
+  const p = groupFor, old = m.querySelector('.gm-new input'), typed = old?.value || '', typing = old && document.activeElement === old;   // (somebody else's change must not eat what you are typing)
   m.textContent = '';
   const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: click a name to write to all of it' });
   m.append(head);
@@ -629,11 +629,11 @@ function renderGroupMenu() {
   const make = async () => {
     const name = inp.value.trim(); if (!name) { inp.focus(); return; }
     go.disabled = true;
-    try { const g = await api('/api/group', { action: 'create', name }); if (p) await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
+    try { const g = await api('/api/group', { action: 'create', name }); m.querySelector('.gm-new input').value = ''; if (p) await setGroup(p, g.id); } catch (e) { toast(e.message); go.disabled = false; }
   };
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') make(); else if (e.key === 'Escape') toggleGroupMenu(false); });
-  go.onclick = make;
-  add.append(inp, go); m.append(add);
+  go.onclick = make; inp.value = typed;
+  add.append(inp, go); m.append(add); if (typing) { inp.focus({ preventScroll: true }); popBeside(m, groupFrom); inp.scrollIntoView({ block: 'nearest' }); }
 }
 async function setGroup(p, id) {
   p.group = id; arrangeGroups(); renderGroupMenu(); renderDock();            // (shown right away; the server tells the other tabs)
@@ -655,10 +655,16 @@ function toggleGroupMenu(open, { pal = null, from = null } = {}) {
 }
 // A small window next to what it is about: on the right, else on the left, else under it
 function popBeside(m, anchor) {
-  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, right = r.right + 8, left = r.left - w - 8;
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, low = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--kb')) || 0), right = r.right + 8, left = r.left - w - 8;
   const side = right + w + 8 <= innerWidth ? right : left >= 8 ? left : null;
   m.style.left = `${side ?? Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
-  m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, innerHeight - h - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(side === null ? r.bottom + 8 : r.top + r.height / 2 - h / 2, low - h - 8))}px`;
+}
+// The window got another size, or the keyboard of a phone opened: what is open moves along
+function popAgain() {
+  if (!$('groupMenu').hidden) popBeside($('groupMenu'), groupFrom);
+  if (!$('palMenu').hidden) popBeside($('palMenu'), menuFrom);
+  if (!$('cwdMenu').hidden) { if (folderAt.input.offsetWidth) placeFolders(); else toggleFolders(false); }
 }
 document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.composedPath().includes($('groupMenu'))) toggleGroupMenu(false); });   // (the path, because a click re-draws the menu and the button is gone by now)
 
@@ -1027,8 +1033,10 @@ function renderFolders() {
 function toggleFolders(open, at = folderAt) {
   const m = $('cwdMenu');
   m.hidden = !open; if (!open) return;
-  folderAt = at; renderFolders();
-  const r = at.input.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;   // where there is more room
+  folderAt = at; renderFolders(); placeFolders();
+}
+function placeFolders() {
+  const m = $('cwdMenu'), at = folderAt, r = at.input.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;   // where there is more room
   Object.assign(m.style, { left: `${r.left}px`, width: `${at.button.getBoundingClientRect().right - r.left}px`, bottom: up ? `${innerHeight - r.top + 8}px` : '', top: up ? '' : `${r.bottom + 8}px`, maxHeight: `${Math.min(innerHeight * .6, (up ? r.top : innerHeight - r.bottom) - 16)}px` });
 }
 function folderList(input, button, done) {
@@ -1041,7 +1049,6 @@ function folderList(input, button, done) {
 }
 folderList($('cwd'), $('cwdBtn'), () => $('prompt').focus());
 document.addEventListener('click', (e) => { const path = e.composedPath(); if (!$('cwdMenu').hidden && !path.includes($('cwdMenu')) && !path.includes(folderAt.button)) toggleFolders(false); });
-window.addEventListener('resize', () => toggleFolders(false));
 
 // ---------- browser notifications: a nudge when a pal needs you and you're looking elsewhere ----------
 const NOTE_KEY = 'claudePals.notify';
@@ -1241,7 +1248,7 @@ function dockTop() {
   document.documentElement.style.setProperty('--dock-top', `${Math.round(innerHeight - document.querySelector('.dock').getBoundingClientRect().top) + 12}px`);
 }
 dockWatch.observe(document.querySelector('.dock'));
-setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); });
+setupScreen(() => { dockTop(); layoutFramesSoon(); placeCards(); popAgain(); });
 
 async function sayBye(p) {
   try { await api('/api/retire', { petId: p.id }); toast(`Said bye to ${p.name} 👋`); } catch (e) { toast(e.message); if (!/no such pet/i.test(e.message)) return; }
@@ -1343,7 +1350,6 @@ function askRole(p) {
   openPalMenu(p, `🏷️ ${p.name}'s job`, [row], input); input.select();
 }
 document.addEventListener('click', (e) => { if (menuFor && !e.composedPath().includes($('palMenu'))) closePalMenu(); });
-window.addEventListener('resize', closePalMenu);
 
 setupKeys({
   pals: () => [...pets.values()].filter((p) => !p.kid), stand, selected: () => (selected && !selected.kid ? selected : null), select, wheel, openWheel, openLog, chat: chatWith, manager, wide, isNew: () => mode === 'new',

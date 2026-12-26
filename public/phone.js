@@ -19,13 +19,14 @@ function fit() {
   const v = window.visualViewport, kb = v && v.scale < 1.05 ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0;
   root.style.setProperty('--kb', `${kb > 60 ? Math.round(kb) : 0}px`);
   const css = getComputedStyle(root), drawer = innerWidth <= 640 && !$('shop').hidden ? $('shop').offsetHeight - 40 : 0;   // (on a phone the Shop is a drawer, and the pals stand on it)
-  const room = innerHeight - parseFloat(css.getPropertyValue('--head')) - (drawer || parseFloat(css.getPropertyValue('--low')) + (kb > 60 ? kb : 0));
+  const room = innerHeight - parseFloat(css.getPropertyValue('--head')) - (drawer || (parseFloat(css.getPropertyValue('--low')) || 142) + (kb > 60 ? kb : 0));
   root.style.setProperty('--small', Math.max(.4, Math.min(1, room / PAL)).toFixed(3));
 }
 export function setupScreen(after) {
-  const go = () => { fit(); after(); const at = document.activeElement; if (touch.matches && at?.matches?.('.askcard input, .managerpanel :is(input, textarea)')) at.scrollIntoView({ block: 'nearest' }); };   // (the keyboard just took half the screen)
+  const go = () => { fit(); after(); const at = document.activeElement; if (touch.matches && at?.matches?.('.askcard input, .gmenu input, .managerpanel :is(input, textarea)')) at.scrollIntoView({ block: 'nearest' }); };   // (the keyboard just took half the screen)
   addEventListener('resize', go); window.visualViewport?.addEventListener('resize', go); window.visualViewport?.addEventListener('scroll', go);
-  new MutationObserver(go).observe($('shop'), { attributes: true, attributeFilter: ['hidden'] }); go();
+  new MutationObserver(go).observe($('shop'), { attributes: true, attributeFilter: ['hidden'] });
+  let street = ''; new MutationObserver(() => { const now = `${$('homes').childElementCount > 0} ${!!$('homes').querySelector('.hgroup')}`; if (now !== street) { street = now; go(); } }).observe($('homes'), { childList: true }); go();   // (on a phone the first house, and the first group of them, lift the yard a little)
 }
 
 // ---------- pairing ----------
