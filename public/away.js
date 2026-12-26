@@ -25,8 +25,8 @@ async function film(p, back) {                                                 /
   const box = p.el.getBoundingClientRect(), dir = side(p), far = dir < 0 ? box.right + 40 : innerWidth - box.left + 40;
   const ghost = Object.assign(document.createElement('div'), { className: 'ghost' }), pet = p.el.cloneNode(false);
   ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px`; pet.dataset.action = 'idle'; ghost.append(pet); document.body.append(ghost); paint(pet, p.look, p.el._paint.opts); me.ghost = ghost;
-  const { steps, ms, add } = world().trip({ box, dir, far, ghost, hops }); if (add) ghost.insertAdjacentHTML('beforeend', add);
-  await ghost.animate(steps, { duration: Math.min(ms, 2600), direction: back ? 'reverse' : 'normal', fill: 'both' }).finished.catch(() => {});
+  const { steps, ms, add, parts = [[ghost, steps]] } = world().trip({ box, dir, far, ghost, hops }); if (add) ghost.insertAdjacentHTML('beforeend', add);   // (parts: what moves inside the ghost, when it is more than the ghost itself)
+  await Promise.all(parts.map(([el, frames]) => el.animate(frames, { duration: Math.min(ms, 2600), direction: back ? 'reverse' : 'normal', fill: 'both' }).finished)).catch(() => {});
   ghost.remove(); if (me.ghost !== ghost) return false;
   me.ghost = null; return true;
 }

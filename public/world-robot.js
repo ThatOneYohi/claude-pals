@@ -99,12 +99,20 @@ function send(from, to) {
 }
 
 const JET = `<svg class="jet" viewBox="0 0 90 60" shape-rendering="crispEdges">${pic(['YWY...YWY', 'YYY...YYY', 'OYO...OYO', '.O.....O.'], 45, 0, 10)}</svg>`;
+// unread mail at a house: a little screen with a letter on it
+const MAIL = `<g shape-rendering="crispEdges"><rect x="21" y="44" width="8" height="12" fill="#a9bddb" stroke="${K}" stroke-width="3"/><path d="M11 54H39V60H11Z" fill="#6f86c4" stroke="${K}" stroke-width="3"/>
+  <path d="M39 16V4" stroke="${K}" stroke-width="3"/><rect class="mailamp" x="35" y="-2" width="8" height="8" fill="var(--accent-2)" stroke="${K}" stroke-width="3"/>
+  <path d="${px(3, 14, 44, 32, 4)}" fill="var(--accent)" stroke="${K}" stroke-width="3"/><path d="M8 17H42V20H8Z" fill="#fff" opacity=".5"/><path d="${px(8, 22, 34, 19, 3)}" fill="#0a1330"/>
+  <path d="M15 25H35V38H15Z" fill="#eef4ff"/><path d="M15 25h3v3h3v3h3v3h2v-3h3v-3h3v-3h3v3h-3v3h-3v3h-3v3h-2v-3h-3v-3h-3v-3h-3z" fill="var(--accent-dark)"/></g>`;
+// the flag of a robot is made of squares too
+const FLAG = `<path d="M22 50H-6V56H-40V90H-12V84H22Z" fill="var(--accent)" class="ol"/><path d="M-26 62H6V82H-26Z" fill="#eef4ff" stroke="${K}" stroke-width="3"/><path d="M-26 62h5v4h5v4h5v4h2v-4h5v-4h5v-4h5v5h-5v4h-5v4h-9v-4h-5v-4h-5z" fill="${K}"/>`;
+
 export default {
   id: 'robot', name: 'Robot Arcade', about: 'Robots in an old video game', theme: 'city', scene: 'city', face: 2,
   sky: 'linear-gradient(#141a4a 0 30%, #3a2c7a 30% 52%, #8a3f8a 52% 66%, #f28a6a 66%)', ground: 'linear-gradient(#8fa6d8 0 6px, #39467f 6px)',
   build(el) { city(el); others(el); },
   style: 'robot', skin: robot, helper: ['top', 'propeller'],                   // an agent wears this item
-  house: (look) => rHouse(look.species), shop: R_SHOP, hand: R_HAND, place, sign, send,
+  house: (look) => rHouse(look.species), mail: MAIL, flag: FLAG, shop: R_SHOP, hand: R_HAND, place, sign, send,
   words: { away: '🔧 In the workshop', give: '🔧 Send for a service', booked: '🔧 Service booked', back: 'Fresh oil, shiny bolts. I feel brand new!' },
   meetup: { icon: '⬆️', signs: ['Getting an upgrade', 'At the robot expo', 'Installing new chips', 'Loading the next level', 'In the upgrade bay'],
     back: ['LEVEL UP! New chips installed.', 'Upgrade complete. Beep boop!', 'My new firmware feels fast!', '+1 INTELLIGENCE'] },

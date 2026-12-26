@@ -28,6 +28,17 @@ export const LOOKS = [
 export const isBoyLook = (l) => !!l.boy;
 export const lookVars = (l) => ({ '--fur': l.fur, '--dress': l.dress, '--hair': l.hair, '--eye': l.eye, '--eye2': l.eye2 });
 
+// what a kind of pal likes, to put on its tools
+const LIKES = {
+  fish: '<path d="M-12 0 Q-3 -9 7 -1 L14 -6 V6 L7 1 Q-3 9 -12 0Z" fill="#ff9d5c"/><circle cx="-6" cy="-1.5" r="1.4" fill="#2a2233" stroke="none"/>',
+  bone: '<path d="M-9 -3 H9 A4 4 0 1 1 14 0 A4 4 0 1 1 9 3 H-9 A4 4 0 1 1 -14 0 A4 4 0 1 1 -9 -3Z" fill="#fff"/>',
+  carrot: '<path d="M6 -2 L13 -6 M7 0 H15 M6 2 L13 6" stroke="#3f9a45" stroke-width="3" fill="none"/><path d="M-13 0 L4 -6.5 Q9 0 4 6.5 Z" fill="#ff8a2b"/>',
+  honey: '<path d="M-9 -5 H9 Q13 11 5 12 H-5 Q-13 11 -9 -5Z" fill="#c9792e"/><path d="M-11 -9 H11 V-3 Q7 3 4 -2 Q1 6 -3 -2 Q-7 3 -11 -3Z" fill="#ffc93d"/>',
+  paw: '<g fill="#fff"><ellipse cy="3" rx="6" ry="5"/><circle cx="-8" cy="-3" r="2.8"/><circle cx="-3" cy="-7" r="2.8"/><circle cx="3" cy="-7" r="2.8"/><circle cx="8" cy="-3" r="2.8"/></g>',
+};
+const motif = (what, x, y, k = 1, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${k})" stroke="#2a2233" stroke-width="${(2.2 / k).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round">${LIKES[what]}</g>`;
+const LINES = '<path d="M74 164 h14 M74 170 h10 M74 176 h12" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>';
+
 export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } = {}) {
   const sp = look.species;
   const id = (n) => `${n}-${u}`;
@@ -163,6 +174,8 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
         rainbow: lid('#fff', ['#ff5a6e', '#ff9d5c', '#ffd04d', '#6bd16b', '#5cbcf5', '#a77bff'].map((c, i) => `<rect x="73" y="${156 + i * 5.2}" width="54" height="5.2" fill="${c}"/>`).join('')),
         galaxy: lid('#2b2150', `<ellipse cx="112" cy="162" rx="16" ry="8" fill="#8a5fe0" opacity=".5"/><ellipse cx="84" cy="178" rx="14" ry="7" fill="#ff6fb5" opacity=".35"/><g fill="#fff"><circle cx="80" cy="160" r="1.3"/><circle cx="96" cy="176" r="1.1"/><circle cx="120" cy="178" r="1.4"/><circle cx="106" cy="157" r="1"/><circle cx="125" cy="168" r="1.1"/><circle cx="76" cy="172" r="1"/></g><path d="M98 158 a10 10 0 1 0 8 14 a8 8 0 1 1 -8 -14 Z" fill="#ffe9a8"/>`),
         gold: lid('#f2c24b', spark('#fff6c8') + '<path d="M72 158 Q80 154 90 153" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round"/>'),
+        cat_fish: lid('#8fd3f5', motif('fish', 100, 169, 1.5)), dog_bone: lid('#d9a46b', motif('bone', 100, 169, 1.3)),
+        bunny_carrot: lid('#c9efb0', motif('carrot', 99, 169, 1.5)), bear_honey: lid('#ffe7a3', motif('honey', 100, 168, 1.2)),
       };
     })(),
     // a book held open in front of the pal: we see the outside of the covers (the pages face the pal)
@@ -176,6 +189,8 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
         dino: bk('#4cc36b', `<g fill="#1f7a3a"><path d="M113 176 q-6 -2 -6 -8 q4 -2 8 2 q2 -6 8 -6 q4 4 0 9 q4 1 4 5 q-6 3 -14 -2Z" opacity=".9"/></g><g fill="#fff" opacity=".85"><path d="M108 164 l2 -4 l2 4Z M115 161 l2 -4 l2 4Z M122 164 l2 -4 l2 4Z"/></g><path d="M74 164 h14 M74 170 h10" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>`),
         tome: bk('#7a4a2b', `<g fill="#f2c24b" stroke="#2a2233" stroke-width="1.6" stroke-linejoin="round"><path d="M70 152 l9 2 l-2 7 l-7 -2Z M130 152 l-9 2 l2 7 l7 -2Z M70 184 l9 -2 l-2 -7 l-7 2Z M130 184 l-9 -2 l2 -7 l7 2Z"/></g><circle cx="115" cy="171" r="6" fill="#3fd18a" stroke="#2a2233" stroke-width="2"/><circle cx="113" cy="169" r="1.6" fill="#fff" opacity=".8"/><path d="M85 165 h10 M85 171 h8 M85 177 h10" stroke="#f2c24b" stroke-width="2" stroke-linecap="round"/>`, '#3b2412'),
         spell: bk('#7b4bd1', `<path d="${star(116, 171, 10, 4.4)}" fill="#ffd04d" stroke="#2a2233" stroke-width="1.8" stroke-linejoin="round"/><path d="M82 163 a6 6 0 1 0 5 9 a5 5 0 1 1 -5 -9Z" fill="#ffe9a8" stroke="#2a2233" stroke-width="1.6"/><g fill="#ffd04d"><circle cx="76" cy="180" r="1.4"/><circle cx="90" cy="182" r="1.2"/><circle cx="126" cy="160" r="1.3"/></g><path d="M70 152 l8 2 M130 152 l-8 2" stroke="#ffd04d" stroke-width="2.5" stroke-linecap="round"/>`),
+        cat_fish: bk('#3fb0c9', motif('fish', 116, 171) + LINES), dog_walks: bk('#e8705a', motif('paw', 116, 171, 1.1) + LINES),
+        bunny_garden: bk('#6fc25c', motif('carrot', 116, 171) + LINES), bear_honey: bk('#a8693d', motif('honey', 116, 170, .85) + LINES),
       };
     })(),
     // the hammer, swung while the pal edits files
@@ -190,6 +205,8 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
         wrench: handle('#8d99a8', '<path d="M139 186 v22" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>') + `<circle cx="141" cy="216" r="12.5" fill="#b8c2cf" class="ol"/><circle cx="141" cy="216" r="12.5" fill="${sh}"/><path d="M136.5 230 V220 a4.5 4.5 0 0 1 9 0 V230Z" fill="#3b3350"/><circle cx="141" cy="208" r="2.6" fill="#8d99a8" stroke="#2a2233" stroke-width="1.6"/>`,
         thunder: handle('#4a4f6a', '<path d="M137 190 h7 M137 198 h7 M137 206 h7" stroke="#19e3ff" stroke-width="2"/>') + head('#7d86a8', 124, 34, `<path d="M143 207 L136 214 H141 L138 220 L147 211 H142 Z" fill="#ffe14d" stroke="#2a2233" stroke-width="1.4" stroke-linejoin="round"/>`),
         gold: handle('#d99a1e', '<rect x="136" y="196" width="9" height="4" rx="1.5" fill="#fff6c8" class="ol" style="stroke-width:1.8"/>') + head('#f2c24b', 124, 34, '<path d="M129 210 h10" stroke="#fff" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round"/>'),
+        cat_fish: handle('#a8743c') + motif('fish', 141, 214, 1.9), dog_bone: handle('#a8743c') + motif('bone', 141, 213, 1.6),
+        bunny_carrot: handle('#6fc25c') + motif('carrot', 139, 213, 1.8), bear_dipper: `<rect x="138" y="180" width="6" height="26" rx="3" fill="#c98c52" class="ol"/><g fill="#e9b04e" class="ol" style="stroke-width:2.6"><rect x="132" y="203" width="18" height="6" rx="3"/><rect x="129" y="209" width="24" height="6" rx="3"/><rect x="129" y="215" width="24" height="6" rx="3"/><rect x="132" y="221" width="18" height="6" rx="3"/></g><path d="M147 224 q1 5 -2 9" stroke="#ffc93d" stroke-width="5" fill="none" stroke-linecap="round"/>`,
       };
     })(),
     // the flashlight, held up while the pal looks things up online
@@ -206,6 +223,10 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
         neon: body('#0f2b3d', '<path d="M141 191 v32" stroke="#19e3ff" stroke-width="2.6" stroke-linecap="round"/>') + lamp('#19e3ff') + cap('#0f2b3d'),
         rainbow: body('#ff5a5a', '<rect x="136.5" y="195" width="9" height="7" fill="#ffd04d"/><rect x="136.5" y="202" width="9" height="7" fill="#5ad17a"/><rect x="136.5" y="209" width="9" height="7" fill="#5cbcf5"/><rect x="136.5" y="216" width="9" height="8" fill="#a878ff"/>') + lamp('#fff') + cap('#2f3b52'),
         gold: body('#f2c24b', shine) + lamp('#fff3b0') + cap('#d99a1e'),
+        cat_eye: body('#4b4f6e', shine) + cap('#2a2233') + '<path d="M131 230 L130 242 L139 236 Z M151 230 L152 242 L143 236 Z" fill="#4b4f6e" class="ol" style="stroke-width:2.6"/><ellipse cx="141" cy="229" rx="12" ry="8" fill="#ffe14d" class="ol"/><ellipse cx="141" cy="229" rx="2" ry="6" fill="#2a2233"/>',
+        dog_paw: body('#c98a45', motif('paw', 141, 206, .62)) + lamp('#fff3b0') + cap('#7a4a22'),
+        bunny_carrot: `<path d="M136 184 l-5 -8 M141 184 v-10 M146 184 l5 -8" stroke="#4caf50" stroke-width="4" stroke-linecap="round"/><path d="M134 186 Q141 182 148 186 L148 224 H134 Z" fill="#ff8a2b" class="ol"/><path d="M136 196 h6 M141 206 h6 M136 215 h5" stroke="#b5510a" stroke-width="2" stroke-linecap="round"/>` + lamp('#fff3b0'),
+        bear_honey: body('#ffc93d', '<path d="M136.5 200 l4.5 -3 l4.5 3 v5 l-4.5 3 l-4.5 -3Z M136.5 213 l4.5 -3 l4.5 3 v5 l-4.5 3 l-4.5 -3Z" fill="#fff0b8" stroke="#c98a00" stroke-width="1.4"/>') + lamp('#fff3b0') + cap('#a8693d'),
       };
     })(),
     // the magnifying glass, held out in front of the pal
@@ -221,6 +242,10 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
         heart: `${handle('#c44a63')}<path transform="translate(141 226) scale(2.1)" d="M0 8 C-15 -3 -9 -15 0 -7 C9 -15 15 -3 0 8Z" fill="#ffd0e0" fill-opacity=".85" class="ol" style="stroke:#ff4f8b;stroke-width:2.2"/><path d="M132 219 q3 -5 8 -4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`,
         star: `${handle('#b07a2a')}<path d="${star(141, 225, 21, 10)}" fill="#fff3b0" fill-opacity=".9" class="ol" style="stroke:#e6a800;stroke-width:3.2"/><path d="M135 222 q3 -5 7 -4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
         neon: `${handle('#2f3b52', '<rect x="138" y="196" width="6" height="3" fill="#19e3ff"/><rect x="138" y="203" width="6" height="3" fill="#19e3ff"/>')}<circle cx="141" cy="224" r="17" fill="none" stroke="#19e3ff" stroke-opacity=".3" stroke-width="7"/>${lens('#0f2b3d', '#19e3ff', 3.6)}<path d="M132 221 q4 -7 11 -6" stroke="#8ff3ff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".9"/>`,
+        cat_ears: `<path d="M126 228 L125 247 L139 239 Z M156 228 L157 247 L143 239 Z" fill="#f3c98b" class="ol" style="stroke-width:3"/>${handle('#e8a15a')}${lens('#e6f8ff', '#e8a15a', 5)}${shine}`,
+        dog_paw: `${handle('#a8743c')}${lens('#e6f8ff', '#a8743c', 5, 17)}${motif('paw', 141, 224, 1, 180)}`,
+        bunny_ears: `<g fill="#fff" class="ol" style="stroke-width:3"><ellipse cx="133" cy="246" rx="5" ry="12" transform="rotate(12 133 246)"/><ellipse cx="149" cy="246" rx="5" ry="12" transform="rotate(-12 149 246)"/></g>${handle('#ff9ec4')}${lens('#e6f8ff', '#ff9ec4', 5)}${shine}`,
+        bear_ears: `<g fill="#b97c4a" class="ol" style="stroke-width:3"><circle cx="129" cy="237" r="7"/><circle cx="153" cy="237" r="7"/></g>${handle('#7a4524')}${lens('#e6f8ff', '#b97c4a', 5)}${shine}`,
       };
     })(),
     // coat patterns: painted on the head (clipped to it), under the eyes. The fur colour itself comes from CSS (--fur).
@@ -460,7 +485,7 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
     </g>
     <!-- "I have news for you": held up until you open the Log -->
     <g class="prop p-flag"><path d="M22 184 V52" stroke="#2a2233" stroke-width="9" stroke-linecap="round"/><path d="M22 184 V52" stroke="#d9a066" stroke-width="4" stroke-linecap="round"/>
-      <g class="flagcloth"><path d="M22 54 Q2 44 -14 53 T-40 52 L-40 90 Q-26 82 -12 90 T22 92 Z" fill="#2f8bff" class="ol"/><rect x="-23" y="61" width="28" height="19" rx="3" fill="#fff" stroke="#2a2233" stroke-width="2.4"/><path d="M-22 63 L-9 73 L4 63" fill="none" stroke="#2a2233" stroke-width="2.4" stroke-linejoin="round"/></g>
+      <g class="flagcloth"><path d="M22 54 Q2 44 -14 53 T-40 52 L-40 90 Q-26 82 -12 90 T22 92 Z" fill="var(--accent)" class="ol"/><rect x="-23" y="61" width="28" height="19" rx="3" fill="#fff" stroke="#2a2233" stroke-width="2.4"/><path d="M-22 63 L-9 73 L4 63" fill="none" stroke="#2a2233" stroke-width="2.4" stroke-linejoin="round"/></g>
     </g>
     <!-- arms are drawn over the head so a raised or waving arm is never hidden behind the face -->
     <g class="arms arms-f">${arm('L')}${arm('R')}</g>

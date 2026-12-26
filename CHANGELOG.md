@@ -5,6 +5,13 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Unread messages fit the world and the theme: each world has its own mailbox at the houses and its own flag, and the numbers, the "New" line and the "new messages" button take the theme's main colour.
+- A window that is too small says so: Claude Pals needs at least 320 × 340. Make the window bigger or zoom out and the page is back, with your text still there.
+- Every kind of pal has things of its own in every world: like a fishing rod for cats, a hydrant buddy for dog-bots, sugar cubes for Teapuffs and an orbit for chips with a 0. The Shop shows what fits the pal you selected.
+- See things on your pal before you buy: the pal you selected last stands in the Shop and tries on what you point at.
+- New tools in the shop: books, lenses, hammers and flashlights that are only in the Robot Arcade or on the Critter Trail, and tools only for cats, dogs, bunnies or bears in the Yard.
+- The shop shows what you buy: every item is a picture of the real thing, and faces, furs, hair and clothes are shown on your own pal.
+- One tab for each tool, with what is for every world and what is only in this one. The gadgets are on the **💻 Laptop** tab now. Click one and your pal holds that one.
 - Your pals on your phone: open Claude Pals on your phone or tablet and carry on with the pals on your computer. Switch on **📱 Phone** in **⚙️ Settings**: it [sets up a private connection](docs/phone.md) through Tailscale by itself and tells you when it needs you, like to install Tailscale. Then add your phone with its camera or a short code. It is off until you want it, and Claude Pals works fine without. You can put it on your home screen, and it connects again by itself after a nap.
 - Update Claude Code from **⚙️ Settings**. A dot on the button tells you there is a new version. Press **⬆️ Update**, and new pals start with it, and the pals you have use it from their next message. Meanwhile, pals with nothing to do go to a meetup, get an upgrade, evolve or recompile, whatever fits your world, and come back promoted.
 - Claude Pals fits every screen now, from a small phone to a big monitor, upright or on its side. Buttons are big enough for a finger, your level, coins and the buttons fold into a small logo that tells you when the manager is done, the Shop is a drawer your pals stand on, sleeping pals live in a row of small houses above the message box, and there is a **📷** button to send a picture. The scenery shrinks along, so you see the whole view and not a piece of it.
@@ -31,7 +38,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
 - The message box shows your whole text: it grows while you type. Option+Enter (Alt+Enter) starts a new line.
-- Unread messages: a blue number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
+- Unread messages: a number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).
 - `/explain` is now a live tour: the guide pal hops around the page, lights up each part and shows how it works. The full text is still in its Log.
@@ -42,6 +49,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- With the Log open, a click on a pal shows its Log. A pal with unread messages opens its Log on the first click too. Click again, or double-click, for the wheel.
+- With the shop open, a click on a pal only selects it, so you can dress the next one. Click it again for its wheel.
 - The menus now look like the world you are in: bunting in the Yard, an arcade cabinet for the robots, wood and grass on the Critter Trail, and a thin line with a cursor in Binary. That goes for the Log, Hire, Standards, Groups, Shop, Settings and every other menu, with the colours of your theme. The title of a menu stays in sight while you scroll, what you picked has a ✓ or a bar next to its colour, and the list of keys fits on a phone.
 - The cards that ask for your OK stand next to their pal instead of in the top right corner.
 - The Shop is now a little building in the bottom right corner. Point at it and the door opens and the lights go on. The **🎩** button at the top only shows when the window is too small for the building.
@@ -49,13 +58,20 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The message box is per pal: text and pictures you haven't sent stay with the pal you were writing to, and come back when you return to it.
 - The fence stands on top of the hill and follows its curve. Your own theme can hide it with `--fence: transparent;`.
 - In the Beach theme the pals stand on the sand, with the sea behind them and no fence. Your own theme can have a sea too: `--sea`.
-- Clicking a pal no longer opens its Log by itself: pick **📜 Log** in its wheel, or click the blue number to go straight there. A napping pal keeps sleeping until you choose **☀️ Wake up**.
+- Clicking a pal opens its wheel, and its Log is one of the actions there: **📜 Log**. A napping pal keeps sleeping until you choose **☀️ Wake up**.
 - The buttons under the message box are gone. What you do with one pal is in its wheel, and Alerts and Theme are round buttons in the top right corner.
 - The Log and the Shop have a **✕** to close them.
 - New pals always get a random look, different from the pals you already have. The "Pick a look" row is gone.
 - Stopping a pal no longer blocks messages from other pals. **✋ Stop** ends its task, and a new message can still wake it up.
 
 ### Fixed
+- With more side questions at once, the bubbles of the `/btw` heads no longer cover the other heads. In a full row the first pal's heads stand on its right, where you can see them, and cards that need an answer keep clear of them.
+- A click on a `/btw` head or its bubble always opens the Log at that side question. Before, the head just closed, a click during the wait did nothing, and with a working pal the Log jumped away again.
+- In Binary, the main line always stays in place, also when nobody is there or a pal has many helpers. A pal's own line grows when it comes and shrinks back when it goes, and no longer jumps along with it.
+- In Binary, messages follow the lines: from the manager to a pal it hired, and from pal to pal. The line now reaches the manager and the shop.
+- In Binary, a pal that compacts travels along the lines to the manager. It is squeezed into one byte that comes back the same way; before, it could leave on the wrong side of the screen.
+- The little head that answers a **/btw** question fits its circle, in every world: chins, ears, antennas and hats are no longer cut off.
+- The pals stay where they are when you open the Log or the Shop. They used to move over, and the hills of the Critter Trail and the lines of Binary stayed behind.
 - Pals can't pick up the private token from their environment any more, so a pal can't use that to approve its own cards. The token also stays out of the address bar and out of the log of `launch.sh`.
 - XP and coins count for every finished task, also with the page closed, and every open page shows the same number.
 - The Shop works with the keyboard: go to the building, press Enter, and the arrows move between the items.

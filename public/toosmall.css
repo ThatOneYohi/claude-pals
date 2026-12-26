@@ -1,0 +1,9 @@
+/* The window is too small (toosmall.js) */
+.toosmall { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; margin: 0; border: 0; padding: 20px; overflow: auto; outline: none; background: var(--panel); color: var(--text); font-family: var(--font); text-align: center; }
+.toosmall[open] { display: flex; flex-direction: column; align-items: center; }
+.toosmall::before, .toosmall::after { content: ''; margin: auto; }            /* in the middle, and it scrolls when even this does not fit */
+.toosmall .pet { flex: none; width: 116px; border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, var(--panel), var(--chip)); overflow: hidden; }
+.toosmall .pet-svg { overflow: hidden; filter: none; }
+.toosmall .p-think { display: none; }
+.toosmall h2 { margin: 16px 0 6px; font-size: 24px; }
+.toosmall p { margin: 4px 0; max-width: 430px; font-size: 16px; line-height: 1.45; }

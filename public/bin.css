@@ -9,9 +9,19 @@ html[data-world="bin"] { --pg: color-mix(in srgb, var(--time-mid, #000) var(--ti
 .bus circle { fill: var(--line); }
 .bus .live { stroke: var(--ln); stroke-dasharray: 8 12; animation: busflow .9s linear infinite; }
 .bus .live.ask { stroke: var(--accent); }
+.bus .live.still { display: none; }
+.conn .tr { animation: conngrow .45s ease-out; }
+.conn > :not(.tr) { animation: connshow .2s .4s ease-out backwards; }
+.conn > .live { animation: connshow .2s .4s ease-out backwards, busflow .9s linear infinite; }
+.conn.off .tr { animation: connshrink .4s ease-in forwards; }
+.conn.off > :not(.tr) { display: none; }
+@keyframes conngrow { from { stroke-dasharray: 1; stroke-dashoffset: -1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes connshrink { from { stroke-dasharray: 1; stroke-dashoffset: 0; } to { stroke-dasharray: 1; stroke-dashoffset: -1; } }
+@keyframes connshow { from { opacity: 0; } }
 .byteway .way { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .5; }
 .byteway .packet { fill: var(--accent); stroke: var(--accent); stroke-width: 2.500; }
 .byteway .b0 { fill: var(--pg); }
+.byteway .got { fill: none; stroke: var(--accent); stroke-width: 3; transform-box: fill-box; transform-origin: center; }
 [data-style="chip"] { --ledc: var(--own); }
 [data-style="chip"] .pet-svg { filter: none !important; }
 .die { fill: var(--pg); stroke: var(--ln); stroke-width: 3; transition: fill .25s; }

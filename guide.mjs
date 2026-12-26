@@ -14,7 +14,7 @@ export const TOUR = [
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and the red **✋ Stop** under a working pal ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
   { at: '#wideBtn', ifShown: true, text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
   { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
-  { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **blue flag** until you read it: click the **blue number** to go there right away. My full guide is in here too.', demo: 'log' },
+  { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **flag** until you read it: **click the pal** to read it, and click again for its wheel. While the Log is open, a click on another pal shows the Log of that pal. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#wheel', text: "**🗂️ Group** keeps pals that belong together side by side, and **📣** at the bottom writes to all of them. **🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click on the button under it.", demo: 'wheel' },
   { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first.", demo: 'more' },
@@ -23,7 +23,7 @@ export const TOUR = [
   { at: '#manager', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Click the hand: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
   { at: '#managerBtn', ifShown: true, text: '**👉 The manager** finds the right pal for a job. Describe the job, and it proposes one to three pals. You choose who to hire. A job with big separate parts can get a whole squad, hired with one click. Tap **👉 Manager** behind our name: **🤝 Hire**, **📏 Standards** for how you expect your pals to work, and all your **🗂️ Groups**.' },
   { at: '.stats', text: 'Finished tasks earn **XP** and **🪙 coins**. The ❤️ bar is happiness: treats and petting cheer everyone up.', demo: 'coins' },
-  { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. How do I look?', demo: 'shop' },
+  { at: '#shop', text: 'Spend your coins in the **🎩 Shop**, the little building in the corner: hats, outfits, faces, even new laptops. Your pal stands in there too: point at something and see it on before you buy. How do I look?', demo: 'shop' },
   { at: '#logo', text: 'Psst, our name is a **portal** 🌀! Click it (on a phone: tap it, then **🌀 Worlds**) to travel to another **world**: the Yard, a **Robot Arcade**, the **Critter Trail** or the calm **Binary**. Your first world is free. The others cost 🪙 coins, each one more than the last, and you can **have a look** before you buy. The **menus** dress up too: the Log, Hire and the others look like the world you are in.' },
   { at: '#shop', text: 'The Shop has **🎨 Themes** too. They give your world another look, and the sky follows the time of day. Every world starts with one theme. Click another one to **have a look** before you buy it. Your own themes are free.', demo: 'theme' },
   { at: '#keysBtn', ifShown: true, text: 'Like the **keyboard**? You can do everything without the mouse: **arrows** go to what you see, **Enter** opens it, **Esc** closes it, and typing always lands in the message box. This button shows all the keys.' },
@@ -41,8 +41,8 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 ## 🐶 Pals and tasks
 - Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
 - In **New pal** mode you can pick the **folder** the pal works in (**▾** lists the folders you used before, **×** takes one off the list), and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
-- Click a pal to select it and open its **wheel**, with everything you can do with it (see below). **📜 Log** is the whole conversation, with answers shown as Markdown.
-- When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
+- Click a pal to select it and open its **wheel**, with everything you can do with it (see below). While the Log is open, or when the pal has unread messages, the first click shows its Log and the second one (or a double click) opens the wheel. **📜 Log** is the whole conversation, with answers shown as Markdown.
+- When a pal has something new to tell you, a **number** next to its name shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
 - The message box grows while you type. Want more room? The round **⤢** button in it (or **Tab**) opens a **big writing view**. Tab again, Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
@@ -51,7 +51,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 ## 🎡 The wheel
 Click a pal, or its house, and its wheel opens around it. Clockwise from the top:
 - **💬 Chat** puts you in the message box, writing to this pal. You can also just start typing.
-- **📜 Log** opens the conversation. A blue number shows unread messages.
+- **📜 Log** opens the conversation. A number shows unread messages.
 - **💭 Side question** starts a \`/btw\` question for you.
 - **✋ Stop** ends what it is doing. There is also a red **✋ Stop** under every working pal, so you don't need the wheel for it.
 - **🪪 Card**, **🗂️ Group** and **😴 Sleep** (or **☀️ Wake up**, or **📣 Call** when it works from home) are explained below.
@@ -122,7 +122,7 @@ The tag under the name is the pal's **role**: it gets a short title from its fir
 
 ## 💬 Slash commands
 Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
-- \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the bubble to jump to it in the Log.
+- \`/btw question\` asks the selected pal a quick **side question** without interrupting its work. A little head pops up with the answer; click the head or its bubble to jump to it in the Log, also while the answer is still coming.
 - \`/mcp\` lists the MCP servers a pal can use.
 - \`/allowed\` shows everything you told pals to always allow. \`/allowed remove 3\` takes one back, \`/allowed clear\` forgets them all.
 - \`/manager job\` asks the manager to find someone for a job.
@@ -140,7 +140,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - **😴 Sleep** in its wheel sends a pal to its house right now.
 - Click a napping pal or its house for its wheel: read the **📜 Log** (it keeps napping) or **☀️ Wake up** to continue the work. Sending it a message wakes it up too.
 - **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call** to bring it out, also in the middle of its work.
-- A **mailbox** at the house means there are messages you haven't read. Click it to read them.
+- A **mailbox** at the house means there are messages you haven't read. Every world has its own: a mailbox on a pole, a little screen, a mushroom or a plugged-in envelope, in the colours of your theme. Click it to read them.
 - **👋 Say bye** (the last one in the wheel, under **🎈 Fun & more**) ends the session and removes the pal for good. It asks first.
 - Pals and their chats are saved, so they are still here after a restart.
 
@@ -155,11 +155,11 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Click the **🎩 Shop** building in the bottom right corner to go in, and again to close it. In a small window there is a **🎩** button at the top instead.
 - **🎩 Dress up** in a pal's wheel shows only what you already have.
 - **Every world has its own shop** with its own things to wear, and a pal has one outfit per world. What you bought waits there until you come back.
-- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**, with **Gadgets** a pal holds instead of its laptop. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
-- Some items are only for one kind of pal (cats, dogs, bunnies, bears) and some hair styles are only for girls or boys. Items are for the pal you have selected.
+- In the Yard it has three sections: **Body** (eyes, nose, mouth, fur, hair), **Wear** (hats, outfits, scarves, things for the back, buddies) and **Tools** (laptops, books, magnifying glasses, hammers, flashlights). The Robot Arcade and the Critter Trail sell their own things plus **Tools**, and each tool there has a few that are only in that world, under a heading of their own. A pal holds one of a kind at a time: the one for every world, or one from this world. Binary sells only its own. Every shop also has **🎨 Themes** for that world.
+- **Some things are only for one kind of pal**, under a heading like "Only for cats". Every world has its own kinds: cats, dogs, bunnies and bears in the Yard, their bots in the Robot Arcade, the six critters on the Critter Trail (Teapuffs, Sockodiles and so on), and in Binary the shape of the eyes. The Shop shows what fits the pal you selected. In the Yard some hair styles are only for girls or boys. Items are for the pal you selected last. While the Shop is open, a click on another pal only selects it; click it again for its wheel. It stands at the top of the Shop (on a phone, right above it, and there you just tap what you want): point at an item (or go to it with the arrows) to see it on, and click to buy it or put it on.
 
 ## 🌀 Worlds
-- Click the **Claude Pals** logo: a portal opens to the four worlds. (On a phone, tap the logo and then **🌀 Worlds**.) **🐶 The Yard** has cats, dogs, bunnies and bears. **🤖 Robot Arcade** is an old video game. **🌱 Critter Trail** is a path with little creatures. **⬜ Binary** shows only faces, for a calm screen.
+- Click the **Claude Pals** logo: a portal opens to the four worlds. (On a phone, tap the logo and then **🌀 Worlds**.) **🐶 The Yard** has cats, dogs, bunnies and bears. **🤖 Robot Arcade** is an old video game. **🌱 Critter Trail** is a path with little creatures. **⬜ Binary** shows only faces, for a calm screen: one line joins them all to the manager, and messages travel along it.
 - Your **first world is free**. When you are new you pick it yourself, and you can look at each one first.
 - The other worlds cost 🪙 coins: the first 100, the next 200, the last 400. **Have a look** shows a world for 30 seconds before you decide. What you bought stays yours.
 - Your pals, their work, your coins and your groups are the same in every world. Only the look changes: the pals, their houses, the manager's hand, the shop, the menus and how messages fly over.
@@ -195,6 +195,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - Claude Pals checks GitHub when it starts and every 6 hours after that. It only works if you got the app with \`git clone\`. Set \`PALS_NO_UPDATE_CHECK=1\` to turn it off, also for Claude Code.
 
 ## 💡 Good to know
+- The page fits every screen from **320 × 340** up. In an even smaller window a message says so; make the window bigger or zoom out, and everything is back where it was.
 - Everything runs on your own computer. The page only talks to the server on \`127.0.0.1\`, or through your own Tailscale network if you use a phone (and loads its font from Google Fonts). The server checks GitHub for a new version.
 - Settings go in \`~/.claude-pals/config\`: \`PET_MODE\`, \`PET_CWD\` (default folder), \`PET_TIRED\` (when pals burn out, in %), \`PET_LOCATION\` (like \`31.78,35.22\`, for sunrise and sunset), \`PALS_NO_UPDATE_CHECK\` and \`PORT\`, one per line like \`PET_MODE=ask\`. They are read when you start with \`launch.sh\`; with \`node server.mjs\`, set them as environment variables.
 - Your pals' conversations and the "always allow" rules are saved in \`~/.claude-pals\`.

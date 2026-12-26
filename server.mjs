@@ -26,7 +26,7 @@ import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME, WORLDS } from './themes.mjs';
-import { SHOPS, YARD_HATS, cleanGear, itemKnown, itemOf, worldPrice, THEME_PRICE } from './public/items.js';
+import { SHOPS, YARD_HATS, cleanGear, itemFits, itemKnown, itemOf, worldPrice, THEME_PRICE } from './public/items.js';
 import { parsePlace, zonePlace } from './place.mjs';
 import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
@@ -1728,6 +1728,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/hat') {
         const pet = pets.get(String(body.petId));
         if (!pet || !HATS.includes(body.hat)) throw fail(404, 'That pal is not here any more.');
+        if (!itemFits('yard', 'hat', body.hat, pet.palette)) throw fail(400, 'That does not fit this kind of pal.');
         pet.hat = body.hat; persistSoon(); emit({ type: 'hat', petId: pet.id, hat: pet.hat });
       }
       else if (url.pathname === '/api/outfit') {
@@ -1747,6 +1748,7 @@ const server = http.createServer(async (req, res) => {
         const pet = pets.get(String(body.petId)), { world, slot, id } = body;
         if (!pet) throw fail(404, 'That pal is not here any more.');
         if ((world === 'yard' && slot === 'hat') || !Object.hasOwn(SHOPS, String(world)) || (id === null ? !SHOPS[world].slots.some((s) => s.id === slot) : !itemOf(world, slot, id))) throw fail(400, 'No shop sells that.');
+        if (id !== null && !itemFits(world, slot, id, pet.palette)) throw fail(400, 'That does not fit this kind of pal.');
         pet.gear = cleanGear({ ...pet.gear, [world]: { ...pet.gear[world], [slot]: id } }); persistSoon(); emit({ type: 'gear', petId: pet.id, gear: pet.gear });
       }
       else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); emit({ type: 'save', save: state.save, page: String(body.page || '').slice(0, 40) }); }   // (your laptop and your phone show the same coins)

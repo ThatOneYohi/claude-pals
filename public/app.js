@@ -5,12 +5,14 @@ import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, the
 import { setupSettings, setupClaude, showSwitch, closeSettings, anchor, small } from './settings.js';
 import { startTour } from './tour.js';
 import { placeHelpers } from './helpers.js';
+import { watchSize } from './toosmall.js';
 import { setupInfo } from './info.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
 import { setupSky, setPlace } from './sky.js';
-import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
+import { setupWorlds, world, plain, paint, setGear, houseArt, mailbox, sendMail, layoutSoon } from './worlds.js';
 import { SHOPS, YARD_HATS } from './items.js';
+import { kindOf, KIND_NAMES } from './kinds.js';
 import { setupWeather, placeWeather } from './weather.js';
 import { setupPortal, lookAtTheme } from './portal.js';
 import { leave, comeBack, forget } from './away.js';
@@ -91,7 +93,7 @@ async function api(path, body) {
 
 // ---------- pets ----------
 const pets = new Map();   // id -> pet (also holds sub-agent kids, keyed by tool_use id)
-let selected = null;
+let selected = null, lastPal = null;   // lastPal: the pal you selected last (a helper can be selected too)
 let groups = [];   // [{id, name, color}]: pals in the same group stand (and sleep) together; a pal's group id is p.group
 const ACTION_TEXT = {
   idle: '', read: '📖 Reading', search: '🔍 Searching', edit: '🔨 Editing', run: '💻 Running', web: '🔭 Looking online',
@@ -286,7 +288,8 @@ function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, 
   setAction(p, 'idle');
   if (!kid) {
     p.room = 0;                                                                // (space its helpers take on each side)
-    new MutationObserver(() => { p.room = placeHelpers(wrap, p.kidsBox); layoutFramesSoon(); }).observe(p.kidsBox, { childList: true, subtree: true, attributeFilter: ['class'] });
+    p.placeKids = () => { p.room = placeHelpers(wrap, p.kidsBox, world().helpers); layoutFramesSoon(); };
+    new MutationObserver(p.placeKids).observe(p.kidsBox, { childList: true, subtree: true, attributeFilter: ['class'] });
     frameWatch.observe(wrap); arrangeGroups();
   }
   renderStats(); renderEmpty();
@@ -445,7 +448,7 @@ function moveIn(p) {
   p.wrap.classList.add('homed');
   if (p === selected) renderDock();
   const h = Object.assign(document.createElement('div'), { className: 'house', tabIndex: 0, ariaLabel: p.name }); h.dataset.species = p.look.species; h.setAttribute('role', 'group');
-  h.innerHTML = `${houseArt(p.look)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}"></div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
+  h.innerHTML = `${houseArt(p.look)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}"></div></div><span class="house-z"></span><span class="mailbox" hidden>${mailbox()}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
   h.querySelector('.house-name').textContent = p.name;
   const head = h.querySelector('.house-pet');
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
@@ -524,6 +527,7 @@ function arrangeYard() {
 const placeH = () => (small.matches ? 332 : 432);   // (lower on a phone, so the name stays on the screen)
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
+  headsAgain();
   const yard = $('yard'), runs = new Map();
   for (const p of pets.values()) if (!p.kid && !p.homed && p.wrap.parentNode === yard && groupOf(p)) { if (!runs.has(p.group)) runs.set(p.group, []); runs.get(p.group).push(p); }
   for (const [id, f] of yframes) if (!runs.has(id)) { f.remove(); yframes.delete(id); }
@@ -671,7 +675,7 @@ document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.com
 const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => playTour(await api('/api/news/tour', {})), update: () => api('/api/news/update', {}), toast });
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
-setupWorlds(); setupSky(); setupWeather();
+setupWorlds(); watchSize(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => pref({ theme }), onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
@@ -685,17 +689,17 @@ const portal = setupPortal({
 document.addEventListener('themechange', () => { if (!$('shop').hidden && shopTab === 'themes') renderShop(); });
 // Somewhere else: the pals are drawn again by worlds.js, here is what else belongs to a world
 document.addEventListener('worldchange', () => {
+  for (const p of pets.values()) p.placeKids?.();
   for (const p of pets.values()) {
     if (p.status.textContent) showStatus(p);
     if (p.kid) continue;
-    if (p.house) { const art = document.createElement('div'); art.innerHTML = houseArt(p.look); p.house.querySelector('.house-svg').replaceWith(art.firstElementChild); }
+    if (p.house) { const art = document.createElement('div'); art.innerHTML = houseArt(p.look); p.house.querySelector('.house-svg').replaceWith(art.firstElementChild); art.innerHTML = mailbox(); p.house.querySelector('.mailbox-svg').replaceWith(art.firstElementChild); }
     if (p.memory) vacationButton(p); renderHouse(p);
   }
   layoutFrames(); wheel.refresh(); if (!$('shop').hidden) renderShop();
 });
 
 // The homes themselves are drawn by the world (houseArt in worlds.js).
-const MAILBOX = `<svg viewBox="0 0 50 62" class="mailbox-svg"><path d="M25 40 V60" stroke="#23202e" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#23202e" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#23202e" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="#5cb8ff" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="#2f6fc4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#23202e" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="#ff5a6e" stroke="#23202e" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 function scheduleSleep(p) {
   clearTimeout(p.sleepTimer);
   if (p.action === 'idle') p.sleepTimer = setTimeout(() => { if (!p.busy && p.action === 'idle') setAction(p, 'sleep'); }, 90_000);
@@ -719,7 +723,7 @@ function floatUp(p, emoji, n = 1) {
   }
 }
 function hop(p, px = 18) {
-  p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' });
+  p.el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${px}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: 'ease-out' }).onfinish = layoutSoon;   // (a line drawn to it in mid-air comes back down)
 }
 function wakeUp(p) {
   if (p.action === 'sleep') { setAction(p, 'idle'); say(p, '*yawn* Oh! Hi!', 4000); }
@@ -731,7 +735,7 @@ function petPal(p) {                                                           /
 
 function select(p) {
   if (p !== selected) { logFocus = null; if (selected) selected.newMark = null; if (mode === 'group') mode = 'continue'; }   // (clicking a pal means that pal)
-  selected = p;
+  selected = p; if (p && !p.kid) lastPal = p;
   try { if (p && !p.kid) localStorage.setItem(SEL_KEY, p.id); } catch {}
   for (const q of pets.values()) { q.wrap.classList.toggle('selected', q === p); q.house?.classList.toggle('selected', q === p); }
   renderDock(); renderLog(); renderNow();
@@ -1228,7 +1232,7 @@ $('modeGroup').addEventListener('click', updateSuggest);
 // cards that need an answer, and the information card, stay next to their pal (beside.js)
 const placeCards = setupBeside({
   cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: wheel.owner() === c._beside ? wheel.box : stand(c._beside) })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: wheel.owner() === selected ? wheel.box : stand(selected) }] : [])],
-  pals: () => [...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el),
+  pals: () => [...[...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el), ...document.querySelectorAll('.btw > .pet, .btwbubble.show')],   // (and the heads of side questions)
 });
 const manager = setupManager({ api, toast, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
@@ -1316,10 +1320,18 @@ function openWheel(p, more = false, { focus = true } = {}) {
     hub: { label: `Pet ${p.name}`, run: () => petPal(p), face: () => headOf(p) } }, { focus });
 }
 function tapPal(p, e) {
-  select(p);
+  const was = p === selected, news = unreadOf(p).length > 0; select(p);
   if (e.target.closest('.newdot, .mailbox')) return openLog();
+  if (!$('shop').hidden) { if (!was) return; }                                 // the shop is open: the first click only picks who to dress
+  else if ($('logpanel').hidden ? news : !was || logFocus) { openLog(); justOpened = { p, at: Date.now(), x: e.clientX, y: e.clientY }; return; }   // the Log is open, or there is something to read: the first click shows its Log
   openWheel(p);
 }
+// The Log may open right over the pal. The second half of a double click then lands on the Log, but it was meant for the pal.
+let justOpened = null;
+$('logpanel').addEventListener('click', (e) => {
+  const j = justOpened; justOpened = null;
+  if (j && Date.now() - j.at < 500 && Math.hypot(e.clientX - j.x, e.clientY - j.y) < 12) { e.preventDefault(); e.stopPropagation(); openWheel(j.p); }
+}, true);
 wheel.flick((n) => { const at = !n.closest('button, input, .kid, .bubble, .btws, .newdot, .mailbox') && n.closest('.pet-wrap, .house'); return at ? [...pets.values()].find((p) => !p.kid && stand(p) === at) : null; },
   (p) => { select(p); openWheel(p); });
 
@@ -1376,7 +1388,7 @@ const HATS = [
   { id: 'beret', name: 'Beret', e: '🎨', price: 30 }, { id: 'shades', name: 'Heart shades', e: '😎', price: 35 }, { id: 'sunhat', name: 'Sun hat', e: '👒', price: 35 },
   { id: 'santa', name: 'Santa hat', e: '🎅', price: 40 }, { id: 'witch', name: 'Witch hat', e: '🎃', price: 45 }, { id: 'tiara', name: 'Tiara', e: '💎', price: 55 },
   { id: 'halo', name: 'Halo', e: '😇', price: 70 },
-  ...YARD_HATS.map(([id, name, price, draw]) => ({ id, name, price, draw })),
+  ...YARD_HATS.map(([id, name, price, draw, kind]) => ({ id, name, price, draw, kind })),
 ];
 const HAT_IDS = HATS.map((h) => h.id);
 const OUTFITS = [
@@ -1390,7 +1402,8 @@ let shopTab = 'hats', shopOwned = false;   // shopOwned: Dress up, only what you
 // The things in items.js are tabs too: "gear:<slot>"
 const gearTabs = (w) => SHOPS[w].slots.filter((s) => w !== 'yard' || s.id !== 'hat').map((s) => [`gear:${s.id}`, s.name]);
 const TOOLS = { id: 'tools', label: '🧰 Tools', tabs: [['laptop', '💻 Laptop'], ['book', '📚 Books'], ['glass', '🔍 Lens'], ['hammer', '🔨 Hammer'], ['flash', '🔦 Flashlight']] };
-const GADGETS = ['gear:gadget', '✨ Gadgets'];   // what a pal of another world holds instead of its laptop: a tool too
+const TOOL_SLOTS = { laptop: 'gadget', book: 'book', glass: 'glass', hammer: 'hammer', flash: 'flash' };   // a world has tools of its own, to hold instead: sold on the same tab, under a heading
+const toolSlot = (w, tab) => (TOOL_SLOTS[tab] && SHOPS[w].slots.find((s) => s.id === TOOL_SLOTS[tab])) || null;
 const YARD_SECTIONS = [
   { id: 'body', label: '🧸 Body', tabs: [['eyes', '👀 Eyes'], ['nose', '👃 Nose'], ['mouth', '👄 Mouth'], ['skin', '🎨 Skin'], ['hair', '💇 Hair']] },
   { id: 'wear', label: '👗 Wear', tabs: [['hats', '🎩 Hats'], ['clothes', '👗 Clothes'], ...gearTabs('yard').map(([t, name]) => [t, `${{ 'gear:neck': '🧣', 'gear:back': '🎒', 'gear:buddy': '🐥' }[t] || '✨'} ${name}`])] },
@@ -1399,7 +1412,7 @@ const YARD_SECTIONS = [
 const THEMES = { id: 'themes', label: '🎨 Themes', tabs: [['themes', '🎨 Themes']] };   // in every world: the other looks of that world
 const sectionsHere = new Map([['yard', YARD_SECTIONS]]);
 function shopSections() {
-  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id).filter(([t]) => t !== GADGETS[0]) }, ...(w.whole ? [] : [{ ...TOOLS, tabs: [GADGETS, ...TOOLS.tabs] }])]);   // (a world with drawings of its own shows no tools)
+  const w = world(); if (!sectionsHere.has(w.id)) sectionsHere.set(w.id, [{ id: w.id, label: w.name, tabs: gearTabs(w.id).filter(([t]) => !Object.values(TOOL_SLOTS).includes(t.slice(5))) }, ...(w.whole ? [] : [{ ...TOOLS }])]);   // (a world with drawings of its own shows no tools)
   return shopOwned ? sectionsHere.get(w.id) : [...sectionsHere.get(w.id), THEMES];   // (Dress up is about the pal)
 }
 const sectionOf = (tab) => shopSections().find((sec) => sec.tabs.some(([t]) => t === tab)) || shopSections()[0];
@@ -1422,10 +1435,47 @@ function redress(p) {
   setGear(p.el, p.gear);
   const head = p.house?.querySelector('.house-pet'); if (head) { for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k]; setGear(head, p.gear); }
 }
+// The pal the shop is about: the one that is selected, or was last
+const shopPal = () => (lastPal && pets.get(lastPal.id) === lastPal ? lastPal : null);
+// A copy of that pal stands in the shop and tries on what you point at. Nothing is bought or changed until you click.
+const TOOL_ACTIONS = { laptop: 'run', book: 'read', glass: 'search', hammer: 'edit', flash: 'web' };   // it holds a tool the way it does at work
+function tryOn(pal, item = null, { key, slot, price, on } = {}) {
+  const el = $('fitting').querySelector('.pet'), look = pal?.look || LOOKS[0], w = world().id;
+  if (el._paint?.look !== look) paint(el, look, {});
+  Object.assign(el.dataset, { species: look.species, hat: pal?.el.dataset.hat || 'none', outfit: pal?.el.dataset.outfit || (look.boy ? 'tee' : 'dress'), action: TOOL_ACTIONS[shopTab] || 'idle' });
+  applyFace({ el, look }, pal?.el.dataset);
+  if (item && !slot) el.dataset[key] = item.id;
+  const at = slot?.id || (item && TOOL_SLOTS[key]) || null;                       // (a tool for every world takes the place of the one from here)
+  setGear(el, at ? { ...pal?.gear, [w]: { ...pal?.gear?.[w], [at]: slot ? item.id : null } } : pal?.gear || {});
+  $('fitting').querySelector('b').textContent = item ? item.name : pal?.name || 'Example pal';
+  $('fitting').querySelector('span').textContent = item ? on ? 'Wearing it now' : (price ? `🪙${price} · click to buy` : 'Yours · click to wear') : 'Point at something to see it on';
+}
+// What an item looks like, taken from the drawing of the pal in the shop: a hat or a tool by itself, the rest on a piece of that pal.
+const UPSIDE = ['glass', 'hammer', 'flash'], turned = (html) => `<g transform="rotate(180)">${html}</g>`;   // (held in a raised hand, so drawn upside down)
+const TOOL_ART = { laptop: 'lp', book: 'bk', glass: 'mg', hammer: 'hm', flash: 'fl' }, FACE_ART = { eyes: ['e'], nose: ['n'], mouth: ['m'], skin: ['s'], hair: ['hb', 'hf'] };
+const CROP = { eyes: '34 62 132 72', nose: '64 86 72 50', mouth: '60 94 80 56', skin: '22 12 156 134', hair: '6 -18 188 166', outfit: '34 126 132 104' };
+function pictures() {
+  const from = $('fitting').querySelector('.pet'); let model = null;
+  const alone = (nodes, turn) => { const svg = document.createElement('span'); const html = nodes.map((n) => { const c = n.cloneNode(true); c.removeAttribute('class'); return c.outerHTML; }).join(''); svg.innerHTML = `<svg aria-hidden="true">${turn ? turned(html) : html}</svg>`; return svg.firstChild; };
+  return (h, key) => {
+    if (key === 'hat') { const n = from.querySelector(`.hat-${h.id}`); return n && alone([n]); }
+    if (TOOL_ART[key]) { const n = from.querySelector(`.${TOOL_ART[key]}-${h.id}`); return n && alone(key === 'laptop' ? [n, n.parentNode.querySelector(':scope > path')] : [n], UPSIDE.includes(key)); }
+    if (!CROP[key]) return null;
+    if (!model) {                                                              // once: the pal without what is not in the picture
+      model = from.cloneNode(true); model.dataset.action = 'idle';
+      for (const n of model.querySelectorAll(key === 'outfit' ? '.head, .hat, .prop, .item, .tail, .arms-b' : '.hat, .prop, .item, .arms, .outfit, .base-dress, .shoe, .tail')) n.remove();
+      if (key !== 'outfit') for (const n of model.querySelectorAll('.fv')) { const kind = Object.keys(FACE_ART).find((k) => FACE_ART[k].some((p) => n.classList[1].startsWith(`${p}-`))); if (kind !== key && !n.classList[1].endsWith(`-${from.dataset[kind]}`)) n.remove(); }
+      model.querySelector('svg').setAttribute('viewBox', CROP[key]);
+    }
+    const c = model.cloneNode(true); c.dataset[key] = h.id;
+    for (const n of c.querySelectorAll('.fv')) if (FACE_ART[key]?.some((p) => n.classList[1].startsWith(`${p}-`)) && !FACE_ART[key].some((p) => n.classList[1] === `${p}-${h.id}`)) n.remove();
+    return c;
+  };
+}
 // The themes of this world: yours go on right away, the others you can look at first (portal.js has the clock and the button to buy)
 function renderThemeShop() {
   const at = document.activeElement?.closest?.('#items .item')?.dataset.theme;
-  $('shop').setAttribute('aria-label', 'Shop'); $('shop').classList.remove('gear');
+  $('shop').setAttribute('aria-label', 'Shop'); $('shop').classList.remove('gear'); $('fitting').hidden = true;
   $('shop').querySelector('h3').textContent = plain(`🛍️ Shop · themes for ${world().name}`); renderShopNav();
   $('items').replaceChildren(...themesHere().map((t) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: `item theme-item${t.on ? ' on' : ''}` }), art = Object.assign(document.createElement('span'), { className: 'th-art' }), name = Object.assign(document.createElement('span'), { className: 't', textContent: t.on && !t.price ? `${t.name} ✓` : t.name });
@@ -1440,55 +1490,66 @@ function renderThemeShop() {
   }), Object.assign(document.createElement('div'), { className: 'th-help', textContent: `Your own themes are free: put a theme .css file in ${themeFolder()} and it shows up here.` }));
   if (at) $('items').querySelector(`[data-theme="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
 }
-// Every pal has its own look: what you pick here goes on the pal that is selected. Bought items stay yours for every pal.
+// Every pal has its own look: what you pick here goes on the pal that is selected (or was last). Bought items stay yours for every pal.
 function renderShop() {
-  const pal = selected && !selected.kid ? selected : null;
+  const pal = shopPal();
   if (!sectionOf(shopTab).tabs.some(([t]) => t === shopTab)) shopTab = sectionOf(shopTab).tabs[0][0];   // (you came from another world)
   if (shopTab === 'themes') return renderThemeShop();
-  const w = world().id, slot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
+  const w = world().id, tabSlot = shopTab.startsWith('gear:') ? SHOPS[w].slots.find((s) => s.id === shopTab.slice(5)) : null;
   const face = FACE_KINDS.includes(shopTab), clothes = shopTab === 'clothes';
   const key = face ? shopTab : clothes ? 'outfit' : 'hat';
-  const bag = slot ? (save.gear ||= []) : face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
+  const local = toolSlot(w, shopTab), slotOf = (h) => (h.local ? local : tabSlot);
+  const bagOf = (h) => (slotOf(h) ? (save.gear ||= []) : bag), bag = face ? (save.face ||= []) : clothes ? (save.wardrobe ||= ['dress']) : save.owned;
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
-  const list = slot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...slot.items.map(([id, name, price, draw]) => ({ id, name, price, ...(slot.color ? { sw: true, fur: draw } : { draw }) }))] : face ? FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy)) : clothes ? OUTFITS : HATS;
-  const keyOf = (h) => (slot ? `${w}:${slot.id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
-  const has = (h) => h.price === 0 || bag.includes(keyOf(h));
-  const worn = pal ? slot ? pal.gear?.[w]?.[slot.id] ?? null : (pal.el.dataset[key] || (face ? 'default' : null)) : undefined;
+  const things = (slot) => slot.items.map(([id, name, price, draw, kind]) => ({ id, name, price, kind, ...(slot.color ? { sw: true, fur: draw } : { draw }) }));
+  const kind = pal && kindOf(w, LOOKS.indexOf(pal.look));                      // and in every world some things are only for its kind there
+  const list = (tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy) && (w === 'yard' || !i.species || pal?.el.dataset[shopTab] === i.id)), ...(local ? things(local).map((h) => ({ ...h, local: true })) : [])] : clothes ? OUTFITS : HATS).filter((h) => !h.kind || h.kind === kind);
+  const keyOf = (h) => (slotOf(h) ? `${w}:${slotOf(h).id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
+  const has = (h) => h.price === 0 || bagOf(h).includes(keyOf(h));
+  const held = local && pal?.gear?.[w]?.[local.id];                            // it holds a tool of this world, so not its own
+  const wears = (h) => !!pal && (h.local ? held === h.id : held ? false : h.id === (tabSlot ? pal.gear?.[w]?.[tabSlot.id] ?? null : pal.el.dataset[key] || (face ? 'default' : null)));
   const tool = TOOL_KINDS.includes(shopTab);
   $('shop').setAttribute('aria-label', shopOwned ? 'Dress up' : 'Shop');
-  $('shop').classList.toggle('gear', !!slot);
+  $('shop').classList.toggle('gear', !!tabSlot);
   $('shop').querySelector('h3').textContent = shopOwned && pal ? `🎩 Dress up ${pal.name}` : pal ? `🛍️ Shop · ${face ? 'give' : 'dress'} ${pal.name}${face ? (tool ? ' a new tool' : ' a new look') : ''}` : '🛍️ Shop · pick a pal first';
   $('shop').querySelector('h3').textContent = plain($('shop').querySelector('h3').textContent);
   renderShopNav();
   const nodes = [];
   const head = (text) => { const d = document.createElement('div'); d.className = 'itemhead'; d.textContent = text; nodes.push(d); };
   let section = null;
+  const both = local && list.some((h) => h.local && (!shopOwned || has(h)));   // things for every world and for this one
+  const kinds = list.some((h) => h.kind && (!shopOwned || has(h)));
+  tryOn(pal); const picture = pictures();
   for (const h of shopOwned ? list.filter(has) : list) {
-    if (face && !tool) {
+    if (face && (!tool || w === 'yard')) {
       const s2 = h.species ? 'own' : h.girl ? 'girl' : h.boy ? 'boy' : 'all';
       if (s2 !== section) { section = s2; head({ all: 'For every pal', girl: '👧 Just for girls', boy: '👦 Just for boys', own: `${SPECIES_ICON[sp]} Only for ${sp === 'bunny' ? 'bunnies' : sp + 's'}` }[s2]); }
     }
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'item' + (worn === h.id ? ' on' : '');
+    if (both || kinds) {
+      const s2 = h.kind || (h.local ? 'here' : 'all');
+      if (s2 !== section) { section = s2; head(h.kind ? plain(KIND_NAMES[w][h.kind]) : h.local ? `Only in the ${world().name}` : both ? 'For every world' : 'For every pal'); }
+    }
+    const b = document.createElement('button'), on = wears(h), slot = slotOf(h);
+    b.type = 'button'; b.className = 'item' + (on ? ' on' : '');
     const owned = has(h);
     b.innerHTML = `<span class="e"></span><span class="t"></span>`;
     const eEl = b.querySelector('.e');
-    if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
-    const t = b.querySelector('.t'); t.textContent = worn === h.id ? `${h.name} ✓` : h.name;
+    const pic = h.id === 'none' || slot ? null : picture(h, key);
+    if (pic) eEl.append(pic); else if (h.sw) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = h.fur; eEl.append(sw); } else if (h.draw) { eEl.innerHTML = '<svg aria-hidden="true"></svg>'; eEl.firstChild.innerHTML = slot && UPSIDE.includes(slot.id) ? turned(h.draw) : h.draw; } else eEl.textContent = h.e;   // plain fur colours show as a swatch
+    const t = b.querySelector('.t'); t.textContent = on ? `${h.name} ✓` : h.name;
     if (!owned) { const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = `🪙${h.price}`; t.append(pr); }
+    b.onpointerenter = b.onfocus = () => tryOn(pal, h, { key, slot, price: owned ? 0 : h.price, on }); b.onpointerleave = b.onblur = () => tryOn(pal);
     b.onclick = () => {
       if (!pal) return toast('Tap a pal first, then pick what it wears');
       if (portal.trying()) return toast('You are only having a look. Get this world to shop here');
       if (!owned) {
         if (save.coins < h.price) return toast(`Need 🪙${h.price - save.coins} more coins`);
-        save.coins -= h.price; bag.push(keyOf(h)); toast(`You bought the ${h.name}!`);
+        save.coins -= h.price; bagOf(h).push(keyOf(h)); toast(`You bought the ${h.name}!`);
       }
-      if (slot) {
-        pal.gear = { ...pal.gear, [w]: { ...pal.gear?.[w], [slot.id]: h.id } }; redress(pal);
-        api('/api/gear', { petId: pal.id, world: w, slot: slot.id, id: h.id }).catch((e) => toast(e.message));
-        persist(); renderStats(); renderShop(); return;
-      }
+      const putOn = (at, id) => { pal.gear = { ...pal.gear, [w]: { ...pal.gear?.[w], [at]: id } }; redress(pal); api('/api/gear', { petId: pal.id, world: w, slot: at, id }).catch((e) => toast(e.message)); };
+      if (slot) { putOn(slot.id, h.id); persist(); renderStats(); renderShop(); return; }
+      if (held) putOn(local.id, null);                                         // it puts down the one from here
       pal.el.dataset[key] = h.id; redress(pal);
       api(face ? '/api/face' : clothes ? '/api/outfit' : '/api/hat', face ? { petId: pal.id, kind: shopTab, id: h.id } : { petId: pal.id, [key]: h.id }).catch((e) => toast(e.message));
       persist(); renderStats(); renderShop();
@@ -1499,7 +1560,7 @@ function renderShop() {
     const more = list.filter((h) => !has(h)).length, d = document.createElement('div'); d.className = 'itemhead';
     if (more) { d.append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: `🛍️ ${more} more in the Shop`, onclick: () => openShop(false) })); nodes.push(d); }
   }
-  $('items').replaceChildren(...nodes);
+  $('items').replaceChildren(...nodes); $('fitting').hidden = false;
   for (const s of $('items').querySelectorAll('.e > svg')) { const r = s.getBBox(); s.setAttribute('viewBox', `${r.x - 5} ${r.y - 5} ${r.width + 10} ${r.height + 10}`); }   // zoom in on the thing itself
 }
 function openShop(owned) { shopOwned = owned; $('shop').hidden = false; $('logpanel').hidden = true; renderShop(); intoPanel(() => $('items').querySelector('.item.on, .item')); }
@@ -1540,7 +1601,7 @@ function markSeen() {
   renderUnread(p); api('/api/read', { petId: p.id }).catch(() => {});
 }
 $('entries').addEventListener('scroll', () => { markSeen(); renderNewBtn(); });
-$('logNew').onclick = () => { $('entries').scrollTop = $('entries').scrollHeight; };
+$('logNew').onclick = () => { logView.hold = false; $('entries').scrollTop = $('entries').scrollHeight; };
 window.addEventListener('focus', markSeen);
 document.addEventListener('visibilitychange', markSeen);
 const newLine = Object.assign(document.createElement('div'), { className: 'newline', textContent: 'New' });
@@ -1656,7 +1717,7 @@ function renderLog() {
   const p = selected && !selected.kid ? selected : null, f = p ? logFocus : null;
   $('logtitle').textContent = f ? `🐣 ${f.label}` : p ? `📜 ${p.name}'s log` : '📜 Log';
   const box = $('entries'), list = p ? (f ? p.log.filter((e) => e.actor === f.id) : p.log) : [], viewId = p ? p.id + (f ? ':' + f.id : '') : null;
-  const stick = !p || viewId !== logView.id || box.scrollHeight - box.scrollTop - box.clientHeight < 90;   // don't yank you down while you're reading up
+  const stick = !p || viewId !== logView.id || !logView.hold && box.scrollHeight - box.scrollTop - box.clientHeight < 90;   // don't yank you down while you're reading up
   const same = !!p && logView.id === viewId && logView.entries.length <= list.length && logView.entries.every((e, k) => e === list[k]);
   if (!same) {
     logView = { id: viewId, entries: [...list], nodes: list.map((en) => entryNode(p, en)) };
@@ -1687,14 +1748,27 @@ let firstHello = true;
 
 // ---------- /btw heads ----------
 // A quick side question: a second little head pops up beside the pal and answers in its own bubble.
-function headOf(p, action = 'idle') {                                          // a drawing of only its head, with its own hat and face
+function headOf(p, action = 'idle') {                                          // its portrait for a round frame, with its own hat and face
   const pet = Object.assign(document.createElement('div'), { className: 'pet' });
-  Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none' });
+  Object.assign(pet.dataset, { action, mood: 'ok', species: p.look.species, hat: p.el.dataset.hat || 'none', outfit: p.el.dataset.outfit });
   for (const k of FACE_KINDS) if (p.el.dataset[k]) pet.dataset[k] = p.el.dataset[k];
-  paint(pet, p.look, { gear: p.gear, head: true });
+  paint(pet, p.look, { gear: p.gear, round: true });
   return pet;
 }
 const btwHeads = new Map();   // `${petId}:${id}` -> { el, pet, bubble, timer, leave }
+// They stand on its left. The first pal of a full row has nothing there (the yard ends), so then on its right.
+function placeHeads(box) {
+  const wrap = box.closest('.pet-wrap'), room = parseFloat(wrap?.style.getPropertyValue('--room')) || 0;
+  if (!wrap) return;
+  box.classList.toggle('right', wrap.offsetLeft - room < 126);
+  // on a low screen they stand lower, so the bubble above the first one stays in sight
+  const yard = $('yard'), at = yard.getBoundingClientRect(), z = at.width / yard.offsetWidth || 1, bubble = box.querySelector('.btwbubble');
+  const head = innerWidth <= 640 || innerHeight <= 520 ? 0 : document.querySelector('.hud').getBoundingClientRect().bottom;   // (on a phone the header is only a small logo)
+  const high = wrap.offsetTop + 30 - (bubble ? bubble.offsetHeight + 10 : 0), top = Math.max(0, (head - at.top) / z) + 8;
+  box.style.setProperty('--down', `${Math.max(0, Math.round(top - high))}px`);
+}
+const headsAgain = () => { for (const box of document.querySelectorAll('.btws')) placeHeads(box); };
+new ResizeObserver(headsAgain).observe($('yard')); $('yard').addEventListener('transitionend', (e) => { if (e.target === $('yard')) headsAgain(); });   // (on a phone the yard moves up for the Shop)
 function btwHead(p, id, q) {
   const key = `${p.id}:${id}`;
   if (btwHeads.has(key)) return btwHeads.get(key);
@@ -1702,30 +1776,34 @@ function btwHead(p, id, q) {
   if (!box) { box = document.createElement('div'); box.className = 'btws'; p.wrap.append(box); }
   const el = document.createElement('div');
   el.className = 'btw';
-  el.innerHTML = `<div class="btwbubble"></div><span class="btwtag">btw</span>`;
+  el.innerHTML = `<div class="btwbubble"><span></span></div><span class="btwtag">btw</span>`;
   const pet = headOf(p, 'think'); el.querySelector('.btwtag').before(pet);
-  const bubble = el.querySelector('.btwbubble');
-  bubble.textContent = '💭 …'; bubble.classList.add('show');
-  if (q) el.title = `Side question: ${q}`;
-  const h = { el, pet, bubble, key, timer: 0, leave: 0, pal: p };
-  let dots = 0; h.timer = setInterval(() => { bubble.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
-  // the bubble opens the log at this answer; the little head itself sends it away
-  el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.btwbubble') && h.text) showBtwInLog(p, h); else btwLeave(h); });
-  box.append(el); btwHeads.set(key, h);
+  const bubble = el.querySelector('.btwbubble'), words = bubble.firstChild;
+  words.textContent = '💭 …'; bubble.classList.add('show');
+  el.title = `${q ? `Side question: ${q}\n` : ''}Click to see it in the Log`;
+  const h = { el, pet, bubble, words, key, q, timer: 0, leave: 0, pal: p };
+  let dots = 0; h.timer = setInterval(() => { words.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
+  // the bubble or the head: the log opens at this question, and once it is answered the head is done
+  el.addEventListener('click', (e) => { e.stopPropagation(); showBtwInLog(p, h); if (h.text) btwLeave(h); });
+  box.append(el); btwHeads.set(key, h); placeHeads(box);
   return h;
 }
-// Open the pal's log and scroll to the side question's answer (and its question just above it).
+// Open the pal's log at the side question's answer, or at the question while the answer is still coming.
 function showBtwInLog(p, h) {
   select(p); logFocus = null;
   $('logpanel').hidden = false; $('shop').hidden = true;
-  const en = p.log.findLast((e) => (e.kind === 'pet' || e.kind === 'err') && (e.text === h.text || e.text === `💭 (btw) ${h.text}`));
+  const answer = h.text && p.log.findLast((e) => (e.kind === 'pet' || e.kind === 'err') && (e.text === h.text || e.text === `💭 (btw) ${h.text}`));
+  const en = answer || p.log.findLast((e) => e.kind === 'you' && (h.q ? e.text === `/btw ${h.q}` : e.text.startsWith('/btw ')));
   if (en) { expanded.add(en); logView.id = null; }            // a long answer opens in full, and the list is rebuilt for that
   renderLog(); renderNow();
+  h.follow = !h.text;                                         // the answer is shown when it comes
   const node = en && logView.nodes[logView.entries.indexOf(en)];
   if (!node) return;
-  node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  logView.hold = true;                                        // a working pal keeps writing: stay here, don't follow it down
+  node.scrollIntoView({ block: node.offsetHeight > $('entries').clientHeight * .8 ? 'start' : 'center' });
   node.classList.remove('hit'); void node.offsetWidth; node.classList.add('hit');
 }
+for (const e of ['wheel', 'touchmove', 'pointerdown', 'keydown']) $('entries').addEventListener(e, () => { logView.hold = false; }, { passive: true });   // (you scroll yourself again)
 function btwLeave(h) {
   clearInterval(h.timer); clearTimeout(h.leave);
   btwHeads.delete(h.key);
@@ -1835,13 +1913,15 @@ const handlers = {
     clearInterval(h.timer);
     const plain = plainMarkdown(ev.text);
     h.text = ev.text;
-    h.bubble.textContent = clip(plain, 150) + (plain.length > 150 ? ' 📜' : '');   // 📜 = click for the whole answer in the Log
+    h.words.textContent = clip(plain, 150) + (plain.length > 150 ? ' 📜' : '');   // 📜 = click for the whole answer in the Log
+    placeHeads(h.el.parentNode);
     h.bubble.classList.toggle('err', !ev.ok);
     h.bubble.classList.add('show');
     h.pet.dataset.action = ev.ok ? 'idle' : 'oops';
     h.el.querySelector('.btwtag').textContent = ev.ok ? 'btw' : 'btw ✗';
     clearTimeout(h.leave);
     h.leave = setTimeout(() => btwLeave(h), Math.min(70_000, 20_000 + plain.length * 70));
+    if (h.follow && logView.hold && p === selected && !$('logpanel').hidden) { showBtwInLog(p, h); btwLeave(h); }
   },
   outfit(ev) { const p = pets.get(ev.petId); if (p && OUTFIT_IDS.includes(ev.outfit)) { p.el.dataset.outfit = ev.outfit; redress(p); if (!$('shop').hidden) renderShop(); } },
   role(ev) { const p = pets.get(ev.petId); if (p && ev.role !== p.role) showRole(p, ev.role); },

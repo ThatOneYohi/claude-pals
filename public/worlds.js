@@ -13,7 +13,7 @@
 //   meetup                                  where pals go while Claude Code gets an update: signs, what they say when they are back, and an icon
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { SHOPS, itemOf, YARD_HATS } from './items.js';
-import { group, seed } from './drawing.js';
+import { group, parse, seed } from './drawing.js';
 import { throwPlane } from './plane.js';
 import yard from './world-yard.js';
 import robot from './world-robot.js';
@@ -31,11 +31,14 @@ export const plain = (text) => (now.plain ? text.replace(/^[^\p{L}\p{N}*]+/u, ''
 // The bones (arms, head, blink, laptop, clock, "!", Zzz) are always the ones in pet.js. A world only swaps the body on them.
 // opts: gear (what it wears, by world), head (only its head), kid (an agent), world (another one than this page's)
 let serial = 0;
+// opts.round: a portrait for a round frame. The middle (always x 100), its height and how much fits around it: ears, antennas and hats stay in, and the body runs on to the edge.
+const PORTRAIT = { yard: [80, 204], robot: [80, 204], bunny: [84, 232], trail: [92, 224], bin: [146, 208] };
 export function paint(el, look, opts = {}) {
   el._paint = { look, opts };
   const w = opts.world || now, n = Math.max(0, LOOKS.indexOf(look)), id = `w${serial++}`, kind = w.kind?.(n);
   el.innerHTML = w.whole ? w.whole(n) : petSVG(look, id, { head: opts.head });
   if (w.whole && opts.head) el.querySelector('.pet-svg').setAttribute('viewBox', '24 76 152 156');
+  if (opts.round) { const [y, d] = PORTRAIT[['yard', 'robot'].includes(w.id) && look.species === 'bunny' ? 'bunny' : w.id]; el.querySelector('.pet-svg').setAttribute('viewBox', `${100 - d / 2} ${y - d / 2} ${d} ${d}`); }
   for (const [k, v] of Object.entries({ ...lookVars(look), '--own': look.dress })) el.style.setProperty(k, v);
   for (const [k, v] of [['style', w.style], ['kind', kind]]) if (v) el.dataset[k] = v; else delete el.dataset[k];
   if (w.extra) el.querySelector('.look').append(...group('', w.extra.look).childNodes);
@@ -46,6 +49,7 @@ export function paint(el, look, opts = {}) {
     for (const a of all.querySelectorAll('.arm')) { for (const e of [...a.children]) if (!e.matches('.prop')) e.remove(); a.prepend(group('cr', skin.arm(a.classList.contains('armL') ? 60 : 140))); }
     if (w.style === 'robot') all.setAttribute('shape-rendering', 'crispEdges');
   }
+  if (w.flag) el.querySelector('.flagcloth')?.replaceChildren(...parse(w.flag));   // the flag it holds up when it has news
   dressUp(el, opts.gear);
 }
 // Hangs what it wears on the drawing (again). Everything a world sells is drawn after the body, so a few places to hang things are enough.
@@ -60,6 +64,7 @@ export function dressUp(el, gear = el._paint.opts.gear) {
   for (const slot of SHOPS[w.id]?.slots || []) {
     const it = itemOf(w.id, slot.id, wears[slot.id]); if (!it) continue;
     if (slot.color) el.style.setProperty(slot.color, it[3]);
+    else if (slot.prop) { if (!opts.head) for (const at of el.querySelectorAll(`.${slot.prop}`)) at.append(group('item', it[3])); }   // (the hand is drawn twice)
     else if (!opts.head || slot.at === 'head') hang[slot.at](group(`item at-${slot.at}`, it[3]));
   }
   if (opts.kid && w.helper) head.append(group('item at-head', Array.isArray(w.helper) ? itemOf(w.id, ...w.helper)[3] : w.helper));
@@ -68,6 +73,7 @@ export function dressUp(el, gear = el._paint.opts.gear) {
 export const setGear = (el, gear) => { if (el?._paint) dressUp(el, gear); };
 export { YARD_HATS };
 
+export const mailbox = () => `<svg viewBox="0 0 50 62" class="mailbox-svg" aria-hidden="true">${now.mail}</svg>`;
 export const houseArt = (look) => now.house(look, now.kind?.(Math.max(0, LOOKS.indexOf(look))));
 
 // ---------- the page ----------

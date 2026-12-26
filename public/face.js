@@ -69,26 +69,31 @@ export const FACE = {
     g('default', 'Silver laptop', '💻', 0),
     g('dark', 'Space gray', '🖤', 15), g('pink', 'Bubblegum', '🩷', 15), g('wood', 'Wood grain', '🪵', 25), g('sticker', 'Sticker bomb', '🏷️', 30),
     g('kitty', 'Kitty laptop', '🐱', 30), g('rainbow', 'Rainbow stripes', '🌈', 35), g('galaxy', 'Galaxy', '🌌', 40), g('gold', 'Gold edition', '🥇', 50),
+    s('cat', 'fish', 'Fish laptop', '🐟', 30), s('dog', 'bone', 'Bone laptop', '🦴', 30), s('bunny', 'carrot', 'Carrot laptop', '🥕', 30), s('bear', 'honey', 'Honey laptop', '🍯', 30),
   ],
   book: [
     g('default', 'Blue book', '📘', 0),
     g('diary', 'Pink diary', '📔', 15), g('comic', 'Comic book', '💥', 20), g('cookbook', 'Cookbook', '🍳', 20), g('dino', 'Dino facts', '🦖', 25),
     g('tome', 'Ancient tome', '📜', 30), g('spell', 'Spellbook', '🔮', 35),
+    s('cat', 'fish', 'Fishing for cats', '🐟', 25), s('dog', 'walks', 'Best walks', '🐾', 25), s('bunny', 'garden', 'Garden guide', '🥕', 25), s('bear', 'honey', 'Honey recipes', '🍯', 25),
   ],
   hammer: [
     g('default', 'Hammer', '🔨', 0),
     g('mallet', 'Wooden mallet', '🪵', 15), g('pink', 'Pink hammer', '🩷', 15), g('toy', 'Squeaky toy hammer', '🧸', 20), g('wrench', 'Wrench', '🔧', 25),
     g('thunder', 'Thunder hammer', '⚡', 35), g('gold', 'Golden hammer', '🥇', 40),
+    s('cat', 'fish', 'Fish hammer', '🐟', 30), s('dog', 'bone', 'Bone hammer', '🦴', 30), s('bunny', 'carrot', 'Carrot hammer', '🥕', 30), s('bear', 'dipper', 'Honey dipper', '🍯', 30),
   ],
   flash: [
     g('default', 'Blue flashlight', '🔦', 0),
     g('red', 'Firefighter red', '🧯', 15), g('pink', 'Bubblegum', '🩷', 15), g('tactical', 'Tactical black', '🖤', 25),
     g('neon', 'Neon glow', '💙', 30), g('rainbow', 'Rainbow stripes', '🌈', 35), g('gold', 'Golden torch', '🥇', 40),
+    s('cat', 'eye', 'Cat-eye light', '🐱', 30), s('dog', 'paw', 'Paw light', '🐾', 30), s('bunny', 'carrot', 'Carrot light', '🥕', 30), s('bear', 'honey', 'Honey light', '🍯', 30),
   ],
   glass: [
     g('default', 'Classic magnifier', '🔍', 0),
     g('candy', 'Candy lens', '🍭', 20), g('gold', 'Golden lens', '🟡', 25), g('detective', 'Detective', '🕵️', 30), g('heart', 'Heart lens', '💖', 30),
     g('star', 'Star lens', '⭐', 35), g('neon', 'Neon lens', '💙', 35),
+    s('cat', 'ears', 'Cat-ear lens', '🐱', 30), s('dog', 'paw', 'Paw lens', '🐾', 30), s('bunny', 'ears', 'Bunny-ear lens', '🐰', 30), s('bear', 'ears', 'Bear-ear lens', '🐻', 30),
   ],
 };
 export const KINDS = Object.keys(FACE);

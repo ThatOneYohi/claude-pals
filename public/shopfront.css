@@ -37,7 +37,7 @@
 
 /* The Log and the shop panel end above the building, and above the dock (app.js sets --dock-top). */
 .log, .shop { bottom: max(var(--dock-top, 150px), var(--shop-top)); }
-.shop { right: 18px; max-width: calc(100vw - 36px); }
+.shop { right: 18px; max-width: calc(100vw - 36px); max-height: calc(100vh - max(var(--dock-top, 150px), var(--shop-top)) - 74px); box-sizing: border-box; width: 468px; }
 #shopBtn { display: none; }
 /* no room for the building next to a centred dock: the dock moves to the left */
 @media (min-width: 901px) and (max-width: 1140px) {

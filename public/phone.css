@@ -108,9 +108,12 @@ button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /
   /* the Shop is a drawer: your pal stands above it, so you see what you put on */
   .shop { left: 0; right: 0; width: auto; max-width: none; bottom: 0; height: min(50dvh, 480px); box-sizing: border-box; display: flex; flex-direction: column; border-radius: 24px 24px 0 0; padding-bottom: calc(10px + var(--sb)); z-index: 11; }
   .shop > * { flex: none; } .shopbody { flex: 1; min-height: 0; } .shop .items { max-height: 100%; overscroll-behavior: contain; } .shoptabs { max-height: 100%; overflow-y: auto; }
+  .fitting { display: none; }                                                    /* (your pal stands right above it) */
   .shopsecs { overflow-x: auto; } .shopsecs button { font-size: 13px; }
   body:has(#shop:not([hidden])) .yard { bottom: calc((min(50dvh, 480px) - 40px) / var(--small)); }   /* (phone.js makes the pals fit in what is left) */
   body:has(#logpanel:not([hidden])) .yard, body:has(#shop:not([hidden])) .yard { padding-right: 14px; }
+  /* the bubbles of side questions stay on the screen */
+  .btws.right .btwbubble { left: auto; right: 0; max-width: 200px; } .btws.right .btw + .btw .btwbubble { margin-left: -64px; }
   .yard { transition: bottom .3s cubic-bezier(.3,1.2,.5,1); }
 
   .managerpanel, .managerpanel[data-phase="ready"] { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); width: auto; min-width: 0; top: auto; bottom: calc(8px + var(--under)); max-height: calc(100dvh - 16px - var(--st) - var(--under)); overscroll-behavior: contain; z-index: 12; }
