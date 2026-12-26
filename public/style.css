@@ -398,8 +398,12 @@ button { cursor: pointer; }
 .btw .pet-svg { overflow: hidden; filter: none; } .btw :is(.p-think, .at-buddy) { display: none; } .btw :is(.armL, .armR) { transform: none; }   /* only the pal: no thought bubble (it has a real one) and no half buddy */
 .btw .pet .all { animation: none; }
 .btwtag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 10px; border: 2px solid var(--ink); }
-.btwbubble { position: absolute; left: 0; bottom: calc(100% + 10px); width: max-content; max-width: 230px; background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 7px 11px; font-size: 13px; line-height: 1.25; font-weight: 500; box-shadow: 0 4px 0 rgba(0,0,0,.12); user-select: text; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; transform: scale(0); transform-origin: bottom left; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.btwbubble { position: absolute; left: 0; bottom: calc(100% + 10px); width: max-content; max-width: 230px; background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 7px 11px; font-size: 13px; line-height: 1.25; font-weight: 500; box-shadow: 0 4px 0 rgba(0,0,0,.12); user-select: text; transform: scale(0); transform-origin: bottom left; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.btwbubble > span { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }   /* (not on the bubble: the next line would show in its padding) */
 .btwbubble.show { transform: scale(1); }
+.btw + .btw .btwbubble { position: static; box-sizing: border-box; width: 160px; margin: 12px 0 8px -32px; transform-origin: 50% 100%; }   /* below another head: smaller, and in between them, so it covers nobody */
+.btw + .btw .btwbubble > span { -webkit-line-clamp: 3; }
+.btws:has(.btw + .btw + .btw) .btw + .btw .btwbubble > span { -webkit-line-clamp: 2; }
 .btwbubble.err { background: var(--bad); }
 
 /* The cards that need an answer stand next to their pal: beside.js sets where. In a small window they are one stack in the middle. */

@@ -1708,13 +1708,13 @@ function btwHead(p, id, q) {
   if (!box) { box = document.createElement('div'); box.className = 'btws'; p.wrap.append(box); }
   const el = document.createElement('div');
   el.className = 'btw';
-  el.innerHTML = `<div class="btwbubble"></div><span class="btwtag">btw</span>`;
+  el.innerHTML = `<div class="btwbubble"><span></span></div><span class="btwtag">btw</span>`;
   const pet = headOf(p, 'think'); el.querySelector('.btwtag').before(pet);
-  const bubble = el.querySelector('.btwbubble');
-  bubble.textContent = '💭 …'; bubble.classList.add('show');
+  const bubble = el.querySelector('.btwbubble'), words = bubble.firstChild;
+  words.textContent = '💭 …'; bubble.classList.add('show');
   el.title = `${q ? `Side question: ${q}\n` : ''}Click to see it in the Log`;
-  const h = { el, pet, bubble, key, q, timer: 0, leave: 0, pal: p };
-  let dots = 0; h.timer = setInterval(() => { bubble.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
+  const h = { el, pet, bubble, words, key, q, timer: 0, leave: 0, pal: p };
+  let dots = 0; h.timer = setInterval(() => { words.textContent = '💭 ' + '.'.repeat(1 + (dots++ % 3)); }, 450);
   // the bubble or the head: the log opens at this question, and once it is answered the head is done
   el.addEventListener('click', (e) => { e.stopPropagation(); showBtwInLog(p, h); if (h.text) btwLeave(h); });
   box.append(el); btwHeads.set(key, h);
@@ -1844,7 +1844,7 @@ const handlers = {
     clearInterval(h.timer);
     const plain = plainMarkdown(ev.text);
     h.text = ev.text;
-    h.bubble.textContent = clip(plain, 150) + (plain.length > 150 ? ' 📜' : '');   // 📜 = click for the whole answer in the Log
+    h.words.textContent = clip(plain, 150) + (plain.length > 150 ? ' 📜' : '');   // 📜 = click for the whole answer in the Log
     h.bubble.classList.toggle('err', !ev.ok);
     h.bubble.classList.add('show');
     h.pet.dataset.action = ev.ok ? 'idle' : 'oops';
