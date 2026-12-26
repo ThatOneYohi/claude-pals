@@ -68,8 +68,8 @@ function city(el) { const r = seed(11), W = 1600; let stars = '', far = '', near
   far = city(150, 300, 'var(--c-far)', ['#6a62bd', '#8d7fd6'], 64); near = city(60, 170, 'var(--c-near)', ['#ffc53d', '#5cc8ff', '#ff7a8a'], 80);
   const moon = ['..XXXX..', '.XXXXXX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..'];
   el.innerHTML = `<svg class="layer sky8" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges"><g class="stars">${stars}</g></svg>
-    <svg class="layer move" data-d="6" data-set="city" style="bottom:-20px" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${far}<rect y="620" width="1600" height="280" fill="var(--c-far)"/></svg>
-    <svg class="layer move" data-d="16" data-set="city" style="bottom:-20px" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${near}<rect y="620" width="1600" height="280" fill="var(--c-near)"/></svg><div class="floor"></div>`;
+    <svg class="layer move" data-d="6" data-set="city" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${far}<rect y="620" width="1600" height="280" fill="var(--c-far)"/></svg>
+    <svg class="layer move" data-d="16" data-set="city" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${near}<rect y="620" width="1600" height="280" fill="var(--c-near)"/></svg><div class="floor"></div>`;
 }
 // the other themes: space, a lava castle and a green screen
 function others(el) { const r = seed(5), pxs = (g) => `<svg class="layer move" data-d="9" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${g}</svg>`, art = (rows, x, y, s, ink) => rows.map((l, j) => [...l].map((c, i) => ink[c] ? `<rect x="${x + i * s}" y="${y + j * s}" width="${s + .4}" height="${s + .4}" fill="${ink[c]}"/>` : '').join('')).join('');

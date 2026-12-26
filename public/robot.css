@@ -4,7 +4,7 @@
 .robotw .stars rect { animation: twinkle8 2.4s steps(2) infinite; }
 .robotw .stars rect:nth-child(3n) { animation-delay: .8s; }
 .robotw .stars rect:nth-child(3n+1) { animation-delay: 1.5s; }
-.robotw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: linear-gradient(var(--f1) 0 6px, var(--f2) 6px 14px, var(--f3) 14px 18px, transparent 18px), repeating-linear-gradient(90deg, var(--f4) 0 4px, transparent 4px 96px), repeating-linear-gradient(var(--f4) 0 4px, transparent 4px 64px), var(--f5); background-position: 0 0, 0 0, 0 18px, 0 0; }
+.robotw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: var(--floor); background: linear-gradient(var(--f1) 0 6px, var(--f2) 6px 14px, var(--f3) 14px 18px, transparent 18px), repeating-linear-gradient(90deg, var(--f4) 0 4px, transparent 4px 96px), repeating-linear-gradient(var(--f4) 0 4px, transparent 4px 64px), var(--f5); background-position: 0 0, 0 0, 0 18px, 0 0; }
 [data-world="robot"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 4; background: repeating-linear-gradient(rgba(5,8,30,.13) 0 1px, transparent 1px 4px); }
 /* chunky corners: four offset shadows instead of a rounded border */
 [data-world="robot"] :is(.dock, .stats) { border: 0; border-radius: 0; background: var(--panel); box-shadow: 0 -5px 0 var(--ink), 0 5px 0 var(--ink), -5px 0 0 var(--ink), 5px 0 0 var(--ink), inset 0 4px 0 var(--edge1), inset 0 -5px 0 var(--edge2); }
@@ -86,8 +86,7 @@
 [data-world="robot"] .kid .label { margin-top: 7px; }
 [data-world="robot"] .kid .status { font-size: 9px; padding: 1px 3px; letter-spacing: -.3px; }
 [data-world="robot"] .pet-wrap .kid .pet::before { height: 6px; bottom: -2px; background: #7ff0ff; box-shadow: 0 0 0 2px #0b1030, 0 6px 10px 2px rgba(127,240,255,.45); animation: none; }
-@media (max-width: 560px) { .robotw .floor { height: 378px; } }
-.robotw .only .layer { bottom: -20px; }
+.robotw .layer:not(.sky8) { bottom: -20px; }
 :root:is([data-scene="space"], [data-scene="lava"], [data-scene="green"]) .robotw :is([data-set="city"], .moon8) { display: none; }
 [data-scene="lava"] .robotw .stars { display: none; }
 .rocket { position: absolute; left: 47%; top: 15%; animation: isle 4s steps(6) infinite; }

@@ -23,7 +23,7 @@
 .pet[data-style="critter"][data-back] :is(.wingL, .wingR) { display: none; }
 .trailw .isle { animation: isle 7s ease-in-out infinite; }
 .trailw .isle.b { animation-delay: -3s; }
-.trailw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 324px; background: var(--ground-tile) 0 0 / 240px 324px repeat-x, linear-gradient(transparent 60px, var(--soil) 60px); }
+.trailw .floor { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--floor) + 24px); background: var(--ground-tile) 0 0 / 240px 324px repeat-x, linear-gradient(transparent 60px, var(--soil) 60px); }
 [data-world="trail"] .dock { border: 4px solid var(--wood); box-shadow: 0 0 0 4px var(--wood2), 0 0 0 8px var(--wood), 0 14px 26px var(--shadow); border-radius: 22px; }
 [data-world="trail"] .stats { border-color: var(--wood); }
 /* its menus: the frame of the message box, a plank for the title, and cards like a piece of the path */
@@ -39,7 +39,6 @@
 [data-world="trail"] :is(.loghead, .mg-head, .gm-head, .ic-name, .newscard > h4)::before { content: ''; flex: none; width: 13px; height: 15px; border-radius: 90% 8% 90% 8%; background: var(--t-leaf); border: 2px solid var(--m-bar-text); box-sizing: border-box; rotate: 12deg; transform-origin: 0 100%; animation: leadwave 2.6s ease-in-out infinite alternate; }
 [data-world="trail"] .mg-card { border-color: var(--wood); padding-top: 20px; }
 [data-world="trail"] .mg-card:hover { border-color: var(--accent); }
-@media (max-width: 560px) { .trailw .floor { height: 402px; } }
 [data-world="trail"] .logo { -webkit-text-stroke-color: #1f3f45; }
 [data-world="trail"] .logo .a { color: #ffd95e; }
 [data-world="trail"] .logo .b { color: #ff8560; }

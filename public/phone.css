@@ -5,6 +5,7 @@
   --kb: 0px;                                                                   /* the on-screen keyboard, where it lies over the page */
   --small: 1;                                                                  /* how much the pals shrink when the screen is low */
   --under: max(var(--sb), var(--kb)); --low: 142px; --head: 74px;              /* what is taken at the bottom; where the yard ends above it; where the header ends */
+  --floor: calc(var(--low) + var(--under) + 158px * var(--small));                /* the ground the pals stand on */
   --ground: max(46dvh, calc(var(--low) + var(--under) + 268px * var(--small)));   /* the hill reaches the pals' feet */
 }
 /* the header always fits: the bars give way first */
@@ -120,6 +121,23 @@ button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /
   .toast { top: calc(var(--head) + var(--st)); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; z-index: 40; }
   .update { width: max-content; max-width: calc(100vw - 20px); box-sizing: border-box; top: calc(var(--head) + var(--st)); font-size: 14px; }
   .gate-row { gap: 16px 4px; padding: 8px 6px; } .gate .world { width: calc(50vw - 16px); } .gate .close { min-height: 44px; }
+}
+
+/* ---------- the scenery on a phone: the whole picture, smaller, with its horizon on the ground the pals stand on ---------- */
+@media (max-width: 640px), (max-height: 520px) {
+  .scene { --art: max(540px, 59.7vw); --land: max(460px, 40.3vw); }              /* how high the drawings are (never narrower than the screen) */
+  .scene svg.layer:not(.sky8) { height: var(--art); bottom: calc(var(--floor) - 26px - .311 * var(--art)); overflow: visible; }
+  .scene .ylayer { height: var(--land); bottom: calc(var(--floor) - .484 * var(--land)); }
+  .yardw::before { content: ''; position: absolute; inset: auto 0 0; height: max(0px, calc(var(--floor) - .484 * var(--land) + 1px)); background: var(--hill-front); filter: brightness(calc(1 - var(--time-dim, 0) * .55)); }
+  [data-scene="night"] .yardw::before { background: #1a1547; filter: none; } [data-scene="beach"] .yardw::before { background: color-mix(in srgb, var(--hill-front) 55%, var(--hill-back)); }
+  .scene :is(.cloud, .ycloud, .rocket), .sky > :is(.sun, .moon) { scale: .66; }
+  .mmoon { width: 190px; left: 50%; top: calc(var(--head) + var(--st)); }
+  .yfly.n0 { left: 8%; }
+}
+/* Binary has no horizon: there the sun and the moon pass in a straight line above the wires, and the header stays free of falling bits */
+@media (max-width: 640px) {
+  [data-world="bin"] .sky > :is(.sun, .moon) { top: calc(var(--head) + var(--st) + 18px) !important; scale: .5; }
+  [data-world="bin"] #air { mask-image: linear-gradient(transparent calc(var(--head) + var(--st)), #000 calc(var(--head) + var(--st) + 50px)); }
 }
 
 /* the hire button stays with its candidate, instead of lying on top of it */
