@@ -87,12 +87,15 @@ function trip({ ghost }) {
   ] };
 }
 
+// unread mail at a house: an envelope, plugged in like everything else here
+const MAIL = `<path d="M15 44V58M25 44V58M35 44V58" stroke="var(--ln)" stroke-width="2.500"/><rect x="4" y="14" width="42" height="30" rx="4" fill="var(--pg)" stroke="var(--ln)" stroke-width="2.500"/><path d="M5 17L25 32L45 17" fill="none" stroke="var(--ln)" stroke-width="2.500" stroke-linejoin="round"/><circle cx="46" cy="14" r="5" fill="var(--accent)" stroke="var(--pg)" stroke-width="2"/>`;
+
 export default {
   id: 'bin', name: 'Binary', about: 'Just faces, for a calm screen', theme: 'paper', scene: 'paper', face: 0,
   sky: '#f7f7f4', ground: 'linear-gradient(#cfd0cb 0 3px, #f7f7f4 3px)',
   build(el) { el.innerHTML = '<svg class="bus" aria-hidden="true"></svg>'; },
   style: 'chip', whole: chipSVG,                                               // no arms, no props: a drawing of its own
-  house: () => bHouse, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, helpers: { top: 110, perSide: 2 }, plain: true,   // plain: no emoji
+  house: () => bHouse, mail: MAIL, shop: B_SHOP, hand: B_HAND, place, sign, layout, send, helpers: { top: 110, perSide: 2 }, plain: true,   // plain: no emoji
   words: { away: 'Compacting', give: 'Compact', booked: 'Compact booked', back: "I'm back, with plenty of free memory." },
   gone: { any: ['Defragmenting', 'Zipping files', 'Flushing the cache', 'Swapping to disk', 'Counting to 1', 'Rounding down', 'Taking out the trash', 'Garbage collecting'] },
   trip,

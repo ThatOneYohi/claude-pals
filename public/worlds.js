@@ -12,7 +12,7 @@
 //   send(from, to)                          how a message flies over (none: a paper plane) · gone, words: what the signs and buttons say
 import { petSVG, LOOKS, lookVars } from './pet.js';
 import { SHOPS, itemOf, YARD_HATS } from './items.js';
-import { group, seed } from './drawing.js';
+import { group, parse, seed } from './drawing.js';
 import { throwPlane } from './plane.js';
 import yard from './world-yard.js';
 import robot from './world-robot.js';
@@ -48,6 +48,7 @@ export function paint(el, look, opts = {}) {
     for (const a of all.querySelectorAll('.arm')) { for (const e of [...a.children]) if (!e.matches('.prop')) e.remove(); a.prepend(group('cr', skin.arm(a.classList.contains('armL') ? 60 : 140))); }
     if (w.style === 'robot') all.setAttribute('shape-rendering', 'crispEdges');
   }
+  if (w.flag) el.querySelector('.flagcloth')?.replaceChildren(...parse(w.flag));   // the flag it holds up when it has news
   dressUp(el, opts.gear);
 }
 // Hangs what it wears on the drawing (again). Everything a world sells is drawn after the body, so a few places to hang things are enough.
@@ -71,6 +72,7 @@ export function dressUp(el, gear = el._paint.opts.gear) {
 export const setGear = (el, gear) => { if (el?._paint) dressUp(el, gear); };
 export { YARD_HATS };
 
+export const mailbox = () => `<svg viewBox="0 0 50 62" class="mailbox-svg" aria-hidden="true">${now.mail}</svg>`;
 export const houseArt = (look) => now.house(look, now.kind?.(Math.max(0, LOOKS.indexOf(look))));
 
 // ---------- the page ----------

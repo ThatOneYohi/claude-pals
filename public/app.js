@@ -10,7 +10,7 @@ import { setupInfo } from './info.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
 import { setupSky, setPlace } from './sky.js';
-import { setupWorlds, world, plain, paint, setGear, houseArt, sendMail, layoutSoon } from './worlds.js';
+import { setupWorlds, world, plain, paint, setGear, houseArt, mailbox, sendMail, layoutSoon } from './worlds.js';
 import { SHOPS, YARD_HATS } from './items.js';
 import { kindOf, KIND_NAMES } from './kinds.js';
 import { setupWeather, placeWeather } from './weather.js';
@@ -408,7 +408,7 @@ function moveIn(p) {
   p.wrap.classList.add('homed');
   if (p === selected) renderDock();
   const h = Object.assign(document.createElement('div'), { className: 'house', tabIndex: 0, ariaLabel: p.name }); h.dataset.species = p.look.species; h.setAttribute('role', 'group');
-  h.innerHTML = `${houseArt(p.look)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}"></div></div><span class="house-z"></span><span class="mailbox" hidden>${MAILBOX}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
+  h.innerHTML = `${houseArt(p.look)}<div class="house-window"><div class="house-pet pet" data-action="sleep" data-species="${p.look.species}"></div></div><span class="house-z"></span><span class="mailbox" hidden>${mailbox()}<span class="newdot"></span></span><span class="house-name"></span><span class="house-role" hidden></span><button type="button" class="pal-stop" hidden>✋ Stop</button>`;
   h.querySelector('.house-name').textContent = p.name;
   const head = h.querySelector('.house-pet');
   for (const k of ['hat', 'outfit', ...FACE_KINDS]) if (p.el.dataset[k]) head.dataset[k] = p.el.dataset[k];
@@ -645,14 +645,13 @@ document.addEventListener('worldchange', () => {
   for (const p of pets.values()) {
     if (p.status.textContent) showStatus(p);
     if (p.kid) continue;
-    if (p.house) { const art = document.createElement('div'); art.innerHTML = houseArt(p.look); p.house.querySelector('.house-svg').replaceWith(art.firstElementChild); }
+    if (p.house) { const art = document.createElement('div'); art.innerHTML = houseArt(p.look); p.house.querySelector('.house-svg').replaceWith(art.firstElementChild); art.innerHTML = mailbox(); p.house.querySelector('.mailbox-svg').replaceWith(art.firstElementChild); }
     if (p.memory) vacationButton(p); renderHouse(p);
   }
   layoutFrames(); wheel.refresh(); if (!$('shop').hidden) renderShop();
 });
 
 // The homes themselves are drawn by the world (houseArt in worlds.js).
-const MAILBOX = `<svg viewBox="0 0 50 62" class="mailbox-svg"><path d="M25 40 V60" stroke="#23202e" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#23202e" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#23202e" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="#5cb8ff" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="#2f6fc4" stroke="#23202e" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#23202e" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="#ff5a6e" stroke="#23202e" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 function scheduleSleep(p) {
   clearTimeout(p.sleepTimer);
   if (p.action === 'idle') p.sleepTimer = setTimeout(() => { if (!p.busy && p.action === 'idle') setAction(p, 'sleep'); }, 90_000);

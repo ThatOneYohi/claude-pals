@@ -20,6 +20,7 @@ test('every world is complete', async () => {
   for (const w of WORLDS) {
     for (const k of ['name', 'about', 'sky', 'ground', 'shop', 'hand']) assert.ok(typeof w[k] === 'string' && w[k], `${w.id}: ${k}`);
     for (const k of ['build', 'house', 'place', 'sign', 'trip']) assert.equal(typeof w[k], 'function', `${w.id}: ${k}`);
+    assert.match(w.mail, /var\(--accent\)/, `${w.id}: a mailbox in the colours of the theme`);
     for (const k of ['away', 'give', 'booked', 'back']) assert.ok(w.words[k], `${w.id}: words.${k}`);
     assert.equal(w.theme, THEMES[w.id].theme); assert.equal(w.scene, THEMES[w.id].scene);
     assert.ok(w.gone.any.length >= 5 && Object.values(w.gone).flat().every((l) => l.length <= 26), `${w.id}: short lines for the sign`);

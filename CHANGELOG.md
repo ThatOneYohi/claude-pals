@@ -5,6 +5,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 ## Unreleased
 
 ### Added
+- Unread messages fit the world and the theme: each world has its own mailbox at the houses and its own flag, and the numbers, the "New" line and the "new messages" button take the theme's main colour.
 - A window that is too small says so: Claude Pals needs more than 1140 × 620. Make the window bigger or zoom out and the page is back, with your text still there. Phones and tablets don't get this message.
 - Every kind of pal has things of its own in every world: like a fishing rod for cats, a hydrant buddy for dog-bots, sugar cubes for Teapuffs and an orbit for chips with a 0. The Shop shows what fits the pal you selected.
 - See things on your pal before you buy: the pal you selected last stands in the Shop and tries on what you point at.
@@ -34,7 +35,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
 - The message box shows your whole text: it grows while you type. Option+Enter (Alt+Enter) starts a new line.
-- Unread messages: a blue number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
+- Unread messages: a number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).
 - `/explain` is now a live tour: the guide pal hops around the page, lights up each part and shows how it works. The full text is still in its Log.

@@ -173,12 +173,15 @@ function beach(el) { const palm = (x, y, k, f = 1) => `<g transform="translate($
 }
 
 const ICE = `<svg class="case" viewBox="112 184 66 52"><path d="M134 201v-6q0-5 5-5h12q5 0 5 5v6" fill="none" stroke="${K2}" stroke-width="4"/><rect x="118" y="200" width="54" height="31" rx="7" fill="#ff7a6b" stroke="${K2}" stroke-width="4"/><circle cx="145" cy="215" r="5.5" fill="#ffd94d"/></svg>`;
+// unread mail at a house: a mailbox on a pole, in the colours of the theme
+const MAIL = `<path d="M25 40 V60" stroke="#4a3347" stroke-width="8" stroke-linecap="round"/><path d="M25 40 V60" stroke="#b9793f" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-9 15 14)"><rect x="3" y="7" width="26" height="22" rx="2" fill="#fff" stroke="#4a3347" stroke-width="2.5"/><path d="M4 9 L16 19 L28 9" fill="none" stroke="#4a3347" stroke-width="2"/></g><path d="M4 42 V27 a9 9 0 0 1 9-9 H37 a9 9 0 0 1 9 9 V42 Z" fill="var(--accent)" stroke="#4a3347" stroke-width="3" stroke-linejoin="round"/><path d="M4 42 V27 a9 9 0 0 1 18 0 V42 Z" fill="var(--accent-dark)" stroke="#4a3347" stroke-width="3" stroke-linejoin="round"/><path d="M36 32 V6" stroke="#4a3347" stroke-width="3" stroke-linecap="round"/><path d="M36 5 H48 V14 H36 Z" fill="var(--accent-2)" stroke="#4a3347" stroke-width="2.5" stroke-linejoin="round"/>`;
+
 export default {
   id: 'yard', name: 'The Yard', about: 'Cats, dogs, bunnies and bears', theme: 'meadow', scene: 'meadow', face: 1,
   sky: 'linear-gradient(#7fd0ff, #e9f8ff 70%)', ground: '#a6e977',
   build(el) { yard(el); forest(el); beach(el); },
   extra: { look: '<g class="shut"><path d="M56 96Q70 108 84 96M116 96Q130 108 144 96" fill="none" stroke="#4a3347" stroke-width="4.6" stroke-linecap="round"/></g>' },   // closed eyes that look asleep, not squashed
-  house: (look) => HOUSES[look.species] || HOUSES.cat, shop: SHOP, hand: HAND, place, sign,
+  house: (look) => HOUSES[look.species] || HOUSES.cat, mail: MAIL, shop: SHOP, hand: HAND, place, sign,
   words: { away: '🏖️ On vacation', give: '🏖️ Give vacation', booked: '🧳 Vacation booked', back: "I'm back, and I feel brand new! 🌴" },
   gone: {
     any: ['Off on vacation', 'Gone fishing', 'Out for a walk', 'Getting ice cream', 'Chasing butterflies', 'Having a picnic'],

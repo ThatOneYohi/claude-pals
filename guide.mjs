@@ -14,7 +14,7 @@ export const TOUR = [
   { at: '#form', text: 'Pal still busy? Keep typing: your message waits for the current step. **⚡ Send now** interrupts it, and the red **✋ Stop** under a working pal ends the task.', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'] },
   { at: '#wideBtn', text: 'A lot to say? This little button, or the **Tab** key, opens a **big writing view**. **Esc** or a click outside makes it small again, and your text stays.', demo: 'write' },
   { at: '#wheel', text: 'Click a pal and its **wheel** opens: **💬 Chat**, **📜 Log**, a side question, **✋ Stop**, and more. Every action keeps its own place. Even faster: **press, move towards it and let go**. Click the pal in the middle to pet it!', demo: 'wheel' },
-  { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **blue flag** until you read it: **click the pal** to read it, and click again for its wheel. While the Log is open, a click on another pal shows the Log of that pal. My full guide is in here too.', demo: 'log' },
+  { at: '#logpanel', text: 'The **📜 Log** is the whole conversation. A pal with **news** holds up a **flag** until you read it: **click the pal** to read it, and click again for its wheel. While the Log is open, a click on another pal shows the Log of that pal. My full guide is in here too.', demo: 'log' },
   { at: '#form', text: 'Type **/** for commands. **/btw** asks a quick side question without disturbing the work, and **/summarize** tells you what got done today.', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'] },
   { at: '#wheel', text: "**🗂️ Group** keeps pals that belong together side by side, and **📣** at the bottom writes to all of them. **🪪 Card** shows how full a pal's memory is and what its work would cost. A pal that looks **burnt out** needs a vacation: one click on the button under it.", demo: 'wheel' },
   { at: '#wheel', text: "**🎈 Fun & more** turns the wheel: give a **🍰 Treat**, **Dress up** in what you already bought, rename its job, open a Terminal, or say bye. **👋 Say bye** removes a pal **for good**, so it always asks first.", demo: 'more' },
@@ -40,7 +40,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 - Type a task at the bottom and press **Go!**. With **✨ New pal** selected, a new pal hops over to do it. With **Ask (the pal's name)** selected, you keep talking to the same pal and it remembers the conversation.
 - In **New pal** mode you can pick the **folder** the pal works in (**▾** lists the folders you used before, **×** takes one off the list), and its **look** is always a surprise (cat, dog, bunny or bear, girls and boys).
 - Click a pal to select it and open its **wheel**, with everything you can do with it (see below). While the Log is open, or when the pal has unread messages, the first click shows its Log and the second one (or a double click) opens the wheel. **📜 Log** is the whole conversation, with answers shown as Markdown.
-- When a pal has something new to tell you, a **blue number** shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
+- When a pal has something new to tell you, a **number** next to its name shows how many messages you haven't read. Once it is done working it also holds up a **flag**, even during a nap, until you open its Log. Click the number to go there right away. A **New** line marks where the unread messages start.
 - Up to 12 pals fit in the yard. If there are more than fit on screen, scroll the yard sideways (or use the mouse wheel).
 - Every pal keeps its own **unsent message**: click another pal and the box shows what you were writing to that one. Come back and your text is still there. **✨ New pal** has its own too.
 - The message box grows while you type. Want more room? The round **⤢** button in it (or **Tab**) opens a **big writing view**. Tab again, Esc, a click outside or sending the message makes it small again. **Option+Enter** (Alt+Enter) starts a new line.
@@ -49,7 +49,7 @@ Hi! I'm the guide. Every pal in the yard is a real Claude Code session that work
 ## 🎡 The wheel
 Click a pal, or its house, and its wheel opens around it. Clockwise from the top:
 - **💬 Chat** puts you in the message box, writing to this pal. You can also just start typing.
-- **📜 Log** opens the conversation. A blue number shows unread messages.
+- **📜 Log** opens the conversation. A number shows unread messages.
 - **💭 Side question** starts a \`/btw\` question for you.
 - **✋ Stop** ends what it is doing. There is also a red **✋ Stop** under every working pal, so you don't need the wheel for it.
 - **🪪 Card**, **🗂️ Group** and **😴 Sleep** (or **☀️ Wake up**, or **📣 Call** when it works from home) are explained below.
@@ -138,7 +138,7 @@ Type \`/\` to see the list: your skills, commands and Claude's built-in ones.
 - **😴 Sleep** in its wheel sends a pal to its house right now.
 - Click a napping pal or its house for its wheel: read the **📜 Log** (it keeps napping) or **☀️ Wake up** to continue the work. Sending it a message wakes it up too.
 - **Working from home:** when another pal writes to a pal that is in its house, the **windows light up** with a **WFH** sign, and you see the pal's **shadow** while it works from there. After that it naps again. Click the house and choose **📣 Call** to bring it out, also in the middle of its work.
-- A **mailbox** at the house means there are messages you haven't read. Click it to read them.
+- A **mailbox** at the house means there are messages you haven't read. Every world has its own: a mailbox on a pole, a little screen, a mushroom or a plugged-in envelope, in the colours of your theme. Click it to read them.
 - **👋 Say bye** (the last one in the wheel, under **🎈 Fun & more**) ends the session and removes the pal for good. It asks first.
 - Pals and their chats are saved, so they are still here after a restart.
 

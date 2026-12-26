@@ -159,11 +159,20 @@ function send(from, to) {
   };
 }
 
+// unread mail at a house: a mushroom with a letter in its door
+const MAIL = `<g stroke="${B}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M14 34Q18 46 12 58Q25 62 38 58Q32 46 36 34Z" fill="#fff3dc"/>
+  <path d="M2 34C2 14 12 6 25 6S48 14 48 34Q25 42 2 34Z" fill="var(--accent)"/><g fill="#fff" stroke="none"><circle cx="15" cy="20" r="4.500"/><circle cx="30" cy="13" r="3.500"/><circle cx="38" cy="26" r="4.500"/></g>
+  <g transform="rotate(-7 25 47)"><rect x="15" y="40" width="21" height="14" rx="2" fill="#fff" stroke-width="2.500"/><path d="M16 42L25.500 49L35 42" fill="none" stroke-width="2"/></g>
+  <path d="M5 60Q4 53 1 51M8 60Q9 54 12 53M42 60Q42 54 39 53M45 60Q46 54 49 52" fill="none" stroke="var(--t-grass)"/></g>`;
+// a critter waves a leaf
+const FLAG = `<path d="M22 72C10 42 -20 40 -46 66C-26 98 6 100 22 72Z" fill="var(--accent)" class="ol"/><path d="M20 72Q-8 66 -40 67" fill="none" stroke="${B}" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/><g transform="rotate(-4 -10 70)"><rect x="-24" y="60" width="28" height="19" rx="3" fill="#fff" stroke="${B}" stroke-width="2.500"/><path d="M-23 62L-10 72L3 62" fill="none" stroke="${B}" stroke-width="2.500" stroke-linejoin="round"/></g>`;
+
 export default {
   id: 'trail', name: 'Critter Trail', about: 'Little creatures on a side-scroller path', theme: 'islands', scene: 'morning', face: 0,
   sky: 'linear-gradient(#6fc9e6, #fdf3c4 75%)', ground: 'linear-gradient(#9be36f 0 7px, #5fbf5a 7px 18px, #c08a5e 18px)',
   build(el) { islands(el); others(el); },
   style: 'critter', kind: (n) => KINDS_C[n % KINDS_C.length], skin: (look, u, kind) => CRITTERS[kind](u), helper: SHELL,
+  mail: MAIL, flag: FLAG,
   house: (look, kind) => `<svg viewBox="0 0 100 86" class="house-svg">${C_HOUSE[kind]}<circle class="lamp" cx="67.5" cy="${['conklin', 'glimjar'].includes(kind) ? 22 : 31}" r="4" fill="#5a6a72" stroke="${B}" stroke-width="2"/></svg>`,
   shop: C_SHOP, hand: C_HAND, place, sign, layout, send,
   words: { away: '⚔️ On a quest', give: '🏕️ Send on a quest', booked: '🎒 Quest booked', back: "I'm back, one level up! 🌟" },

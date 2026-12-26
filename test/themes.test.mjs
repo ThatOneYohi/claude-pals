@@ -13,7 +13,7 @@ const base = settings(await readFile(path.join(builtin, 'meadow.css'), 'utf8'));
 
 test('the default theme sets every colour the page uses', async () => {
   const css = await readFile(path.join(root, 'public/style.css'), 'utf8') + await readFile(path.join(root, 'public/sky.css'), 'utf8');
-  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim', 'gloom', 'starry', 'a', 'b', 'c']);   // set per theme in the shop, per pal, per group, per heart or by the clock
+  const own = new Set(['fur', 'dress', 'hair', 'ground', 'dx', 'g', 'room', 'kid', 'time-top', 'time-mid', 'time-low', 'time-mix', 'time-dim', 'gloom', 'starry', 'a', 'b', 'c', 'news', 'on-news']);   // set by the page from the accent, per theme in the shop, per pal, per group, per heart or by the clock
   for (const [, name] of css.matchAll(/var\(--([a-z0-9-]+)/g)) assert.ok(own.has(name) || name in base, `--${name} is missing from meadow.css`);
 });
 
@@ -26,6 +26,8 @@ test('built-in themes use known settings and are readable', async () => {
     for (const k of Object.keys(s)) assert.ok(k in base || k in first, `${f}: unknown setting --${k}`);
     const all = { ...base, ...first, ...s };
     for (const bg of ['panel', 'panel-soft', 'chip', 'chip-hover', 'selected', 'msg', 'msg-you', 'note', 'bad', 'good']) assert.ok(contrast(all.text, all[bg]) >= 4.5, `${f}: text on ${bg} is ${contrast(all.text, all[bg]).toFixed(1)}`);
+    const [num, dot] = ['robot', 'bin'].includes(s.world) ? [all['on-accent'], all.accent] : ['#ffffff', all['accent-dark']];   // (--on-news on --news)
+    assert.ok(contrast(num, dot) >= 3.9, `${f}: the number of unread messages is ${contrast(num, dot).toFixed(1)}`);
     for (const [fg, bg] of [['text-dim', 'panel'], ['link', 'chip'], ['link', 'msg'], ['code-text', 'code']]) assert.ok(contrast(all[fg], all[bg]) >= 4.5, `${f}: ${fg} on ${bg} is ${contrast(all[fg], all[bg]).toFixed(1)}`);
   }
 });

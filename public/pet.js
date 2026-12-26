@@ -485,7 +485,7 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
     </g>
     <!-- "I have news for you": held up until you open the Log -->
     <g class="prop p-flag"><path d="M22 184 V52" stroke="#2a2233" stroke-width="9" stroke-linecap="round"/><path d="M22 184 V52" stroke="#d9a066" stroke-width="4" stroke-linecap="round"/>
-      <g class="flagcloth"><path d="M22 54 Q2 44 -14 53 T-40 52 L-40 90 Q-26 82 -12 90 T22 92 Z" fill="#2f8bff" class="ol"/><rect x="-23" y="61" width="28" height="19" rx="3" fill="#fff" stroke="#2a2233" stroke-width="2.4"/><path d="M-22 63 L-9 73 L4 63" fill="none" stroke="#2a2233" stroke-width="2.4" stroke-linejoin="round"/></g>
+      <g class="flagcloth"><path d="M22 54 Q2 44 -14 53 T-40 52 L-40 90 Q-26 82 -12 90 T22 92 Z" fill="var(--accent)" class="ol"/><rect x="-23" y="61" width="28" height="19" rx="3" fill="#fff" stroke="#2a2233" stroke-width="2.4"/><path d="M-22 63 L-9 73 L4 63" fill="none" stroke="#2a2233" stroke-width="2.4" stroke-linejoin="round"/></g>
     </g>
     <!-- arms are drawn over the head so a raised or waving arm is never hidden behind the face -->
     <g class="arms arms-f">${arm('L')}${arm('R')}</g>
