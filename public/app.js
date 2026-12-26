@@ -2,7 +2,7 @@ import { LOOKS } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
-import { setupSettings, setupClaude, showSwitch, closeSettings, anchor, small } from './settings.js';
+import { setupSettings, setupClaude, setupLimits, whenText, showSwitch, closeSettings, anchor, small } from './settings.js';
 import { setupBook, used, moment } from './book.js';
 import { placeHelpers } from './helpers.js';
 import { watchSize } from './toosmall.js';
@@ -249,7 +249,7 @@ function renderLocks(p) {
       run.disabled = true;
       try {
         const r = await api('/api/task', { petId: p.id, lockId: l.id });
-        if (!r.queued) { p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…'; select(p); say(p, 'On it!', 3000); }
+        if (!r.queued && !r.resting) { p.busy = true; setAction(p, 'think', ''); p.status.textContent = '💭 Waking up…'; select(p); say(p, 'On it!', 3000); }
         renderDock();
       } catch (e) { toast(e.message); run.disabled = false; if (/not there/.test(e.message)) dropLock(p, l.id); }
     };
@@ -410,7 +410,7 @@ function removePet(p) {
 }
 
 function showStatus(p) {
-  const text = p.action === 'vacation' ? world().words.away : ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
+  const text = p.resting && ['idle', 'sleep'].includes(p.action) ? restText() : p.action === 'vacation' ? world().words.away : ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
   p.status.textContent = text ? plain(p.detail ? `${text} ${clip(p.detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
 }
@@ -689,6 +689,10 @@ const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => { used('themes'); return pref({ theme }); }, onError: (m) => toast(m) });
 setupSettings({ weather: (on) => pref({ weather: on }) });
 const claudeLine = setupClaude({ api: (path, body) => { if (path === '/api/claude/update') used('updates'); return api(path, body); }, toast });
+let limits = null;
+const drawLimits = setupLimits({ api, toast, used: (id) => { if (id === 'limit') used('limit'); } });
+const showLimits = (next) => { limits = next; drawLimits(next); for (const p of pets.values()) if (p.resting) showStatus(p); };
+const restText = () => `😴 Resting until ${whenText(limits?.paused?.until)}`;
 const showLook = (look) => { applyTheme(look); showSwitch('weatherBtn', look.weather !== false); };
 const buy = async (what, id) => { clearTimeout(saveTimer); if (firstHello) return; await api('/api/save', { save, page: PAGE }); await api(what, { id }); };   // (the server takes the coins, so it has to know how many you have)
 const portal = setupPortal({
@@ -797,7 +801,7 @@ function renderDock() {
   fitBox(); wheel.refresh();
 }
 function renderStop(p) {                                                       // in sight for as long as it works, for every pal (a vacation is not work)
-  const off = !p.busy || p.action === 'vacation';
+  const off = !(p.busy || p.resting) || p.action === 'vacation';
   for (const b of [p.stopEl, p.house?.querySelector('.pal-stop')]) if (b) { b.hidden = off; b.setAttribute('aria-label', `Stop ${p.name}`); }
 }
 function renderQueued() {
@@ -944,6 +948,7 @@ async function send(now = false, asNew = false) {                               
     if (splitTags(text, tagList().map((t) => t.name)).some((t) => t.name)) used('tag');
     if (r.btw) used('btw');   // (a head pops up beside the pal: btwStart)
     else if (r.mcp) { select(p); openLog(); }   // /mcp is just a list: the answer lands in the Log
+    else if (r.resting) { used('task'); if (!target) used('newpal'); select(p); setMode('continue'); }   // (it waits for the reset: the 'resting' event does the rest)
     else if (r.vacation) { select(p); used('vacation'); }                                            // (the 'vacation' event does the rest)
     else if (r.booked) toast(`🧳 ${p.name} goes on vacation after this task`);
     else if (r.queued) { used('queue'); say(p, r.direct ? 'On it!' : r.now ? '⚡ Okay, switching!' : '📨 Noted! I\'ll look right after this step.', 3500); }
@@ -1303,7 +1308,7 @@ function workItems(p) {
     { icon: '💬', label: 'Chat', act: 'chat', run: () => chatWith(p) },
     { icon: '📜', label: 'Log', act: 'log', badge: unreadOf(p).length || '', run: () => WHEEL.log(p) },
     { icon: '💭', label: 'Side question', act: 'btw', run: () => WHEEL.btw(p) },
-    { icon: '✋', label: 'Stop', act: 'stop', off: p.busy ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => stopPal(p) },
+    { icon: '✋', label: 'Stop', act: 'stop', off: p.busy || p.resting ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => stopPal(p) },
     { icon: '🪪', label: 'Card', act: 'card', run: () => WHEEL.card(p) },
     { icon: '🗂️', label: 'Group', act: 'group', run: () => { select(p); toggleGroupMenu(true, { pal: p, from: stand(p) }); } },
     rest || (p.action === 'sleep' && !p.busy ? { icon: '☀️', label: 'Wake up', act: 'wake', run: () => WHEEL.wake(p) }
@@ -1734,6 +1739,7 @@ function nowText(a) {
   if (!a) return '✅ Finished';
   if (a.kid && a.done) return '✅ Finished';
   if (a.asks?.length) return '🙋 Waiting for your OK';
+  if (a.resting) return restText();
   if (!a.busy) return a.action === 'sleep' ? '💤 Napping' : '😌 Not working on anything right now';
   const t = ACTION_TEXT[a.action], secs = Math.round((Date.now() - (a.stepAt || Date.now())) / 1000);
   return `${t ? `${t} ${a.detail || ''}`.trim() : '💭 Thinking'}${secs >= 5 ? ` · ${secs}s` : ''}`;
@@ -1890,7 +1896,7 @@ const handlers = {
   hello(ev) {
     groups = ev.groups || [];
     if (ev.look) showLook(ev.look);
-    setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
+    showLimits(ev.limits); setPlace(ev.place); placeWeather(ev.place); news.update(ev.news, { hello: true }); news.blocked(ev.blocked);
     phoneCard.update(ev); claudeLine(ev.claude); if (ev.claude) meetup(ev.claude);
     serverMode = ev.mode; serverDesktop = !!ev.desktop || AWAY; alertsPref = ev.alerts !== false; renderNotifyBtn();
     if (ev.build && BUILD && ev.build !== BUILD) outdated();
@@ -1909,7 +1915,7 @@ const handlers = {
       p.el.dataset.hat = HAT_IDS.includes(sp.hat) ? sp.hat : 'none';
       p.el.dataset.outfit = OUTFIT_IDS.includes(sp.outfit) ? sp.outfit : 'dress';
       p.gear = sp.gear || {}; applyFace(p, sp); redress(p); showRole(p, sp.role); showMemory(p, sp); p.special = sp.special; p.group = sp.group || '';
-      p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
+      p.resting = sp.resting || 0; p.info = sp.info; p.cwd = sp.cwd; p.log = sp.log; p.busy = sp.busy; p.lastActive = sp.lastActive;
       const home = isNew ? atHome.has(sp.id) : p.homed;
       if (sp.busy) {
         if (home) { p.wfh = true; if (!p.homed) moveIn(p); }                      // (it got to work while we weren't connected, or before a reload)
@@ -1922,7 +1928,7 @@ const handlers = {
         if (now - sp.lastActive > 10 * 60_000) p.sleepSince = sp.lastActive + 10 * 60_000;   // (it fell asleep back then)
         setAction(p, now - sp.lastActive > 10 * 60_000 ? 'sleep' : 'idle');
       } else if (['think', 'read', 'search', 'edit', 'run', 'web', 'vacation'].includes(p.action)) setAction(p, 'idle');
-      p.queued = sp.queued || [];
+      p.queued = sp.queued || []; showStatus(p);
       if (sp.busy) {
         for (const t of p.pending?.keys() || []) untrackTool(p, t);
         const own = (sp.pending || []).filter((t) => t.actor === sp.id);
@@ -1986,6 +1992,13 @@ const handlers = {
   },
   theme(ev) { showLook(ev); if (!$('shop').hidden && shopTab === 'themes') renderShop(); },
   blocked(ev) { if (!AWAY) news.blocked(ev.why); },                             // (from outside you can't update at all: see hello)
+  limits(ev) { showLimits(ev.limits); },
+  resting(ev) {                                                                // it waits for the reset of your usage limit, with n things to do (0: not any more)
+    const p = owner(ev); if (!p) return;
+    p.resting = ev.n;
+    if (ev.n && p.busy) { p.busy = false; setAction(p, 'idle'); say(p, `😴 I start on this after ${whenText(limits?.paused?.until)}`, 6000); }
+    showStatus(p);
+  },
   phones(ev) { phoneCard.update(ev, true); },
   claude(ev) { claudeLine(ev.claude); meetup(ev.claude); },
   save(ev) {                                                                   // your other page earned or spent something
@@ -2086,6 +2099,8 @@ const handlers = {
       let text = ev.text || 'All done!';
       if (ev.denials?.length && serverMode === 'readonly') text += `\n\n(I'm in read-only mode, so I couldn't use: ${ev.denials.join(', ')}. Remove PET_MODE=readonly from ~/.claude-pals/config to let me ask you.)`;
       say(p, text, 20_000);
+    } else if (ev.resting) {
+      setAction(p, 'idle'); say(p, `😴 Time for a rest! I carry on after ${whenText(limits?.paused?.until)}`, 8000);
     } else if (ev.stopped) {
       setAction(p, 'idle'); say(p, 'Okay, stopping!', 4000);
     } else {

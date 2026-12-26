@@ -33,6 +33,35 @@ export function setupClaude({ api, toast }) {
   gear.addEventListener('click', () => { if (info && !$('settingsMenu').hidden) api('/api/claude', {}).then((i) => { info = i; draw(); }).catch(() => {}); });   // (it may have updated itself)
   return (next) => { info = next || null; if (!info?.newest) oops = ''; draw(); };
 }
+// 😴 Usage limit: above this % of your Claude plan pals rest until the reset. The bar at the top says so, with a way out.
+export const whenText = (t) => { if (!t) return 'the reset'; const d = new Date(t); return `${d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString([], { weekday: 'long' })} `}${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
+export function setupLimits({ api, toast, used }) {
+  const fields = { five: ['limitFive', '5-hour'], week: ['limitWeek', 'weekly'] };
+  let info = null;
+  function draw() {
+    $('limitBox').hidden = !info || !info.plan;                                // (with an API key there are no such limits)
+    const p = info?.paused, bar = $('restBar'); bar.hidden = !p;
+    if (p) bar.querySelector('span').textContent = `😴 Your ${p.which.map((k) => fields[k][1]).join(' and ')} limit is reached. Pals rest until ${whenText(p.until)}`;
+    if (!info) return;
+    showSwitch('limitBtn', info.on); $('limitRows').hidden = !info.on;
+    $('limitSay').textContent = info.broken ? "⚠️ Claude Code doesn't say how much you used, so this limit doesn't work right now" : 'Pals stop above this much of your Claude plan, and carry on after the reset';
+    for (const [k, [id]] of Object.entries(fields)) {
+      const u = info.usage?.[k], input = $(`${id}In`);
+      $(id).textContent = u ? `${Math.round(u.used)}% used${u.resets ? ` · resets ${whenText(u.resets)}` : ''}` : '';
+      if (document.activeElement !== input) input.value = info[k] || '';
+    }
+  }
+  const ask = async (body) => { try { info = await api('/api/limits', body); return true; } catch (e) { toast(e.message); return false; } finally { draw(); } };
+  for (const [k, [id]] of Object.entries(fields)) $(`${id}In`).onchange = async (e) => {
+    const { value, validity } = e.target;
+    if (!validity.valid) { toast('A limit is a whole number from 1 to 100. Leave it empty for no limit.'); e.target.value = info?.[k] || ''; return; }
+    ask({ [k]: Number(value) || 0 });
+  };
+  $('limitBtn').onclick = async () => { const on = !isOn('limitBtn'); if (await ask({ on }) && on) used('limit'); };
+  $('restGo').onclick = () => ask({ anyway: true });
+  $('settingsBtn').addEventListener('click', () => { if (!$('settingsMenu').hidden) ask({}); });
+  return (next) => { info = next || null; draw(); };
+}
 export function setupSettings({ weather }) {
   $('settingsBtn').onclick = () => toggle();
   $('weatherBtn').onclick = () => weather(!isOn('weatherBtn'));
