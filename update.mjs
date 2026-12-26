@@ -19,14 +19,14 @@ export function tldr(line) {
   return first.length <= 180 ? first : `${first.slice(0, 180).replace(/\s+\S*$/, '').replaceAll('**', '')}…`;
 }
 
-// What the guide pal says about the news: the same kind of steps as TOUR in guide.mjs, one short change per stop.
+// What the guide says about the news: the same kind of steps as TOUR in public/guide.js, one short change per stop.
 const MAX_STOPS = 6;
 export function newsTour({ step, lines, more }) {
   const rest = lines.length - Math.min(lines.length, MAX_STOPS) + more;
   return [
     { text: step === 'pull' ? "Psst! There is a **new version** of Claude Pals! 🎁 Here's the short story." : 'The **new version** is on your computer! 🎁 This is what you get after a restart.', demo: 'wave' },
     ...lines.slice(0, MAX_STOPS).map((l) => ({ text: tldr(l) })),
-    ...(rest ? [{ text: `…and **${rest} more**! You can read about them in my **📜 Log**.` }] : []),
+    ...(rest ? [{ text: `…and **${rest} more**! They are all in the list behind the **🎁** sign.` }] : []),
     { at: '#newsBtn', text: step === 'pull' ? 'Want it? Click this sign and press **Update now**. I do the rest!' : 'Ready? Click this sign and press **Restart now**.', demo: 'party' },
   ];
 }

@@ -19,7 +19,7 @@ export function beside(pal, { w, h }, area, cards = [], pals = []) {
 
 const $ = (id) => document.getElementById(id), box = (el) => el.getBoundingClientRect(), open = (el) => el && !el.hidden;
 export function freeArea() {                                                   // what the header, the houses, the dock and open panels leave over
-  const side = [$('logpanel'), $('shop')].filter(open).map((e) => box(e).left), homes = $('homes'), boss = $('managerPanel');
+  const side = [$('logpanel'), $('shop'), $('book')].filter(open).map((e) => box(e).left), homes = $('homes'), boss = $('managerPanel');
   const area = { left: homes.children.length ? box(homes).right + 6 : 10, top: 74, right: Math.min(innerWidth - 10, ...side.map((x) => x - 10)), bottom: box(document.querySelector('.dock')).top - 8 };
   if (open(boss) && area.right - box(boss).right > 360) area.left = Math.max(area.left, box(boss).right + 10);
   return area;

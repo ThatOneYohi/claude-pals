@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="manager.css">
 <link rel="stylesheet" href="news.css">
 <link rel="stylesheet" href="tour.css">
+<link rel="stylesheet" href="book.css">
 <link rel="stylesheet" href="wheel.css">
 <link rel="stylesheet" href="menus.css">
 <link rel="stylesheet" href="worlds.css">
@@ -51,9 +52,10 @@
     <nav class="tools" aria-label="For the whole yard">
       <button class="hudbtn" id="managerBtn" data-name="Manager" type="button" aria-label="Manager" aria-haspopup="menu" title="Manager: hire a pal, today in short, your standards, groups">👉</button>
       <button class="hudbtn" id="shopBtn" data-name="Shop" type="button" aria-label="Shop" title="Shop">🎩</button>
+      <button class="hudbtn" id="bookBtn" data-name="Guide" type="button" aria-label="Guide book" aria-controls="book" aria-expanded="false" title="Guide book: how everything works">📖</button>
       <button class="hudbtn" id="keysBtn" data-name="Keys" type="button" aria-label="Keyboard" aria-haspopup="dialog" title="Everything with the keyboard">⌨️</button>
       <button class="hudbtn" id="worldsBtn" data-name="Worlds" type="button" aria-label="Go to another world" aria-haspopup="dialog" aria-controls="gate">🌀</button>
-      <button class="hudbtn" id="settingsBtn" data-name="Settings" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts, weather, your phone and Claude Code">⚙️</button>
+      <button class="hudbtn" id="settingsBtn" data-name="Settings" type="button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" title="Settings: alerts, weather, tips, your phone and Claude Code">⚙️</button>
     </nav>
   </div>
 </header>
@@ -87,6 +89,9 @@
   <div class="entries" id="entries" tabindex="0" role="log" aria-label="Messages"></div>
   <button class="lognew" id="logNew" type="button" hidden></button>
 </section>
+
+<section class="panel book" id="book" aria-label="Guide book" hidden></section>
+<div class="tipcard" id="tipCard" role="status" hidden></div>
 
 <div class="writedim" id="writedim" hidden></div>
 <footer class="dock">
@@ -124,6 +129,7 @@
   <div class="gm-head">Settings</div>
   <button type="button" class="switch" id="notifyBtn" role="switch" aria-checked="false"><span class="e">🔔</span><span><b>Alerts</b><small>A ping when a pal needs you or is done</small></span><i></i></button>
   <button type="button" class="switch" id="weatherBtn" role="switch" aria-checked="true"><span class="e">🌦️</span><span><b>Weather</b><small>Wind, rain and snow that come and go. It is made up, not your real weather</small></span><i></i></button>
+  <button type="button" class="switch" id="tipsBtn" role="switch" aria-checked="true"><span class="e">💡</span><span><b>Tips</b><small>The guide comes by once when something is new to you</small></span><i></i></button>
   <button type="button" class="switch" id="phoneBtn" role="switch" aria-checked="false"><span class="e">📱</span><span><b>Phone</b><small>Use your pals from your phone or tablet too</small></span><i></i></button>
   <button type="button" class="chip phonemore" id="phoneMore" hidden>📱 Your phones ›</button>
   <div class="switch claudeline" id="claudeLine" hidden><span class="e">✳️</span><span><b>Claude Code</b><small id="claudeSay" role="status"></small></span></div>

@@ -21,7 +21,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
-import { GUIDE, TOUR } from './guide.mjs';
+import { CHAPTERS, PAGES } from './public/guide.js';
 import { openSignals, leftovers } from './leftovers.mjs';
 import { writeReport, plainReport } from './report.mjs';
 import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
@@ -121,6 +121,13 @@ function noteKnown(cwd, msg) {
   for (const k of keys.slice(0, Math.max(0, keys.length - 20))) delete state.known[k];
 }
 
+// What you tried (your stamps), were told and have read in the guide book: only pages that exist (public/guide.js)
+function cleanGuide(g) {
+  if (!g || typeof g !== 'object') return null;
+  const some = (list, all) => (Array.isArray(list) ? all.map((x) => x.id).filter((id) => list.includes(id)) : []);
+  return { stamps: some(g.stamps, PAGES), told: some(g.told, PAGES), full: some(g.full, CHAPTERS), pages: some(g.pages, PAGES), tips: g.tips !== false, hi: g.hi === true };
+}
+
 function cleanSave(s) {
   const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d);
   const owned = Array.isArray(s?.owned) ? [...new Set(s.owned.filter((h) => HATS.includes(h)))] : [];
@@ -130,7 +137,7 @@ function cleanSave(s) {
   const face = Array.isArray(s?.face) ? [...new Set(s.face.filter((k) => typeof k === 'string' && faceKnown(k)))] : [];
   const gear = Array.isArray(s?.gear) ? [...new Set(s.gear.filter((k) => typeof k === 'string' && itemKnown(k)))] : [];   // things of a world: "robot:top:siren"
   return {
-    wardrobe, face, gear,
+    wardrobe, face, gear, guide: cleanGuide(s?.guide),
     xp: num(s?.xp, 0, 1e9, 0), coins: num(s?.coins, 0, 1e9, 0), tasks: num(s?.tasks, 0, 1e9, 0), joy: num(s?.joy, 0, 100, 70),
     hat: HATS.includes(s?.hat) && owned.includes(s.hat) ? s.hat : 'none', owned,
   };
@@ -177,7 +184,7 @@ function loadState() {
         ...faceOf(p, Number.isInteger(p.palette) ? p.palette : 0), gear: cleanGear(p.gear),
         created: Number(p.created) || Date.now(), lastActive: Number(p.lastActive) || Date.now(), log,
         group: state.groups.some((g) => g.id === p.group) ? p.group : '',
-        special: Object.hasOwn(SPECIAL, p.special) ? p.special : '',
+        special: SPECIAL.includes(p.special) ? p.special : '',
         brain: cleanBrain(p.brain), pay: cleanPay(p.pay), jobs: Number(p.jobs) || 0, model: typeof p.model === 'string' ? p.model : '',
         ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
       });
@@ -386,7 +393,7 @@ async function fallbackPlugins() { // before Claude has run once: find the newes
 }
 const BUILTIN_DESC = {
   manager: 'Give the manager a job: it proposes up to 3 pals for it, and you hire one',
-  btw: 'Ask a quick side question without interrupting the task', explain: 'A guide pal shows up and explains everything Claude Pals can do', summarize: 'The manager tells you in short, plain words what got done today and what needs you', compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
+  btw: 'Ask a quick side question without interrupting the task', explain: 'Open the guide book. Add a word to go straight to a page, like /explain phone', summarize: 'The manager tells you in short, plain words what got done today and what needs you', compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
   init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
   allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
 };
@@ -1200,7 +1207,8 @@ async function startTask(body) {
     if (!pal) throw fail(400, '/mcp shows the servers a pal can use. Pick a pal first.');
     return showMcp(pal);
   }
-  if (/^\/explain\s*$/i.test(prompt)) { noPictures(); return explain(); }                // built in: a guide pal shows up and explains everything
+  const about = /^\/explain(?:\s+(.*))?$/i.exec(prompt);
+  if (about) { noPictures(); return { explain: (about[1] || '').trim() }; }       // built in: the page opens its guide book with this
   if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); startReport(); return { manager: 'report' }; }   // built in: the page opens the manager's report with this
   const boss = /^\/manager(?:\s+([\s\S]*))?$/i.exec(prompt);
   if (boss) {                                                                   // the page opens the manager's panel with this
@@ -1240,35 +1248,15 @@ async function startTask(body) {
   return { petId: pet.id, name: pet.name };
 }
 
-// ---------- /explain: a built-in pal that answers without a task, and /summarize: the manager's report ----------
-const SPECIAL = { guide: { name: 'Guide', role: '📖 Guide' }, scribe: { name: 'Scribe', role: '📝 Daily summary' } };   // (the scribe told about the day before the manager did: one you still have keeps its Log until you say bye)
-function specialPal(kind) {
-  let pal = [...pets.values()].find((p) => p.special === kind);
-  if (pal) return pal;
-  if (pets.size >= MAX_PETS) throw fail(429, 'The yard is full! Send a pal home first.');
-  const meta = SPECIAL[kind];
-  const name = [...pets.values()].some((p) => p.name === meta.name) ? `${meta.name} ${pets.size + 1}` : meta.name;
-  pal = addPal(name, DEFAULT_CWD, { special: kind });
-  setRole(pal, meta.role, 'auto');
-  return pal;
-}
-const sayAs = (pal, text) => emit({ type: 'say', petId: pal.id, actor: pal.id, text });
-function explain() {
-  const pal = specialPal('guide');
-  pal.lastActive = Date.now();
-  if (pal.log.at(-1)?.text !== GUIDE) { addLog(pal, 'you', '/explain'); addLog(pal, 'pet', GUIDE, { open: true }); }   // (not twice in a row)
-  sayAs(pal, 'That was the tour! The full guide is in my log 📖');
-  return { petId: pal.id, name: pal.name, tour: TOUR };                         // (only the page that asked plays it)
-}
+// ---------- /summarize: the manager's report ----------
+// Pals that could not do tasks, from before the guide was a book and the manager told about the day: one you still have keeps its Log until you say bye
+const SPECIAL = ['guide', 'scribe'];
 
-// The guide tells what is new, one short line at a time. The full lines are in its Log.
+// The guide tells what is new, one short line at a time (only the page that asked plays it)
 async function tellNews() {
   const news = await updates.look();
   if (!news) throw fail(404, 'You already have the newest version');
-  const pal = specialPal('guide'), text = [`## 🎁 What's new`, ...news.lines.map((l) => `- ${l}`), ...(news.more ? [`\n…and ${news.more} more, see CHANGELOG.md on GitHub.`] : [])].join('\n');
-  pal.lastActive = Date.now();
-  if (pal.log.at(-1)?.text !== text) addLog(pal, 'pet', text, { open: true });
-  return { petId: pal.id, name: pal.name, tour: newsTour(news) };
+  return { tour: newsTour(news) };
 }
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -1727,7 +1715,7 @@ const server = http.createServer(async (req, res) => {
         if (id !== null && !itemFits(world, slot, id, pet.palette)) throw fail(400, 'That does not fit this kind of pal.');
         pet.gear = cleanGear({ ...pet.gear, [world]: { ...pet.gear[world], [slot]: id } }); persistSoon(); emit({ type: 'gear', petId: pet.id, gear: pet.gear });
       }
-      else if (url.pathname === '/api/save') { state.save = cleanSave(body.save); persistSoon(); emit({ type: 'save', save: state.save, page: String(body.page || '').slice(0, 40) }); }   // (your laptop and your phone show the same coins)
+      else if (url.pathname === '/api/save') { const guide = state.save?.guide; state.save = cleanSave(body.save); state.save.guide ||= guide || null; persistSoon(); emit({ type: 'save', save: state.save, page: String(body.page || '').slice(0, 40) }); }   // (your laptop and your phone show the same coins)
       else if (url.pathname === '/api/folders/forget') { const f = fullPath(body.folder); setFolders(state.folders.filter((x) => x !== f)); }
       else if (url.pathname === '/api/commands') {
         const pet = body.petId ? pets.get(body.petId) : null;

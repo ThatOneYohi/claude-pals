@@ -85,7 +85,6 @@ button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /
   .yard > .pet-wrap { width: 184px; scroll-snap-align: center; }
   .yard.has-homes { left: 0; }
   body:has(#shop:not([hidden])) .homes { visibility: hidden; }   /* (or they stand in front of the hat you try on) */
-  .touring .wheel { margin-top: -56px; }                           /* (room for the guide below it) */
   /* the houses: a little street on top of the message box, that you swipe through. The wheel tells the job, and has Stop */
   :root:has(.yard.has-homes) { --low: calc(156px + var(--rim, 0px)); }
   @media (max-height: 600px) { :root:has(.homes > .hgroup) { --low: calc(174px + var(--rim, 0px)); } }   /* (room for the name of the group) */
@@ -187,7 +186,7 @@ button, .pet-wrap, .house, .kid { touch-action: manipulation; }                /
   .homes { zoom: .7; bottom: calc((var(--low) + 20px) / .7); max-height: calc((100dvh - var(--low) - var(--head)) / .7); } .yard.has-homes { left: calc(124px / var(--small)); }
   .askdock { top: calc(var(--head) + var(--st)); right: calc(8px + var(--sr)); left: auto; transform: none; max-height: calc(100dvh - var(--head) - var(--st) - var(--low) - var(--under) - 4px); }
   body:has(:is(.log, .shop):not([hidden])) .askdock, body:has(.log.wide:not([hidden])) .askdock { left: calc(8px + var(--sl)); right: auto; }   /* (next to what you opened) */
-  .tour-guide { width: 92px; } .tour-actor { width: min(400px, calc(100vw - 24px)); }
+  .tour-guide { width: 64px; } .tour-actor { width: min(400px, calc(100vw - 24px)); }
   .log, .shop { bottom: calc(var(--low) + 4px); } .shop .items { max-height: none; } .shop { overflow-y: auto; top: calc(8px + var(--st)); }
   .managerpanel { max-height: calc(100dvh - 16px); bottom: calc(8px + var(--under)); z-index: 12; } .infocard { top: 8px; max-height: calc(100dvh - 16px); }
   .shopfront, .manager { display: none; } #shopBtn, #managerBtn { display: revert; } .dock { left: 50%; transform: translateX(-50%); }
