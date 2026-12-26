@@ -9,7 +9,7 @@ import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-export const COOKIE = '__Host-pals';                                           // (__Host-: the browser only takes it over HTTPS, for this address alone)
+export const COOKIE = '__Host-pals';                                           // (__Host-: only over HTTPS and for this name. Cookies ignore the port, so another app you serve under the same name gets it too)
 const DAY = 86_400_000, KEEP = 30 * DAY;                                       // a phone you don't use for this long has to be paired again
 const CODE_MS = 5 * 60_000, TRIES = 5, MAX_PHONES = 8;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';                             // (nothing that looks like something else)

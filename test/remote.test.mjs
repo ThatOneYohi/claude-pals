@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRemote, readSettings, nameOf, COOKIE } from '../remote.mjs';
+import { createSetup } from '../tailscale.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = 'my-mac.tail1234.ts.net', ORIGIN = `https://${HOST}`, ME = 'you@example.com';
@@ -212,4 +213,47 @@ test('the switch sets up Tailscale by itself, and asks for what only you can do'
   assert.deepEqual(JSON.parse(readFileSync(path.join(home, 'ts-serve.json'), 'utf8')), others, 'and Tailscale is as it was');
   assert.ok(!/funnel/i.test(readFileSync(path.join(home, 'ts-calls.json'), 'utf8')));
   await laptop('/api/phone/switch', { on: true }); await until('ready'); assert.equal((await phone('/api/presence', {}, { ...there, cookie })).status, 200, 'on again: your phone still knows the way');
+});
+
+test('off is off, also when Tailscale or the disk does not work along', { skip: process.platform === 'win32' }, async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'pals-test-')), bin = path.join(dir, 'tailscale'), file = path.join(dir, 'phone.json'), was = process.env.PALS_TAILSCALE, all = [];
+  const put = (n, v) => writeFileSync(path.join(dir, `ts-${n}.json`), JSON.stringify(v)), served = () => JSON.parse(readFileSync(path.join(dir, 'ts-serve.json'), 'utf8')).Web || {};
+  const wait = async (ok, what) => { for (let i = 0; i < 300; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail(what); };
+  const make = () => { const remote = createRemote({ port: 9, file: path.join(dir, 'phones.json') }), s = createSetup({ port: 9, file, remote, guardEvery: 100 }); all.push(s); return { s, remote }; };
+  const works = () => writeFileSync(bin, TAILSCALE(dir), { mode: 0o755 }), broken = () => writeFileSync(bin, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const { fetch } = globalThis; globalThis.fetch = async () => { throw new Error('not in a test'); };
+  t.after(() => { all.forEach((s) => s.stop()); globalThis.fetch = fetch; if (was === undefined) delete process.env.PALS_TAILSCALE; else process.env.PALS_TAILSCALE = was; rmSync(dir, { recursive: true, force: true }); });
+  process.env.PALS_TAILSCALE = bin; works(); put('serve', {});
+  put('status', { BackendState: 'Running', Self: { DNSName: `${HOST}.`, UserID: 7 }, User: { 7: { LoginName: ME } }, Peer: { a: { UserID: 7, OS: 'iOS' } } });
+  const { s, remote } = make(), ready = () => wait(() => s.info().step === 'ready', 'ready');
+
+  // Off and on again right away: on wins, and the line is really there
+  await s.on(); await ready(); await Promise.all([s.off(), s.on()]); await ready(); await new Promise((r) => setTimeout(r, 200)); assert.equal(Object.keys(served()).length, 1); assert.equal(remote.on, true);
+
+  // Somebody opens it to the internet: it says so by itself, and off still cleans up
+  put('serve', { ...JSON.parse(readFileSync(path.join(dir, 'ts-serve.json'), 'utf8')), AllowFunnel: { [`${HOST}:443`]: true } });
+  await wait(() => /Funnel/.test(s.info().message), 'noticed'); await s.off(); assert.deepEqual(served(), {}); put('serve', {});
+
+  // Tailscale doesn't answer: nobody gets in, it says so, and the line goes as soon as it can, also after a restart
+  await s.on(); await ready(); broken(); await assert.rejects(s.off(), /did not answer/); assert.equal(remote.on, false); await assert.rejects(s.off(), /did not answer/);
+  s.stop(); works(); assert.equal(Object.keys(served()).length, 1);
+  const later = make(); assert.equal(later.s.info().on, false); later.s.check(); await wait(() => !Object.keys(served()).length, 'removed later');
+
+  // Off while Tailscale just did it, but we didn't hear that yet
+  put('https', false); await later.s.on(); await wait(() => later.s.info().step === 'https', 'https');
+  put('serve', { TCP: { 443: { HTTPS: true } }, Web: { [`${HOST}:443`]: { Handlers: { '/': { Proxy: 'http://127.0.0.1:9' } } } } });
+  await later.s.off(); assert.deepEqual(served(), {});
+
+  // It can't be written down: it keeps saying so, and Tailscale is cleaned up all the same
+  put('https', true); await later.s.on(); await wait(() => later.s.info().step === 'ready', 'ready again');
+  rmSync(`${file}.tmp`, { force: true }); mkdirSync(`${file}.tmp`);
+  await assert.rejects(later.s.off(), /could not save/); assert.equal(later.remote.on, false); assert.deepEqual(served(), {}); await assert.rejects(later.s.off(), /could not save/);
+});
+
+test('no new work while the files of Claude Code are being replaced', { skip: process.platform === 'win32' }, async (t) => {
+  const { home, laptop } = await yard(t), bin = path.join(home, 'claude.cjs'), done = path.join(home, 'done'), code = readFileSync(bin, 'utf8');
+  writeFileSync(bin, code.replace('\n', `\nif (process.argv[2] === 'update') { while (!require('fs').existsSync(${JSON.stringify(done)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); process.exit(0); }\n`));
+  const going = laptop('/api/claude/update'); await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await laptop('/api/task', { prompt: 'hi' })).status, 409); assert.equal((await laptop('/api/claude/update')).status, 409, 'nor a second update');
+  writeFileSync(done, ''); assert.equal((await going).status, 200); assert.equal((await laptop('/api/task', { prompt: 'hi' })).status, 200);
 });

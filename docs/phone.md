@@ -31,11 +31,13 @@ To keep a Mac awake: plug it in and leave the lid open, then switch on **System 
 
 ## Lost your phone, or want to stop?
 - **One phone:** press **📱 Your phones**, then **Remove**. It is out at once. For a lost phone, also remove it in the [Tailscale admin page](https://login.tailscale.com/admin/machines).
-- **Everything:** switch off **📱 Phone**. Every phone is out at once, and Tailscale stops passing on the page. Phones you added can come back when you switch it on again.
+- **Everything:** switch off **📱 Phone**. Every phone is out at once, and Tailscale stops passing on the page. If Tailscale doesn't answer, Claude Pals says so and tries again every minute. Phones you added can come back when you switch it on again.
 
 ## Who can get in
-From outside, a request needs all three: your exact address, your own Tailscale login (the one your computer is logged in with), and a phone you added. Such a phone can do what you can do at the computer: give pals work, approve commands and pick folders. So keep a lock on it. Don't serve other apps on the same Tailscale address: they would share it with your pals.
+From outside, a request needs all three: your exact address, your own Tailscale login (the one your computer is logged in with), and a phone you added. Such a phone can do what you can do at the computer: give pals work, approve commands and pick folders. So keep a lock on it. Removing a phone keeps it out from then on, but doesn't undo what it already did.
 
-A phone can't use the switch, add or remove phones, install an update, open a Terminal on your computer, or reach the tools pals use to message each other. The private link of your computer doesn't work from outside. How this is checked is in [How it works](how-it-works.md#how-a-phone-gets-in).
+Only serve other apps on the same Tailscale address if you trust them. The switch picks a port they don't use, but browsers send the pairing of your phone to every port of an address.
 
-**Never use `tailscale funnel`, port forwarding or another public tunnel for this page.** Someone who gets in can run commands on your computer. The switch never does.
+A phone can't use the switch, add or remove phones, install an update, open a Terminal on your computer, or reach the tools pals use to message each other. The private link of your computer doesn't work from outside. This prevents accidents, but pals run as you: someone who can give them work could get around it. How this is checked is in [How it works](how-it-works.md#how-a-phone-gets-in).
+
+**Never use `tailscale funnel`, port forwarding or another public tunnel for this page.** Someone who gets in can run commands on your computer. The switch never does, and it warns you when Funnel is on for this page.

@@ -1560,13 +1560,16 @@ function whyNot() {
 }
 // Claude Code itself: which version pals use, and a newer one when you ask for it (claude.mjs). Nothing restarts here.
 const claude = createClaude({ bin: CLAUDE_BIN, enabled: process.env.PALS_NO_UPDATE_CHECK !== '1', onChange: () => emit({ type: 'claude', claude: claude.info() }, (res) => !res.phone) });
+let swapping = false;                                                          // the update replaces the files pals run from: no new work until it is done
 async function updateClaude() {
-  if (!claude.safe()) { const why = whyNot(); if (why) throw fail(409, why.replace("Can't restart", "Can't update Claude Code")); }
-  try { return await claude.update(); } catch (e) { throw fail(409, e.message); }
+  if (updating) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
+  if (claude.info().updating) throw fail(409, 'Already updating…');
+  if (!claude.safe()) { const why = whyNot(); if (why) throw fail(409, why.replace("Can't restart", "Can't update Claude Code")); swapping = true; }
+  try { return await claude.update(); } catch (e) { throw fail(409, e.message); } finally { swapping = false; }
 }
 let toldWhy = '';
 function tellWhy() { const why = whyNot(); if (why !== toldWhy) { toldWhy = why; emit({ type: 'blocked', why }); } }
-function nobodyWorks() { const why = whyNot(); if (why) throw fail(409, why); }
+function nobodyWorks() { const why = claude.info().updating ? 'Claude Code is updating. Try again when that is done.' : whyNot(); if (why) throw fail(409, why); }
 async function updateNow() {
   if (updating) throw fail(409, 'Already updating…');
   nobodyWorks();
@@ -1586,7 +1589,7 @@ function restart() {
 // Started by hand, there is no script: start the new server in the same terminal window, with the same link and settings.
 // This process only stays to keep that window (and Ctrl+C) connected to it.
 async function handOver() {
-  clearTimeout(saveTimer); handedOver = true;
+  clearTimeout(saveTimer); handedOver = true; phoneSetup.stop();
   await writing; await persistNow();
   search?.stop();
   for (const p of pets.values()) p.proc?.kill('SIGTERM');
@@ -1650,6 +1653,7 @@ const server = http.createServer(async (req, res) => {
       if (phone && !remote.phoneOf(req)) throw fail(401, 'This phone is not paired.');   // (removed while it was still sending)
       let out = { ok: true };
       if (updating && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Pals is updating. Try again in a moment.');
+      if (swapping && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Code is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
       else if (url.pathname === '/api/group/message') out = messageGroup(body);
       else if (url.pathname === '/api/manager') await startScout(body);
@@ -1818,7 +1822,7 @@ server.listen(PORT, HOST, () => {
 });
 
 async function shutdown() {
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); phoneSetup.stop();
   await writing; await persistNow(); // save first, while busy flags are still set
   search?.stop();
   for (const p of pets.values()) p.proc?.kill('SIGTERM');

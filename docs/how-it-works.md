@@ -68,7 +68,7 @@ The phone gets the same page as the computer; `phone.css` has everything for sma
 - **Laptop:** no proxy header at all, and `localhost` as Host and Origin. Serve adds `X-Forwarded-*` to everything, so a visitor who sends `Host: localhost` is still a visitor. Data and actions need the token.
 - **Phone:** the Host and Origin of your own Tailscale address, over HTTPS, and your login in `Tailscale-User-Login`. Serve removes that header when a visitor sends it and fills in the real one. Funnel never sets it, so it is refused. Data and actions need the cookie of a paired phone; the token is ignored.
 
-The switch finds out both. It asks `tailscale status` for the name of this computer and who is logged in, runs `tailscale serve --bg`, and keeps the answer in `phone.json`. When it needs you (to install Tailscale, log in, or allow HTTPS), it says so on the page and looks again every 3 seconds while a page is open. It takes a port nothing else uses, so it never replaces something you serve yourself, and switching off removes only its own line.
+The switch finds out both. It asks `tailscale status` for the name of this computer and who is logged in, runs `tailscale serve --bg`, and keeps the answer in `phone.json`. When it needs you (to install Tailscale, log in, or allow HTTPS), it says so on the page and looks again every 3 seconds while a page is open. It takes a port nothing else uses, so it never replaces something you serve yourself, and switching off removes only its own line. It writes down where that line is before making it, so a line that could not be removed is tried again later, also after a restart.
 
 Anything else gets a 403. Pairing trades a code from the laptop for a random key in a cookie that scripts can't read. The server only keeps its hash, in `phones.json`. The code is in the part of the link after `#`, which browsers don't send, and it goes out of the address bar right away. Other machines in your Tailscale network count as the same site for cookies, so the Origin and `Sec-Fetch-Site` are checked too. `/mcp`, updates, Terminal and managing phones only work from the laptop.
 
@@ -81,7 +81,7 @@ A page can be asleep in a pocket while a pal finishes. So the server adds the XP
 - **Desktop alerts come from the server, not the browser**, so they work with the browser hidden or closed.
 - **`md.js` never uses `innerHTML`**, so nothing a pal writes or quotes can add code to the page.
 - **The server only listens on `127.0.0.1`**, needs the token (or a paired phone) for data and actions, and checks where requests come from, so other websites can't control your pals.
-- **Pals don't get the token** in their environment, so a pal can't simply use it to approve its own cards.
+- **Pals don't get the token** in their environment, so a pal can't simply use it to approve its own cards. That is a hurdle, not a wall: a pal runs as you, and could read the file where `launch.sh` keeps the token.
 - **An update is new lines in `CHANGELOG.md` on `main`**, not every commit. So there are no version numbers to keep, and changes nobody notices stay quiet.
 - **Updating only moves `main` forward** (`git merge --ff-only`), so it never touches work of your own. Then `launch.sh restart` starts the new server. If you started the server by hand, it starts its own replacement in the same terminal window, with the same link.
 - **`/explain` is written by hand**, so it costs nothing and is always the same.
