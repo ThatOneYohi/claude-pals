@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), port = process.env.PORT || 4802;
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), port = process.argv[2] || 4802;   // (not PORT: in a pal's shell that is the port of your real app)
 const home = mkdtempSync(path.join(os.tmpdir(), 'pals-demo-')), shop = path.join(home, 'web-shop'), news = path.join(home, 'newsletter');
 mkdirSync(shop); mkdirSync(news);
 const now = Date.now(), old = now - 26 * 3600_000;
