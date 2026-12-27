@@ -64,7 +64,7 @@ function showBar({ kind, id, name: what, price, first, get: buy }) {        // f
   const tick = () => { const s = Math.ceil((visit.until - Date.now()) / 1000); if (s <= 0) return goBack(); left.textContent = `${s} s`; bar.style.setProperty('--left', s * 1000 / LOOK_MS); };
   visit.timer = setInterval(tick, 500); tick();
 }
-function party() {
+export function party() {
   if (calm.matches) return;
   for (let i = 0; i < 36; i++) {
     const s = document.createElement('i'), x = (Math.random() - .5) * innerWidth * .9, y = -120 - Math.random() * 260; s.className = 'confetti'; s.style.background = ['--p1', '--p2', '--p3', '--accent', '--accent-2'].map((v) => `var(${v})`)[i % 5]; document.body.append(s);

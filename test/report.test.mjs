@@ -10,7 +10,7 @@ import { cleanReport, plainReport, writeReport } from '../report.mjs';
 import { leftovers } from '../leftovers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pal = (over = {}) => ({ name: 'Biscuit', asks: new Map(), queued: [], busy: false, lastActive: 1, log: [{ kind: 'pet', text: 'All done.' }], ...over });
+const pal = (over = {}) => ({ id: 'a', name: 'Biscuit', asks: new Map(), queued: [], busy: false, lastActive: 1, log: [{ kind: 'pet', text: 'All done.' }], ...over });
 
 test('a report keeps its shape and stays short', () => {
   const r = cleanReport({ headline: ' Good\nday ', needsYou: [{ text: 'Decide', pal: 'Biscuit' }, { text: '' }, null], done: Array(9).fill({ text: 'x' }), open: 'nonsense' });
@@ -39,10 +39,11 @@ test('before a goodbye you hear what is left', () => {
   assert.deepEqual(leftovers(pal({ busy: true, asks: new Map([[1, 1]]) }), null), ['It is waiting for your answer']);
   assert.deepEqual(leftovers(pal({ log: [{ kind: 'err', text: 'Stopped' }] }), null), ["It didn't finish its last task"]);
   assert.deepEqual(leftovers(pal({ log: [] }), null), []);
-  const report = { phase: 'ready', at: 5, needsYou: [{ text: 'Pick a color', pal: 'Biscuit' }], open: [{ text: 'Other', pal: 'Mochi' }] };
-  assert.deepEqual(leftovers(pal(), report), ['Pick a color']);
-  assert.deepEqual(leftovers(pal({ lastActive: 9 }), report), [], 'it worked since the report');
-  assert.deepEqual(leftovers(pal({ special: 'guide', busy: true }), report), []);
+  const report = { phase: 'ready', at: 5 }, todos = [{ text: 'Pick a color', palId: 'a' }, { text: 'Other', palId: 'b' }, { text: 'Ticked', palId: 'a', done: 4 }];
+  assert.deepEqual(leftovers(pal(), report, todos), ['Pick a color']);
+  assert.deepEqual(leftovers(pal({ lastActive: 9 }), report, todos), [], 'it worked since the report');
+  assert.deepEqual(leftovers(pal({ lastActive: 9 }), report, [{ ...todos[0], kept: true }]), ['Pick a color'], 'it is on your list until you tick it');
+  assert.deepEqual(leftovers(pal({ special: 'guide', busy: true }), report, todos), []);
 });
 
 const fake = (home, body) => { const bin = path.join(home, 'claude.cjs'); writeFileSync(bin, `#!${process.execPath}\n${body}`, { mode: 0o755 }); return bin; };
@@ -73,7 +74,7 @@ test('/summarize is the manager, and writes again only when something happened',
   const h = await until((x) => x.report?.phase === 'ready');
   assert.equal(h.pets.length, 1, 'no extra pal for the summary');
   assert.equal(h.report.headline, 'Login works.'); assert.equal(h.report.record, undefined, 'the raw record stays on the server');
-  assert.equal(h.report.needsYou[0].pal, 'Biscuit'); assert.equal(h.report.done[0].pal, '', 'a pal that left is not a button');
+  assert.equal(h.todos[0].pal, 'Biscuit'); assert.equal(h.report.done[0].pal, '', 'a pal that left is not a button');
   await post('/api/manager/report', {}); await new Promise((r) => setTimeout(r, 300));
   assert.ok(existsSync(runs)); assert.equal(readFileSync(runs, 'utf8').split('=====').length - 1, 1, 'nothing new, so no second run');
   assert.deepEqual((await post('/api/leftovers', { petId: 'a' })).left, ['It asked you something', 'Pick a color']);

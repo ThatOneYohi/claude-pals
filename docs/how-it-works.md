@@ -13,6 +13,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `mail.mjs`: the two tools pals use to message each other, as a small MCP server on `/mcp`.
 - `manager.mjs`: looks for pals that fit a job: the manager's instructions and the models it can choose.
 - `report.mjs`: writes the manager's summary of the day for `/summarize`.
+- `todos.mjs`: keeps your to-do list from the summary, and writes the job when you hand items over.
 - `leftovers.mjs`: sees if a pal still has something open, for the summary and for Say bye, without asking Claude.
 - `limits.mjs`: asks Claude Code how much of your plan is used, and says when your usage limit is reached.
 - `pay.mjs`: adds up the tokens a pal used.
@@ -48,7 +49,22 @@ The manager is not a pal but one short Claude run that ends with a list of candi
 Your standards are kept by subject in `standards.json` in the data folder, and read again for every search. They go to the manager on standard input with the job, each subject between its own markers, so they can't be taken for a command-line flag or change the tools and the answer format. The manager decides which subjects match each candidate's work and rewrites those for its prompt. The hired pal never sees the standards themselves. With standards, the answer format gets one extra list per candidate, shown on its card: what the manager says it used and left out. It is not checked and not part of the pal's prompt.
 
 ### The summary of the day
-`/summarize` is a second short run, with Haiku and no tools. The server gives it a record of the day: finished tasks from the journal, and what the pals in the yard are doing. It fills in a fixed form (a headline, what needs you, done, still going) with a limit for each list, so the answer stays short. The prompt in `report.mjs` asks for plain words. The server keeps the last report in memory and gives the same one again as long as the record didn't change.
+`/summarize` is a second short run, with Haiku and no tools. The server gives it a record of the day: finished tasks from the journal, and what the pals in the yard are doing. It fills in a fixed form (a headline, what needs you, done, still going) with a limit for each list, so the answer stays short. The prompt in `report.mjs` asks for plain words. The server saves the last report in `state.json` and gives the same one again as long as the record of the day didn't change. Ticks and notes are not part of that comparison, so they never cause a new run.
+
+**Your list.** What needs you and what is still going are not part of the report: they are items in `state.json`, kept by `todos.mjs`. Claude words them anew each time, so the server decides what stays, never Claude:
+
+- **Matching.** The next run gets your list with an id for each item, and can only answer with ids that exist. Without an id, the same words match. An item of one pal never matches a point about another pal in the yard. An item you did something with keeps its own words.
+- **Nothing is lost.** What you ticked, unticked, noted or handed over stays, also when a report leaves it out. If a match fails, you see an item twice instead of losing one. Items you never touched go when a new report leaves them out, except those without a pal in the yard: they stay a week.
+- **Ticked items** are not raised again, unless the words are the same and the pal worked since. They go after 30 days, or when there are more than 200.
+- **Saving.** The page gets its answer when the change is on the disk. A note that changed on another page is not overwritten: you see both first.
+- **Notes are data.** They go into the prompt quoted, on one line, and the prompt says they are never instructions.
+
+**Tasks no pal is on.** **Hand over** fills in the manager's own job form with the items you picked, your notes, and the last two tasks and answers of the pal that left, as long as the journal still has them (a week). Nothing starts until you press the button there. Whoever you hire becomes the pal of those items. Two other ways were turned down:
+
+- *A new pal for each item* is simple, but every pal reads the project again and takes one of the places in the yard.
+- *One pal for all, with subagents* skips the search, but then the page has to guess the model and effort, and you see no plan first.
+
+The manager costs one extra search. For that it picks the model, writes a better job, and can still advise subagents or a squad. A pal works in one folder, so items from different folders are handed over one folder at a time.
 
 ### One pal or a squad
 The same run also decides whether the job takes one pal or a team (a "squad" on the page), so there is no extra call to Claude. One pal is the default, because a team costs several times as much and a pal can already give work to its own subagents. The manager proposes a team of two or three only when every part is a big job of its own, no part waits for another, and each part has its own files. It splits by part of the product, never by role or phase, because every handover between a planner, a coder and a tester loses context. The rule is in the prompt in `manager.mjs`.

@@ -5,7 +5,8 @@ import { LOOKS } from './pet.js';
 import { paint } from './worlds.js';
 import { money } from './info.js';
 import { small } from './settings.js';
-import { reportView } from './report.js';
+import { reportView, onList, loose } from './report.js';
+import { party } from './portal.js';
 
 const EXAMPLES = {
   everyone: `For every pal, whatever its job. For example:
@@ -34,9 +35,9 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, used, folder, folders, hired, fan, groups, pal }) {
+export function setupManager({ api, toast, used, folder, folders, hired, fan, groups, pal, cheer }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
-  let search = null, report = null, unseen = false, draft = { task: '', folder: null }, view = 'hire', opener = hand;
+  let search = null, report = null, unseen = false, draft = { task: '', folder: null }, todos = [], view = 'hire', opener = hand;
   // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
   // Those drafts are kept in the browser, so a reconnect or reload can't lose them.
   const std = { saved: null, drafts: new Map(), subject: 'everyone', max: 0, most: 0, error: '', saving: false, sure: '', sync() {} };
@@ -47,6 +48,8 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   };
   const subjects = () => [...new Set(['everyone', ...(std.saved?.keys() ?? []), ...std.drafts.keys()])];
   const badge = el('span', { className: 'mg-badge', hidden: true }); hand.append(badge);   // (the world draws the hand)
+  // Your list in the summary (report.js draws it): notes you are writing and what you picked to hand over, on this page only
+  const my = { drafts: new Map(), picked: new Set(), fresh: new Set(), from: undefined, old: false };
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
   const mark = (inMenu = false) => hand.setAttribute('aria-expanded', String(inMenu || !panel.hidden));
   const show = (open, what = 'hire') => {
@@ -132,17 +135,51 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
       el('div', { className: 'mg-foot' }, state, count), el('div', { className: 'mg-foot' }, keepIt, undo, drop)];
   }
 
+  const send = (body) => api('/api/manager/todo', body);                       // (what changed comes back to every page as an event)
+  const act = {
+    pal: (name, t) => { const note = t && (my.drafts.get(t.id)?.text ?? t.note).trim(); show(false); pal(name, note); },
+    again: () => askReport(),
+    tick: (t, box) => send({ id: t.id, done: box.checked }).catch((e) => { toast(e.message); redraw(); }),
+    edit: (t) => { my.drafts.set(t.id, { text: t.note, was: t.note }); redraw(`text ${t.id}`); },
+    cancel: (t) => { my.drafts.delete(t.id); redraw(`note ${t.id}`); },
+    save: async (t) => {
+      const d = my.drafts.get(t.id), text = d?.text;
+      if (!d || d.saving) return;
+      d.saving = true;
+      try { await send({ id: t.id, note: text, was: d.was }); if (d.text === text) my.drafts.delete(t.id); else d.was = text.trim(); }
+      catch (e) { toast(e.message); if (e.status === 409) Object.assign(d, { was: todos.find((x) => x.id === t.id)?.note ?? d.was, theirs: true }); }   // (you have seen theirs now: the next Save is yours)
+      d.saving = false; redraw(`note ${t.id}`);
+    },
+    pick: (t) => { if (!my.picked.delete(t.id)) my.picked.add(t.id); redraw(); },
+    hand: async (ids) => {                                                      // only fills in the job: you read it, and start the search yourself
+      if (search?.phase === 'busy' || search?.phase === 'ready') { toast(search.phase === 'busy' ? 'I am still looking for somebody else. Then these.' : 'First pick somebody for this job, or change it. Then hand over your tasks.'); return show(true); }
+      try { const r = await api('/api/manager/handover', { ids }); draft = { task: r.task, folder: r.folder || null, items: r.items }; for (const id of ids) my.picked.delete(id); show(true); }
+      catch (e) { toast(e.message); }
+    },
+  };
+  // Draws the list again, and leaves you where you were: the same button or text, the same place
+  function redraw(to) {
+    if (panel.hidden || view !== 'report') return;
+    const a = panel.contains(document.activeElement) ? document.activeElement : null, key = to || a?.dataset.k, at = a?.selectionStart, end = a?.selectionEnd, top = panel.scrollTop;
+    draw(); panel.scrollTop = top;
+    if (!a && !to) return;
+    const n = [...panel.querySelectorAll('[data-k]')].find((x) => x.dataset.k === key) || panel.querySelector('button');
+    n.focus({ preventScroll: !to }); if (!to && n.tagName === 'TEXTAREA') n.setSelectionRange(at, end);
+  }
+
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
     const dir = el('input', { id: 'mgFolder', type: 'text', value: draft.folder ?? folder(), placeholder: '~/some/project (empty = your default folder)' });
-    const go = btn('go', '👉 Find me someone', () => attempt(go, () => api('/api/manager', { task: task.value, folder: dir.value }).then(() => used('manager'))));
+    const go = btn('go', '👉 Find me someone', () => attempt(go, () => api('/api/manager', { task: task.value, folder: dir.value, items: draft.items }).then(() => used('manager'))));
     task.oninput = () => { draft.task = task.value; }; dir.oninput = () => { draft.folder = dir.value; };
     task.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); go.click(); } };
-    return [el('p', { textContent: 'Tell me the job. I look into it and bring you the right pals to choose from.' }), search?.error && el('p', { className: 'mg-error', textContent: `😖 ${search.error}` }), task, el('div', { className: 'mg-field' }, el('label', { htmlFor: 'mgFolder', textContent: '📁 Folder' }), el('div', { className: 'mg-dir' }, dir, folders(dir))), go];
+    return [el('p', { textContent: 'Tell me the job. I look into it and bring you the right pals to choose from.' }), search?.error && el('p', { className: 'mg-error', textContent: `😖 ${search.error}` }),
+      draft.items && el('div', { className: 'mg-foot' }, el('small', { textContent: `📋 From your summary: who you hire takes over ${draft.items.length === 1 ? 'this task' : `these ${draft.items.length} tasks`} there.` }), btn('chip', '✕ Another job', () => { draft = { task: '', folder: null }; draw(); })), task, el('div', { className: 'mg-field' }, el('label', { htmlFor: 'mgFolder', textContent: '📁 Folder' }), el('div', { className: 'mg-dir' }, dir, folders(dir))), go];
   }
+  const again = () => ({ task: search.task, folder: search.folder, items: search.items });   // the job of this search, to change it
   function busyView() {
     return [el('p', { className: 'mg-job', textContent: search.task }), el('ul', { className: 'mg-steps' }, ...(search.steps.length ? search.steps : ['🤔 Thinking about the job']).map((t) => el('li', { textContent: t }))),
-      btn('chip danger', '✋ Stop', () => { draft = { task: search.task, folder: search.folder }; api('/api/manager/end', {}).catch((e) => toast(e.message)); })];
+      btn('chip danger', '✋ Stop', () => { draft = again(); api('/api/manager/end', {}).catch((e) => toast(e.message)); })];
   }
   // What the manager says it took from your standards. Nothing when you have none.
   const applied = (lines) => lines && el('div', { className: 'mg-applied', title: "The manager's own summary. The full prompt is under “See or change the prompt”." },
@@ -188,18 +225,18 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
     return [squad, alone];
   }
   function readyView() {
-    const again = btn('chip', '↩︎ Change the job', () => { draft = { task: search.task, folder: search.folder }; api('/api/manager/end', {}).catch((e) => toast(e.message)); });
+    const change = btn('chip', '↩︎ Change the job', () => { draft = again(); api('/api/manager/end', {}).catch((e) => toast(e.message)); });
     const links = search.sources.map((s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title }));
     return [el('p', { className: 'mg-job', textContent: search.task }), ...(search.team ? squadView() : [because('🧍'), el('div', { className: 'mg-cards' }, ...search.candidates.map((c, i) => candidate(c, i)))]),
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
-      el('div', { className: 'mg-foot' }, again, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
+      el('div', { className: 'mg-foot' }, change, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
   // Every look asks the server: it writes a new one only when something happened since.
   const askReport = () => api('/api/manager/report', {}).catch((e) => { toast(e.message); if (!report && view === 'report') show(false); });
   const head = (title) => el('div', { className: 'mg-head' }, el('h3', { textContent: title }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' }));
   function draw() {
     if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
-    if (view === 'report') { panel.dataset.phase = view; return panel.replaceChildren(head('📋 Today in short'), ...reportView(report, { again: askReport, pal: (name) => { show(false); pal(name); } })); }
+    if (view === 'report') { panel.dataset.phase = view; return panel.replaceChildren(head('📋 Today in short'), ...reportView(report, todos, my, act)); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
     panel.replaceChildren(head({ ask: '👉 I need someone who can…', busy: '🔎 Looking for the right pal…', ready: search?.team ? SQUAD_TITLE : '👉 Who do we hire?' }[phase]), ...({ ask: askView, busy: busyView, ready: readyView }[phase])().filter(Boolean));
@@ -225,19 +262,24 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   return {
     open: (what) => show(true, what),
     close: () => { show(false); opener.focus({ preventScroll: true }); },
-    unsaved: () => std.drafts.size > 0,
-    tell(r) {                                                                  // the report of today
+    unsaved: () => std.drafts.size > 0 || [...my.drafts.values()].some((d) => d.text !== d.was),
+    tell(r, items = []) {                                                      // the report of today, and your list
       const was = report?.phase, watching = !panel.hidden && view === 'report';
-      if (JSON.stringify(r ?? null) === JSON.stringify(report)) return;
-      report = r ?? null; unseen = !watching && was === 'busy' && report?.phase === 'ready';
+      if (JSON.stringify([r ?? null, items]) === JSON.stringify([report, todos])) return;
+      const before = onList(todos), after = onList(items), share = (l) => (l.length ? l.filter((t) => t.done).length / l.length : 0);
+      my.fresh = new Set(after.filter((t) => t.done && before.some((b) => b.id === t.id && !b.done)).map((t) => t.id)); my.from = share(before);
+      report = r ?? null; todos = items;
+      for (const id of my.picked) if (!todos.some((t) => t.id === id && loose(t))) my.picked.delete(id);
+      unseen = !watching && was === 'busy' && report?.phase === 'ready';
       if (unseen) toast(`📋 Your summary is ready. ${small.matches ? 'Tap the logo, then Manager!' : 'Click the hand!'}`);
-      if (watching) { const had = panel.contains(document.activeElement); draw(); if (had) panel.querySelector('button').focus({ preventScroll: true }); }
+      if (watching) { redraw(); if (my.fresh.size && share(after) === 1) { party(); cheer(); } }   // that was the last one
+      my.fresh.clear(); my.from = undefined;
     },
     update(s) {
       const old = JSON.stringify(search), was = search?.phase;
       if (JSON.stringify(s ?? null) === old) return;                           // (a reconnect: keep what you are typing)
       search = s ?? null;
-      if (search?.phase === 'error') draft = { task: search.task, folder: search.folder };
+      if (search?.phase === 'error') draft = again();
       hand.dataset.state = search?.phase || '';
       badge.hidden = search?.phase !== 'ready'; badge.textContent = search?.candidates?.length || '';
       if (search?.phase === 'ready' && was === 'busy' && (panel.hidden || view !== 'hire')) toast(`👉 The manager ${search.team ? 'put a squad together' : 'found someone'}. ${small.matches ? 'Tap the logo!' : 'Click the hand!'}`);

@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { offerFor, covered } from './rules.mjs';
 import { CHAPTERS, PAGES } from './public/guide.js';
 import { openSignals, leftovers } from './leftovers.mjs';
-import { writeReport, plainReport } from './report.mjs';
+import { writeReport, plainReport, cleanReport } from './report.mjs';
+import { cleanTodos, mergeTodos, todosRecord, handoverJob, MAX_NOTE } from './todos.mjs';
 import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
@@ -82,7 +83,7 @@ const clients = new Set();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // ---------- saved state ----------
-let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, looks: {}, worlds: [], themes: [], weather: true, rules: [], groups: [], folders: [], journal: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
+let state = { save: null, known: {}, knownLast: null, alerts: true, theme: DEFAULT_THEME, looks: {}, worlds: [], themes: [], weather: true, rules: [], groups: [], folders: [], journal: [], todos: [] };   // groups: [{id, name, color}] pals can be put in (pet.group is the id)   // rules: what "Always allow" saved (see rules.mjs)
 // folders: where new pals were sent, newest first, to pick again in the page
 const MAX_FOLDERS = 12;
 const cleanFolders = (list) => [...new Set((Array.isArray(list) ? list : []).filter((f) => typeof f === 'string' && path.isAbsolute(f) && f !== DEFAULT_CWD))].slice(0, MAX_FOLDERS);
@@ -170,6 +171,7 @@ function loadState() {
     state.themes = (Array.isArray(d.themes) ? d.themes : ['autumn', 'beach', 'night']).filter((x) => typeof x === 'string' && x.length <= 100).slice(0, 200);   // the ones you bought (whoever was here before they cost anything keeps the ones there were)
     state.groups = cleanGroups(d.groups);
     state.journal = cleanJournal(d.journal);
+    state.todos = cleanTodos(d.todos); report = savedReport(d.report);
     limits.load(d.limits);
     state.rules = Array.isArray(d.rules) ? [...new Set(d.rules.filter((r) => typeof r === 'string' && r.length < 200))].slice(0, 300) : [];
     if (d.known && typeof d.known === 'object') for (const [cwd, e] of Object.entries(d.known).slice(0, 20)) state.known[cwd] = cleanKnown(e);
@@ -206,7 +208,7 @@ function loadState() {
 }
 
 const serialize = () => JSON.stringify({
-  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal, limits: limits.saved(),
+  version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal, todos: state.todos, report: report?.phase === 'ready' ? report : null, limits: limits.saved(),
   pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, waiting: p.waiting, stoppedOn: p.stoppedOn, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
@@ -222,7 +224,8 @@ async function persistNow() {
     const tmp = `${STATE_FILE}.tmp`;
     await writeFile(tmp, serialize(), { mode: 0o600 });
     await rename(tmp, STATE_FILE);
-  } catch (e) { console.error('could not save pals:', e.message); }
+    return true;
+  } catch (e) { console.error('could not save pals:', e.message); return false; }
 }
 
 // ---------- helpers ----------
@@ -1169,7 +1172,8 @@ async function startScout(body) {
   if (!(await stat(folder).catch(() => null))?.isDirectory()) throw fail(400, `Folder not found: ${folder}`);
   const own = await readStandards();
   search?.stop();
-  const mine = search = { id: randomUUID().slice(0, 8), task, folder, phase: 'busy', steps: [] };
+  const items = (Array.isArray(body.items) ? body.items : []).filter((id) => state.todos.some((t) => t.id === id));   // from your to-do list: whoever you hire takes them over
+  const mine = search = { id: randomUUID().slice(0, 8), task, folder, phase: 'busy', steps: [], ...(items.length ? { items } : {}) };
   const start = () => { mine.stop = scout({ bin: CLAUDE_BIN, env: PAL_ENV, task, folder, standards: own }, {
     onStep: (step) => { if (search !== mine) return; mine.steps = [...mine.steps, step].slice(-8); tellSearch(); },
     onDone: (r) => {
@@ -1217,6 +1221,8 @@ function hire(body) {
   if (folder !== DEFAULT_CWD) setFolders([folder, ...state.folders]);
   if (group) tellGroups();
   if (squad) for (const a of team) for (const b of team) if (a !== b) a.friends.add(b.id);   // hiring them together is your OK that they message each other
+  for (const t of state.todos) if (open.items?.includes(t.id)) Object.assign(t, { palId: team[0].id, pal: team[0].name, cwd: folder, kept: true });
+  if (open.items) tellReport();
   endSearch();
   const members = team.map((p, i) => ({ ...crew[i], name: p.name }));
   team.forEach((pal, i) => {
@@ -1383,21 +1389,59 @@ function dayMaterial({ turns, live, carry }) {
   return parts.join('\n\n').slice(-30_000);
 }
 // The manager tells about the day (report.mjs writes it). One report at a time, in memory, so every open page shows the same one.
-let report = null;                                                              // { phase: 'busy' | 'ready' | 'empty', at, tasks, pals, plain, headline, needsYou, done, open, record }
-const showReport = () => { if (!report) return null; const { record, ...open } = report; return open; };
-const tellReport = () => emit({ type: 'report', report: showReport() });
+// What needs you and what is open is not in it: that is your to-do list (state.todos, see todos.mjs).
+let report = null;                                                              // { phase: 'busy' | 'ready' | 'empty', at, tasks, pals, plain, headline, done, paused, until, key }   key: a fingerprint of the record it was written from
+const showReport = () => { if (!report) return null; const { key, ...open } = report; return open; };
+// The last one is kept over a restart, so opening it again costs nothing
+function savedReport(d) {
+  const r = cleanReport(d);
+  return r && { headline: r.headline, done: r.done, paused: r.paused, phase: 'ready', at: Number(d.at) || 0, tasks: Number(d.tasks) || 0, pals: Number(d.pals) || 0, plain: d.plain === true, until: String(d.until ?? '').slice(0, 40), key: String(d.key ?? '') };
+}
+// pal: who it is about, if you can still open that one · was, folder: for what no pal of now is on
+const showTodos = () => state.todos.map(({ id, text, kind, note, done, palId, pal, cwd }) => ({ id, text, kind, note, done, ...(pets.has(palId) ? { pal: pets.get(palId).name } : { pal: '', was: pal, folder: cwd && shortDir(cwd) }) }));
+const tellReport = () => emit({ type: 'report', report: showReport(), todos: showTodos() });
+// You ticked an item, or wrote a note on it. The answer comes when it is on the disk. was: the note you started from, so a note from another page is never overwritten.
+async function changeTodo(body) {
+  const t = state.todos.find((x) => x.id === String(body.id));
+  if (!t) throw fail(404, 'That one is not on your list any more.');
+  if (typeof body.note === 'string') {
+    const note = body.note.trim();
+    if (note.length > MAX_NOTE) throw fail(400, `Too long: a note can be at most ${MAX_NOTE} characters.`);
+    if (typeof body.was === 'string' && body.was !== t.note && note !== t.note) throw fail(409, 'This note was changed on another page. Have a look, then save again.');
+    t.note = note;
+  }
+  if (typeof body.done === 'boolean') t.done = body.done ? t.done || Date.now() : 0;
+  t.kept = true; tellReport();
+  const saved = handedOver ? false : await (writing = writing.then(persistNow));
+  if (!saved) throw fail(500, 'I could not save that to the disk. Try again in a moment.');
+}
+// The job for the manager, for items that no pal is on. Only the text: you look at it, and start the search yourself.
+function handover(ids) {
+  const items = state.todos.filter((t) => Array.isArray(ids) && ids.includes(t.id) && !t.done && !pets.has(t.palId));
+  if (!items.length) throw fail(404, 'Those are not open any more.');
+  if (new Set(items.map((t) => t.cwd)).size > 1) throw fail(400, 'A pal works in one folder. Hand these over one folder at a time.');
+  const task = handoverJob(items, state.journal);
+  if (!task) throw fail(400, 'That is a lot at once. Pick fewer tasks.');
+  return { task, folder: items[0].cwd && shortDir(items[0].cwd), items: items.map((t) => t.id) };
+}
 function startReport() {
   if (report?.phase === 'busy') return;
-  const work = todaysWork(), record = dayMaterial(work);
-  if (record && report?.record === record && !report.plain) return tellReport(); // nothing happened since the last one: it still holds, and costs nothing
-  const mine = report = { phase: record ? 'busy' : 'empty', at: Date.now(), tasks: work.turns.length, pals: new Set([...work.turns, ...work.live].map((e) => e.pal)).size, until: limits.paused ? untilWhen() : '', record };
+  const work = todaysWork(), record = dayMaterial(work), key = createHash('sha1').update(record).digest('hex');   // (without your list: ticks and notes are no reason to write a new one)
+  if (record && report?.key === key && !report.plain) return tellReport(); // nothing happened since the last one: it still holds, and costs nothing
+  const mine = report = { phase: record ? 'busy' : 'empty', at: Date.now(), tasks: work.turns.length, pals: new Set([...work.turns, ...work.live].map((e) => e.pal)).size, until: limits.paused ? untilWhen() : '', key };
   tellReport();
   if (!record) return;
-  writeReport({ bin: CLAUDE_BIN, env: PAL_ENV, record }, (r) => {
+  const mylist = todosRecord(state.todos);
+  writeReport({ bin: CLAUDE_BIN, env: PAL_ENV, record: [record, mylist.text].filter(Boolean).join('\n\n'), ids: mylist.ids }, (r) => {
     const names = new Set([...pets.values()].filter((p) => !p.special).map((p) => p.name)), known = (items) => items.map((e) => ({ ...e, pal: names.has(e.pal) ? e.pal : '' }));   // (only pals you can still open)
     const plain = plainReport(work), told = r || plain;
     told.paused = [...told.paused, ...plain.paused.filter((e) => !told.paused.some((x) => x.pal === e.pal))];   // (nobody who was paused is left out)
-    Object.assign(mine, told, { phase: 'ready', plain: !r, needsYou: known(told.needsYou), done: known(told.done), open: known(told.open), paused: known(told.paused) });
+    const last = (test) => { const e = state.journal.findLast(test); return e && { id: e.palId, cwd: e.cwd, at: e.at }; };
+    state.todos = mergeTodos(state.todos, told, {                               // (state.todos as it is now: you may have ticked while it was written)
+      who: (name) => { const p = name && [...pets.values()].find((q) => !q.special && q.name === name); return p ? { id: p.id, cwd: p.cwd } : name ? last((e) => e.pal === name) : null; },
+      here: (id) => pets.has(id), worked: (id) => pets.get(id)?.lastActive ?? last((e) => e.palId === id)?.at ?? 0, newId: () => randomUUID().slice(0, 6), now: Date.now() });
+    Object.assign(mine, { headline: told.headline, phase: 'ready', plain: !r, done: known(told.done), paused: known(told.paused) });
+    persistSoon();
     tellReport();
   });
 }
@@ -1548,6 +1592,7 @@ function retirePet(id) {
   for (const b of pet.btw.values()) b.proc.kill('SIGTERM');
   pets.delete(id);
   emit({ type: 'retired', petId: id });
+  if (state.todos.some((t) => t.palId === id)) tellReport();                    // (its items on your list are for somebody else now)
   persistSoon();
 }
 
@@ -1660,7 +1705,7 @@ async function handOver() {
 
 const NOT_HERE = 'You can only do this on the laptop itself.';
 const helloEvent = (phone) => ({
-  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(), limits: limits.info(),
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), todos: showTodos(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(), limits: limits.info(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, resting: p.waiting.length, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1715,12 +1760,14 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
       else if (url.pathname === '/api/manager/report') startReport();
+      else if (url.pathname === '/api/manager/todo') await changeTodo(body);
+      else if (url.pathname === '/api/manager/handover') out = handover(body.ids);
       else if (url.pathname === '/api/manager/hire') out = hire(body);
       else if (url.pathname === '/api/manager/standards') out = await standards(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
-      else if (url.pathname === '/api/leftovers') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = { left: leftovers(pal, report) }; }
+      else if (url.pathname === '/api/leftovers') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = { left: leftovers(pal, report, state.todos) }; }
       else if (url.pathname === '/api/retire') retirePet(body.petId);
       else if (url.pathname === '/api/read') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); markRead(pal); }
       else if (url.pathname === '/api/phone/switch') await (body.on === true ? phoneSetup.on() : phoneSetup.off());
