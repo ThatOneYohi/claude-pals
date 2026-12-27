@@ -137,7 +137,7 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
 
   const send = (body) => api('/api/manager/todo', body);                       // (what changed comes back to every page as an event)
   const act = {
-    pal: (name) => { show(false); pal(name); },
+    pal: (name, t) => { const note = t && (my.drafts.get(t.id)?.text ?? t.note).trim(); show(false); pal(name, note); },
     again: () => askReport(),
     tick: (t, box) => send({ id: t.id, done: box.checked }).catch((e) => { toast(e.message); redraw(); }),
     edit: (t) => { my.drafts.set(t.id, { text: t.note, was: t.note }); redraw(`text ${t.id}`); },

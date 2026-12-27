@@ -1258,7 +1258,14 @@ const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' &
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
   cheer: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '🎉'); },   // you ticked the last item of your list
-  pal: (name) => { const p = [...pets.values()].find((q) => !q.kid && q.name === name); if (p) { select(p); setMode('continue'); openLog(); } else toast(`${name} is not here any more`); },   // from the report to who it is about
+  pal: (name, note) => {                                                       // from the report to who it is about. Your note on the item comes along into the message box, below what you typed there already
+    const p = [...pets.values()].find((q) => !q.kid && q.name === name), box = $('prompt');
+    if (!p) return toast(`${name} is not here any more`);
+    select(p); setMode('continue'); openLog();
+    if (!note) return;
+    if (!box.value.includes(note)) { box.value = [box.value.trimEnd(), note].filter(Boolean).join('\n\n'); box.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (!small.matches) box.focus({ preventScroll: true });                    // (on a phone the keyboard would cover the Log)
+  },
   // its wheel is a fan: around the hand in the corner, or under its button in a small window
   fan: (from, items, closed) => {
     const hand = from.id === 'manager';

@@ -20,7 +20,7 @@ export function toHand(todos, picked) {
 function item(t, my, act) {
   const d = my.drafts.get(t.id), box = keyed(el('input', { type: 'checkbox', checked: !!t.done, onchange: () => act.tick(t, box) }), `tick ${t.id}`);
   const li = el('li', { className: `todo${t.done ? ' ticked' : ''}${my.fresh.has(t.id) ? ' fresh' : ''}` }, el('label', {}, box, el('i', { className: 'tickbox' }), el('span', { textContent: t.text })));
-  const more = el('div', { className: 'todo-more' }, t.pal ? keyed(btn('chip', t.pal, () => act.pal(t.pal), { title: `Read the Log of ${t.pal}` }), `pal ${t.id}`) : t.was && el('small', { textContent: `👋 ${t.was} left` }),
+  const more = el('div', { className: 'todo-more' }, t.pal ? keyed(btn('chip', t.pal, () => act.pal(t.pal, t), { title: t.note ? `Read the Log of ${t.pal}, with your note in the message box` : `Read the Log of ${t.pal}` }), `pal ${t.id}`) : t.was && el('small', { textContent: `👋 ${t.was} left` }),
     !d && !t.note && keyed(btn('chip', '📝 Note', () => act.edit(t), { ariaLabel: `Add a note to: ${t.text}` }), `note ${t.id}`),
     loose(t) && keyed(btn(`chip${my.picked.has(t.id) ? ' on' : ''}`, my.picked.has(t.id) ? '✓ Hand over' : '👉 Hand over', () => act.pick(t), { ariaPressed: String(my.picked.has(t.id)), title: 'No pal is on this one. Pick it to find a pal for it', ariaLabel: `Hand over: ${t.text}` }), `pick ${t.id}`));
   if (d) {
