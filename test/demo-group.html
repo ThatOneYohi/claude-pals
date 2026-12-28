@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Demo: a leader for a group</title>
+<title>Demo: a group that reports</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>/*CSS*/</style>
 <style>
@@ -24,7 +24,8 @@ body { background: linear-gradient(var(--sky-top), var(--sky-mid) 45%, var(--sky
 .gtag.new::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; background: var(--accent); }
 .pet-wrap { width: 190px; padding-top: 0; border: 0; background: none; }
 .pet-wrap > .label { height: 60px; }
-.crown { margin-right: 4px; }
+.logline { background: var(--msg); border-radius: 14px; padding: 7px 11px; font-size: 14px; line-height: 1.35; } .logline.you { background: var(--msg-you); align-self: flex-end; } .logline small { display: block; color: var(--text-dim); }
+.wheel { z-index: 50; }
 .say { position: absolute; z-index: 4; left: 50%; bottom: calc(100% - 34px); translate: -50% 0; width: max-content; max-width: 200px; background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 6px 11px; font-size: 13px; font-weight: 500; line-height: 1.3; animation: pop .35s both; }
 .planefx { position: fixed; z-index: 30; font-size: 30px; pointer-events: none; }
 .managerpanel { width: 440px; bottom: var(--dock-top); max-height: calc(100dvh - var(--dock-top) - 74px); z-index: 20; }
@@ -60,7 +61,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); 
   .pet-wrap { width: 31%; } .name { font-size: 14px; padding: 1px 8px; } .status { font-size: 11px; padding: 2px 6px; } .say { max-width: 116px; font-size: 12px; padding: 5px 8px; bottom: calc(100% - 14px); }
   .managerpanel { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: calc(100dvh - 144px); z-index: 45; }
   .managerpanel .chip, .managerpanel .x, .acts .go { min-height: 44px; min-width: 44px; }
-  .gtag { min-height: 44px; top: -14px; } .dock-top { flex-wrap: nowrap; } #to { white-space: nowrap; } #cmd span { display: none; } .dock { bottom: 8px; } .dock .chip { min-height: 44px; } #prompt { font-size: 16px; }
+  .gtag { min-height: 44px; top: -14px; } .dock-top { flex-wrap: nowrap; } #toPal, #toAll { white-space: nowrap; } #cmd span { display: none; } .dock { bottom: 8px; } .dock .chip { min-height: 44px; } #prompt { font-size: 16px; }
   .acts small { flex-basis: 100%; } #toast { top: 136px; width: max-content; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
@@ -70,8 +71,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); 
 <div class="scene yardw" aria-hidden="true"><!--SCENE--></div>
 
 <div class="top">
-  <div class="box"><span>Demo</span><div class="seg" role="group" aria-label="How the leader gets the news"><button id="wayAll" type="button">Ask everyone</button><button id="waySmart" type="button">Ask who has news</button></div></div>
-  <div class="box"><button class="chip" id="again" type="button">↺ Start over</button><button class="chip" id="phone" type="button">📱 Phone view</button></div>
+  <div class="box"><span>Demo</span><button class="chip" id="again" type="button">↺ Start over</button><button class="chip" id="phone" type="button">📱 Phone view</button></div>
   <div class="box meter" role="status"><span id="meter"></span></div>
 </div>
 
@@ -79,98 +79,116 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); 
 <section class="panel managerpanel" id="panel" aria-label="The group" hidden></section>
 
 <footer class="dock">
-  <div class="dock-top"><div class="seg"><button class="on" type="button" id="to"></button></div><button class="chip" id="cmd" type="button"><b>/update</b><span> what is everyone doing?</span></button></div>
+  <div class="dock-top"><div class="seg"><button type="button" id="toPal"></button><button type="button" id="toAll"></button></div><button class="chip" id="cmd" type="button"><b>/update</b><span> what is everyone doing?</span></button></div>
   <form class="row" id="form" autocomplete="off"><textarea id="prompt" rows="1" aria-label="Message" placeholder="Type /update"></textarea><button class="go" type="submit">Go!</button></form>
 </footer>
+<div class="wheel" id="wheel" role="menu" hidden></div>
 <div id="toast" role="status" hidden></div>
 
 <script>
 /*LOOKS*/
+/*WHEEL*/
 const $ = (id) => document.getElementById(id), GROUP = 'Booking product', quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const NAMES = { pip: 'Pip', mo: 'Mo', zed: 'Zed' }, IDS = Object.keys(NAMES), JOBS = { pip: 'Booking form', mo: 'Calendar', zed: 'Confirmation e-mails' };
 const PER_WAKE = 214;   // thousand tokens: the median size of a conversation in this project
 
-let run = 0, way = 'smart', s, dom = {};
-const fresh = () => ({ leader: null, phase: 'none', open: false, auto: true, steps: [], report: null, news: 0, woken: 0, small: 0,
-  pals: { pip: 'working', mo: 'done', zed: 'stuck' }, asked: { pip: true, mo: false, zed: false }, answer: '', approved: false, passed: false, passing: false });
+let run = 0, s, dom = {}, wheel;
+const fresh = () => ({ phase: 'none', open: false, view: '', to: 'all', pal: 'pip', auto: true, steps: [], report: null, news: 0, woken: 0, passing: false, answer: '', approved: false,
+  pals: { pip: 'working', mo: 'done', zed: 'stuck' }, job: { pip: 0, mo: 0, zed: 0 },
+  log: { pip: [['you', 'Make the booking form'], ['pet', 'I am building it. May customers cancel a booking themselves?']], mo: [['you', 'Make the calendar'], ['pet', 'The calendar is finished. It blocks double bookings.']], zed: [['you', 'Write the e-mails customers get'], ['pet', 'I stopped halfway: I need the calendar from Mo first.']] } });
 const wait = (ms) => { const mine = run; return new Promise((ok) => setTimeout(() => mine === run && ok(), quick ? ms / 3 : ms)); };   // ("Start over" drops everything that was still going on)
 
 const DOING = {
   pip: () => (s.pals.pip === 'done' ? 'Finished the booking form, and tried it together with the rest.' : s.answer ? `Building the form, where customers ${s.answer === 'Yes' ? 'can' : 'can not'} cancel.` : 'Building the booking form.'),
   mo: () => 'Finished the calendar. It blocks double bookings.',
-  zed: () => ({ stuck: 'Stopped halfway: the e-mails need the calendar from Mo.', working: 'Putting the booked time in the e-mails.', done: 'Finished the e-mails customers get after booking.' })[s.pals.zed],
+  zed: () => ({ stuck: 'Stopped halfway: the e-mails need the calendar from Mo.', done: 'Finished the e-mails customers get after booking.' })[s.pals.zed] || 'Putting the booked time in the e-mails.',
 };
 const NEXT = {
   pip: () => (s.pals.pip === 'done' ? (s.approved ? 'Nothing, all done.' : 'Waits for your OK.') : s.answer ? 'Try a whole booking.' : 'Needs your answer, then tries a whole booking.'),
   mo: () => 'Nothing. Free for new work.',
-  zed: () => ({ stuck: 'Go on with what Mo made.', working: 'Send a test e-mail.', done: 'Nothing. Free for new work.' })[s.pals.zed],
+  zed: () => ({ stuck: 'Go on with what Mo made.', done: 'Nothing. Free for new work.' })[s.pals.zed] || 'Send a test e-mail.',
 };
 const allDone = () => IDS.every((id) => s.pals[id] === 'done');
 function writeReport() {
-  s.small++; s.news = 0;
-  s.report = { at: new Date(), headline: s.approved ? 'The booking product is finished.' : allDone() ? 'Customers can book and get an e-mail. It only waits for your OK.' : s.pals.zed === 'stuck' ? 'The calendar works. The form waits for an answer from you.' : 'The calendar works, and the form and the e-mails are on their way.',
-    pals: IDS.map((id) => ({ id, doing: DOING[id](), next: NEXT[id]() })) };
+  s.news = 0;
+  s.report = { at: new Date(), headline: s.approved ? 'The booking product is finished.' : allDone() ? 'Customers can book and get an e-mail. It only waits for your OK.' : !s.answer ? 'The calendar works. The form waits for an answer from you.' : 'The calendar works, and the rest is on its way.',
+    pals: IDS.map((id) => ({ id, doing: s.pals[id] === 'stopped' ? `You stopped it. It was busy with: ${JOBS[id].toLowerCase()}.` : DOING[id](), next: s.pals[id] === 'stopped' ? 'Goes on when you write to it.' : NEXT[id]() })) };
 }
 
 // ---------- the yard ----------
-const STATUS = { working: 'Working…', done: 'Done', stuck: 'Waiting for Mo' }, ACTION = { working: 'edit', done: 'idle', stuck: 'wait' };
+const STATUS = { working: 'Working…', done: 'Done', stuck: 'Waiting for Mo', stopped: 'Stopped' }, ACTION = { working: 'edit', done: 'idle', stuck: 'wait', stopped: 'idle' };
 function petEl(id, action = 'idle') { const L = LOOKS[id], p = el('div', { className: 'pet', innerHTML: L.svg }); Object.assign(p.dataset, { action, mood: 'ok', hat: 'none', outfit: L.outfit, species: L.species }); for (const [k, v] of Object.entries(L.vars)) p.style.setProperty(k, v); return p; }
 function buildYard() {
   for (const n of document.querySelectorAll('.pet-wrap')) n.remove();
-  for (const id of IDS) { const pet = petEl(id), name = el('span', { className: 'name' }), status = el('span', { className: 'status' }), wrap = el('div', { className: 'pet-wrap' }, pet, el('div', { className: 'label' }, name, el('br'), status)); wrap.onclick = () => openPanel(true); $('pals').append(wrap); dom[id] = { wrap, pet, name, status }; }
+  for (const id of IDS) {
+    const pet = petEl(id), name = el('span', { className: 'name', textContent: NAMES[id] }), status = el('span', { className: 'status' }), wrap = el('div', { className: 'pet-wrap', tabIndex: 0, ariaLabel: NAMES[id] }, pet, el('div', { className: 'label' }, name, el('br'), status));
+    wrap.setAttribute('role', 'button'); wrap.onclick = () => openWheel(id); wrap.onkeydown = (e) => { if (e.target === wrap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openWheel(id); } };
+    $('pals').append(wrap); dom[id] = { wrap, pet, status };
+  }
 }
-function say(id, text, ms = 2600) { dom[id].bubble?.remove(); const b = dom[id].bubble = el('div', { className: 'say', textContent: text }); dom[id].wrap.append(b); wait(ms).then(() => b.remove()); }
-async function fly(from, to, icon = '✈️') {
-  const at = (id) => { const r = dom[id].wrap.getBoundingClientRect(); return [r.left + r.width / 2 - 15, r.top + r.height * .25]; }, [x, y] = at(from), [a, b] = at(to), n = el('div', { className: 'planefx', textContent: icon }); document.body.append(n);
-  n.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${(x + a) / 2}px, ${Math.min(y, b) - 70}px)` }, { transform: `translate(${a}px, ${b}px)` }], { duration: quick ? 1 : 800, fill: 'both', easing: 'ease-in-out' });
-  n.style.left = n.style.top = '0'; setTimeout(() => n.remove(), 850); await wait(850);
+function say(id, text, ms = 2600) { s.log[id].push(['pet', text]); dom[id].bubble?.remove(); const b = dom[id].bubble = el('div', { className: 'say', textContent: text }); dom[id].wrap.append(b); wait(ms).then(() => b.remove()); }
+async function fly(from, to, icon = '✈️') {                                     // from the sign of the group ('group') or a pal, to one of those
+  const at = (id) => { const r = (dom[id]?.wrap || $('gtag')).getBoundingClientRect(); return [r.left + r.width / 2 - 15, r.top + (dom[id] ? r.height * .25 : 0)]; }, [x, y] = at(from), [a, b] = at(to), n = el('div', { className: 'planefx', textContent: icon }); document.body.append(n);
+  n.style.left = n.style.top = '0'; n.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${(x + a) / 2}px, ${Math.min(y, b) - 50}px)` }, { transform: `translate(${a}px, ${b}px)` }], { duration: quick ? 1 : 800, fill: 'both', easing: 'ease-in-out' });
+  setTimeout(() => n.remove(), 850); await wait(850);
+}
+async function work(id, ms, done) {                                             // works for a while, unless you stop it
+  const job = ++s.job[id]; s.pals[id] = 'working'; draw(); await wait(ms);
+  if (s.job[id] !== job) return;
+  s.pals[id] = 'done'; s.news++; say(id, done); cheer(id); draw();
 }
 
-// ---------- what the leader does ----------
-const step = (text) => { s.steps.push(text); draw(); };
-async function lead(id) {
-  const first = !s.leader; s.leader = id;
-  if (!first) { s.phase = 'ready'; draw(); toast(`${NAMES[id]} leads now. The plan and the report stayed, and nobody was woken.`); return; }
-  s.phase = 'busy'; s.steps = [`👑 ${NAMES[id]} leads the group`]; draw(); await wait(900);
-  step('📚 Reading what the three of them already told you'); await wait(1300); step('📝 Writing it up'); await wait(1300);
-  writeReport(); s.phase = 'ready'; draw();
+// ---------- what you can do with a pal: the wheel of the app ----------
+const same = (what) => () => toast(`${what} works like it does today, so it is not in this demo.`);
+function openWheel(id) {
+  const small = innerWidth <= 700, r = small ? 112 : 138, name = NAMES[id]; s.pal = id; draw();
+  const items = () => [
+    { icon: '💬', label: 'Chat', act: 'chat', run: () => { s.to = 'pal'; s.open = false; draw(); $('prompt').focus(); } },
+    { icon: '📜', label: 'Log', act: 'log', run: () => { s.view = id; s.open = true; draw(); } },
+    { icon: '💭', label: 'Side question', act: 'btw', run: same('Side question') },
+    { icon: '✋', label: 'Stop', act: 'stop', off: s.pals[id] === 'working' ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => { s.job[id]++; s.pals[id] = 'stopped'; draw(); toast(`${name} stopped. Write to it to let it go on.`); } },
+    { icon: '🪪', label: 'Card', act: 'card', run: same('Card') }, { icon: '🗂️', label: 'Group', act: 'group', run: same('Group') },
+    { icon: '😴', label: 'Sleep', act: 'sleep', off: s.pals[id] === 'working' ? `${name} is busy. Stop it first, or let it finish.` : '', run: same('Sleep') }, { icon: '🎈', label: 'Fun & more', act: 'more', run: same('Fun & more') }];
+  wheel.open({ owner: id, label: `What to do with ${name}`, angles: RING, radius: r, items, from: () => dom[id].wrap, letter: () => $('prompt').focus(), hub: { label: `${name}: close`, run: () => wheel.close(true), face: () => petEl(id) },
+    at: () => { const b = dom[id].pet.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, m = r + 42, X = Math.max(m, Math.min(innerWidth - m, x)), Y = Math.max(m, Math.min(innerHeight - m, y)); return { x: X, y: Y, away: Math.hypot(X - x, Y - y) > 30 }; } });
 }
-async function update() {
-  if (!s.leader) { openPanel(true); toast('Choose a leader first.'); return; }
-  if (s.phase === 'busy' || s.passing) return toast('One moment, the leader is on it.');
-  openPanel(true); s.phase = 'busy'; s.steps = []; draw(); await wait(300);
-  const others = IDS.filter((id) => id !== s.leader), ask = way === 'all' ? IDS : IDS.filter((id) => s.pals[id] === 'working');
-  for (const id of IDS) if (!ask.includes(id)) step(s.pals[id] === 'stuck' ? `💤 ${NAMES[id]} is waiting, and said for what. No need to ask` : `💤 ${NAMES[id]} is finished, and that answer is saved. No need to ask`);
-  if (ask.length) {
-    for (const id of ask) if (id !== s.leader) { step(`✈️ Asking ${NAMES[id]}`); fly(s.leader, id); await wait(500); }
-    await wait(900);
-    for (const id of ask) { s.woken++; say(id, DOING[id]()); step(`💬 ${NAMES[id]} answered`); if (id !== s.leader) fly(id, s.leader, '💌'); await wait(1100); }
-  }
-  if (way === 'all' && !ask.includes(s.leader)) s.woken++;
-  step(way === 'all' ? `📝 ${NAMES[s.leader]} writes it up` : '📝 A small, cheap Claude writes it up'); await wait(1300);
-  writeReport(); if (way === 'all') s.small--;
-  s.phase = 'ready'; draw(); $('panel').scrollTop = 0;
+
+// ---------- what the group does ----------
+const step = (text) => { s.steps.push(text); draw(); };
+async function openGroup() {                                                    // the first time it writes a report from what is saved; after that it only shows the last one
+  s.view = ''; s.open = true; if (s.phase !== 'none') return draw();
+  s.phase = 'busy'; s.steps = ['📚 Reading what the three of them already told you']; draw(); await wait(1500);
+  step('📝 A small, cheap Claude writes it up'); await wait(1500); writeReport(); s.phase = 'ready'; draw();
+}
+async function update(everyone = false) {
+  if (s.phase === 'busy' || s.passing) return toast('One moment, the group is on it.');
+  s.view = ''; s.open = true; s.phase = 'busy'; s.steps = []; draw(); await wait(300);
+  const ask = IDS.filter((id) => everyone || s.pals[id] === 'working');
+  for (const id of IDS) if (!ask.includes(id)) { step(s.pals[id] === 'stuck' ? `💤 ${NAMES[id]} is waiting, and said for what. No need to ask` : s.pals[id] === 'stopped' ? `💤 You stopped ${NAMES[id]}. No need to ask` : `💤 ${NAMES[id]} is finished, and that answer is saved. No need to ask`); await wait(350); }
+  for (const id of ask) { step(`✈️ Asking ${NAMES[id]}`); fly('group', id); await wait(400); }
+  if (ask.length) await wait(700);
+  for (const id of ask) { s.woken++; say(id, DOING[id]()); step(`💬 ${NAMES[id]} answered`); fly(id, 'group', '💌'); await wait(1000); }
+  step('📝 A small, cheap Claude writes it up'); await wait(1300);
+  writeReport(); s.phase = 'ready'; draw(); $('panel').scrollTop = 0;
   if (s.auto && canPass()) { await wait(1200); passOn(); }
 }
 const canPass = () => s.pals.mo === 'done' && s.pals.zed === 'stuck' && !s.passing;
 async function passOn() {
   if (!canPass()) return;
-  s.passing = true; draw();
-  if (way === 'all') {
-    if (s.leader !== 'mo') { say(s.leader, 'Mo, can you tell Zed how the calendar works?'); await fly(s.leader, 'mo'); }
-    s.woken++; draw(); await wait(700);
-  }
-  say('mo', 'Zed, the calendar is ready. This is how to use it.'); await fly('mo', 'zed'); s.woken++;
-  s.passing = false; s.passed = true; s.pals.zed = 'working'; say('zed', 'Got it, I can go on!'); draw(); toast('🤝 Zed got what Mo made, and went on by itself.');
-  await wait(9000); s.pals.zed = 'done'; s.news++; say('zed', 'The e-mails are ready!'); cheer('zed'); draw();
+  s.passing = true; draw(); await fly('mo', 'group', '📦'); await fly('group', 'zed', '📦');   // Mo's answer is saved, so Mo is not woken
+  s.passing = false; s.woken++; s.log.zed.push(['mail', 'From the group: Mo finished the calendar. This is what Mo said about it…']); say('zed', 'Got it, I can go on!'); toast('🤝 Zed got what Mo made, and went on by itself.');
+  work('zed', 9000, 'The e-mails are ready!');
 }
-async function answer(text) {
-  s.answer = text; s.woken++; say('pip', `Thanks! "${text}" it is.`); draw();
-  await wait(7000); s.pals.pip = 'done'; s.news++; say('pip', 'The booking form is ready!'); cheer('pip'); draw();
-}
-function approve() { s.approved = true; writeReport(); s.small--; IDS.forEach(cheer); draw(); }
+function answer(text) { s.answer = text; s.woken++; s.log.pip.push(['you', text]); say('pip', `Thanks! "${text}" it is.`); work('pip', 7000, 'The booking form is ready!'); }
+function approve() { s.approved = true; writeReport(); IDS.forEach(cheer); draw(); }
 async function cheer(id) { dom[id].pet.dataset.action = 'cheer'; dom[id].cheer = true; await wait(2600); dom[id].cheer = false; draw(); }
+function chat(id, text) {
+  if (id === 'pip' && !s.answer) return answer(/\bno(t|pe)?\b/i.test(text) ? 'No' : 'Yes');
+  s.log[id].push(['you', text]); s.woken++;
+  if (s.pals[id] === 'stopped') { say(id, 'I go on!'); work(id, 6000, id === 'pip' ? 'The booking form is ready!' : 'The e-mails are ready!'); }
+  else { say(id, 'Got it! (This is only a demo.)'); draw(); }
+}
 
 // ---------- the panel ----------
 const face = (id) => el('div', { className: 'face' }, petEl(id));
@@ -182,27 +200,25 @@ function needs() {
   return list;
 }
 function flow() {
-  const li = (mark, text, btn) => el('li', {}, el('b', { textContent: mark }), el('span', { textContent: text }), btn);
-  const p = s.pals;
+  const li = (mark, text, btn) => el('li', {}, el('b', { textContent: mark }), el('span', { textContent: text }), btn), p = s.pals;
   return el('ul', { className: 'flow' }, li('✅', 'Mo made the calendar'),
-    li(p.zed === 'done' ? '✅' : p.zed === 'working' || s.passing ? '⏳' : '✋', p.zed === 'done' ? 'Zed made the e-mails' : p.zed === 'working' ? 'Zed makes the e-mails with it' : s.passing ? 'Mo is telling Zed about it' : 'Zed can go on: Mo is finished', canPass() && chip('🤝 Pass it on', passOn)),
-    li(p.pip === 'done' ? '✅' : s.answer ? '⏳' : '🙋', p.pip === 'done' ? 'Pip made the form and tried a whole booking' : s.answer ? 'Pip finishes the form and tries a whole booking' : 'Pip finishes the form after your answer'),
+    p.zed === 'stopped' ? li('✋', 'Zed makes the e-mails: you stopped it') : li(p.zed === 'done' ? '✅' : p.zed === 'working' || s.passing ? '⏳' : '✋', p.zed === 'done' ? 'Zed made the e-mails' : p.zed === 'working' ? 'Zed makes the e-mails with it' : s.passing ? 'Zed gets what Mo made' : 'Zed can go on: Mo is finished', canPass() && chip('🤝 Pass it on', passOn)),
+    p.pip === 'stopped' ? li('✋', 'Pip makes the form: you stopped it') : li(p.pip === 'done' ? '✅' : s.answer ? '⏳' : '🙋', p.pip === 'done' ? 'Pip made the form and tried a whole booking' : s.answer ? 'Pip finishes the form and tries a whole booking' : 'Pip finishes the form after your answer'),
     li(s.approved ? '✅' : '○', s.approved ? 'You said it is good' : 'You try it and say if it is good'));
 }
-const LIVE = { working: (id) => (id === 'pip' && !s.answer ? '🙋 Pip has a question' : `🟢 ${NAMES[id]} works`), done: (id) => `💤 ${NAMES[id]} is free`, stuck: (id) => `✋ ${NAMES[id]} waits for Mo` };
+const LIVE = { working: (id) => (id === 'pip' && !s.answer ? '🙋 Pip has a question' : `🟢 ${NAMES[id]} works`), done: (id) => `💤 ${NAMES[id]} is free`, stuck: (id) => `⏳ ${NAMES[id]} waits for Mo`, stopped: (id) => `✋ ${NAMES[id]} stopped` };
 function draw() {
-  for (const id of IDS) { const d = dom[id], st = s.pals[id]; d.name.textContent = `${s.leader === id ? '👑 ' : ''}${NAMES[id]}`; d.status.textContent = STATUS[st]; if (!d.cheer) d.pet.dataset.action = ACTION[st]; }
-  $('gtag').textContent = `${s.leader ? '👑 ' : ''}${GROUP}`; $('gtag').classList.toggle('new', s.news > 0);
-  $('to').textContent = s.leader ? `👑 ${NAMES[s.leader]}, leader` : GROUP;
+  for (const id of IDS) { const d = dom[id], st = s.pals[id]; d.status.textContent = STATUS[st]; if (!d.cheer) d.pet.dataset.action = ACTION[st]; d.wrap.classList.toggle('selected', s.to === 'pal' && s.pal === id); }
+  $('gtag').textContent = GROUP; $('gtag').classList.toggle('new', s.news > 0); $('gtag').title = `What is going on in ${GROUP}?`;
+  const pal = s.to === 'pal'; $('toPal').textContent = `Ask ${NAMES[s.pal]}`; $('toAll').textContent = `📣 ${GROUP}`; $('toPal').classList.toggle('on', pal); $('toAll').classList.toggle('on', !pal);
+  $('prompt').placeholder = pal ? `Tell ${NAMES[s.pal]} something…` : 'Type /update';
   $('meter').replaceChildren(`⏰ ${s.woken} pal${s.woken === 1 ? '' : 's'} woken `, el('small', { textContent: s.woken ? `about ${s.woken * PER_WAKE}k tokens read` : 'nearly free so far' }));
-  for (const [id, w] of [['wayAll', 'all'], ['waySmart', 'smart']]) { $(id).classList.toggle('on', way === w); $(id).ariaPressed = String(way === w); }
+  wheel.refresh();
   document.body.classList.toggle('open', s.open); const P = $('panel'), top = P.scrollTop; P.hidden = !s.open; if (!s.open) return;
-  const head = el('div', { className: 'mg-head' }, el('h3', { textContent: s.phase === 'pick' ? '👑 Who leads the group?' : `🗂️ ${GROUP}` }), s.leader && s.phase !== 'pick' && chip(`👑 ${NAMES[s.leader]}`, () => { if (s.phase !== 'busy') { s.phase = 'pick'; draw(); } }, { title: 'Choose another leader' }), el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close', onclick: () => openPanel(false) }));
-  const parts = [head];
-  if (!s.leader || s.phase === 'pick') {
-    parts.push(el('p', { textContent: s.leader ? 'The plan and the report stay with the group.' : 'You get a report right away, also about what they did before. Nobody is interrupted.' }),
-      el('div', { className: 'pick' }, ...IDS.map((id) => el('button', { type: 'button', onclick: () => (id === s.leader ? (s.phase = 'ready', draw()) : lead(id)) }, face(id), el('span', {}, el('b', { textContent: `${NAMES[id]}${id === s.leader ? ' leads now' : ''}` }), el('small', { textContent: JOBS[id] }))))));
-  } else if (s.phase === 'busy') parts.push(el('ul', { className: 'mg-steps', role: 'status' }, ...s.steps.map((t) => el('li', { textContent: t }))));
+  const close = el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close', onclick: () => { s.open = false; draw(); } });
+  const parts = [el('div', { className: 'mg-head' }, el('h3', { textContent: s.view ? `📜 ${NAMES[s.view]}` : `🗂️ ${GROUP}` }), close)];
+  if (s.view) parts.push(...s.log[s.view].map(([who, text]) => el('div', { className: `logline ${who}` }, who === 'mail' && el('small', { textContent: '🤝 Passed on' }), text)), chip(`🗂️ ${GROUP}`, openGroup));
+  else if (s.phase === 'busy') parts.push(el('ul', { className: 'mg-steps', role: 'status' }, ...s.steps.map((t) => el('li', { textContent: t }))));
   else {
     const n = needs(), r = s.report, sec = (cls, title, ...k) => el('section', { className: `mg-part ${cls}` }, el('h4', { textContent: title }), ...k);
     parts.push(el('div', { className: 'live' }, ...IDS.map((id) => el('span', { textContent: LIVE[s.pals[id]](id) }))), el('p', { className: 'mg-headline', textContent: s.approved ? '🎉 ' + r.headline : r.headline }),
@@ -210,21 +226,25 @@ function draw() {
       sec('', '➡️ Flow of work', flow()),
       sec('', '🐾 Who does what', ...r.pals.map((p) => el('div', { className: 'who' }, face(p.id), el('div', {}, el('b', { textContent: NAMES[p.id] }), el('p', { textContent: p.doing }), el('p', {}, el('em', { textContent: 'Next: ' }), p.next))))),
       el('label', { className: 'auto' }, el('input', { type: 'checkbox', checked: s.auto, onchange: (e) => { s.auto = e.target.checked; } }), el('span', {}, el('b', { textContent: '🤝 Pass on finished work' }), el('small', { textContent: 'After an update, whoever waits for a finished pal gets the result.' }))),
-      el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', textContent: '🔄 Update', onclick: update }), el('small', { textContent: `Report from ${r.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${s.news ? ` · ${s.news} task${s.news > 1 ? 's' : ''} finished since` : ' · nothing finished since'}` })));
+      el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', textContent: '🔄 Update', onclick: () => update() }), chip('Ask everyone', () => update(true), { title: 'Also asks the pals that are finished. That costs more' }), el('small', { textContent: `Report from ${r.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${s.news ? ` · ${s.news} task${s.news > 1 ? 's' : ''} finished since` : ' · nothing finished since'}` })));
   }
   P.replaceChildren(...parts); P.scrollTop = top;
 }
-function openPanel(on) { s.open = on; if (s.phase === 'pick' && s.leader) s.phase = 'ready'; draw(); }
 let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 4200); }
-function start() { run++; document.querySelectorAll('.planefx').forEach((n) => n.remove()); $('toast').hidden = true; s = fresh(); buildYard(); draw(); }
+function start() { run++; wheel.close(); document.querySelectorAll('.planefx').forEach((n) => n.remove()); $('toast').hidden = true; s = fresh(); buildYard(); draw(); }
 
-$('gtag').onclick = () => openPanel(!s.open);
-$('wayAll').onclick = () => { way = 'all'; start(); toast('Your idea: every pal is asked, and the leader writes the report. Started over.'); };
-$('waySmart').onclick = () => { way = 'smart'; start(); toast('My change: only working pals are asked, the rest is known already. Started over.'); };
+wheel = setupWheel({ toast });
+$('gtag').onclick = () => { if (s.open && !s.view) { s.open = false; draw(); } else openGroup(); };
+$('toPal').onclick = () => { s.to = 'pal'; draw(); $('prompt').focus(); };
+$('toAll').onclick = () => { s.to = 'all'; draw(); $('prompt').focus(); };
 $('again').onclick = start;
-$('cmd').onclick = () => { $('prompt').value = '/update'; $('prompt').focus(); };
+$('cmd').onclick = () => { s.to = 'all'; draw(); $('prompt').value = '/update'; $('prompt').focus(); };
 $('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } };
-$('form').onsubmit = (e) => { e.preventDefault(); const t = $('prompt').value.trim(); if (!t) return; if (!/^\/update$/i.test(t)) return toast('This demo only knows /update.'); $('prompt').value = ''; $('prompt').blur(); update(); };
+$('form').onsubmit = (e) => {
+  e.preventDefault(); const t = $('prompt').value.trim(); if (!t) return;
+  if (/^\/update$/i.test(t)) update(); else if (s.to === 'pal') chat(s.pal, t); else return toast('A message to all three works like it does today. Here, try /update.');
+  $('prompt').value = ''; $('prompt').blur();
+};
 $('phone').onclick = () => { const b = el('div', { className: 'phonebox' }, el('iframe', { src: location.href.split('#')[0] + '#phone', title: 'The demo on a phone' }), el('button', { type: 'button', className: 'go', textContent: '✕ Close', onclick: () => b.remove() })); document.body.append(b); };
 const art = () => { $('art').innerHTML = innerWidth <= 700 ? `<svg viewBox="0 0 372 290" width="100%" height="290" preserveAspectRatio="none">${PLACES.small}</svg>` : `<svg width="720" height="390">${PLACES.wide}</svg>`; };
 addEventListener('resize', art); art(); start();
