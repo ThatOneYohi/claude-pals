@@ -32,6 +32,7 @@ body { background: linear-gradient(var(--sky-top), var(--sky-mid) 45%, var(--sky
 .mg-head h3 { font-size: 18px; }
 .live { display: flex; flex-wrap: wrap; gap: 6px; } .live span { background: var(--chip); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .need { display: flex; flex-direction: column; gap: 7px; } .need + .need { border-top: 2px dashed var(--line); padding-top: 8px; margin-top: 8px; } .need div { display: flex; flex-wrap: wrap; gap: 6px; }
+.need textarea { background: var(--panel); } @media (max-width: 700px) { .need textarea { font-size: 16px !important; } }
 .need .chip { background: var(--panel); border: 2px solid var(--line); }
 .who { display: flex; gap: 10px; padding: 9px 0; font-size: 14px; line-height: 1.35; } .who + .who { border-top: 2px dashed var(--line); }
 .who .face { flex: none; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .who .face .pet { width: 74px; margin: -20px 0 0 -14px; }
@@ -94,13 +95,13 @@ const NAMES = { pip: 'Pip', mo: 'Mo', zed: 'Zed' }, IDS = Object.keys(NAMES), JO
 const PER_WAKE = 214;   // thousand tokens: the median size of a conversation in this project
 
 let run = 0, s, dom = {}, wheel;
-const fresh = () => ({ phase: 'none', open: false, view: '', to: 'all', pal: 'pip', auto: true, steps: [], report: null, news: 0, woken: 0, passing: false, answer: '', approved: false,
+const fresh = () => ({ phase: 'none', open: false, view: '', to: 'all', pal: 'pip', auto: true, steps: [], report: null, news: 0, woken: 0, passing: false, answer: '', approved: false, fix: '', own: null,
   pals: { pip: 'working', mo: 'done', zed: 'stuck' }, job: { pip: 0, mo: 0, zed: 0 },
   log: { pip: [['you', 'Make the booking form'], ['pet', 'I am building it. May customers cancel a booking themselves?']], mo: [['you', 'Make the calendar'], ['pet', 'The calendar is finished. It blocks double bookings.']], zed: [['you', 'Write the e-mails customers get'], ['pet', 'I stopped halfway: I need the calendar from Mo first.']] } });
 const wait = (ms) => { const mine = run; return new Promise((ok) => setTimeout(() => mine === run && ok(), quick ? ms / 3 : ms)); };   // ("Start over" drops everything that was still going on)
 
 const DOING = {
-  pip: () => (s.pals.pip === 'done' ? 'Finished the booking form, and tried it together with the rest.' : s.answer ? `Building the form, where customers ${s.answer === 'Yes' ? 'can' : 'can not'} cancel.` : 'Building the booking form.'),
+  pip: () => (s.fix && s.pals.pip !== 'done' ? `Changing what you said: “${s.fix}”` : s.pals.pip === 'done' ? 'Finished the booking form, and tried it together with the rest.' : s.answer ? `Building the form with your answer: “${s.answer}”` : 'Building the booking form.'),
   mo: () => 'Finished the calendar. It blocks double bookings.',
   zed: () => ({ stuck: 'Stopped halfway: the e-mails need the calendar from Mo.', done: 'Finished the e-mails customers get after booking.' })[s.pals.zed] || 'Putting the booked time in the e-mails.',
 };
@@ -181,10 +182,11 @@ async function passOn() {
   work('zed', 9000, 'The e-mails are ready!');
 }
 function answer(text) { s.answer = text; s.woken++; s.log.pip.push(['you', text]); say('pip', `Thanks! "${text}" it is.`); work('pip', 7000, 'The booking form is ready!'); }
+function fix(text) { s.fix = text; s.woken++; s.log.pip.push(['you', text]); say('pip', 'Thanks, I will change that.'); work('pip', 6000, 'Changed it. Have another look!'); }
 function approve() { s.approved = true; writeReport(); IDS.forEach(cheer); draw(); }
 async function cheer(id) { dom[id].pet.dataset.action = 'cheer'; dom[id].cheer = true; await wait(2600); dom[id].cheer = false; draw(); }
 function chat(id, text) {
-  if (id === 'pip' && !s.answer) return answer(/\bno(t|pe)?\b/i.test(text) ? 'No' : 'Yes');
+  if (id === 'pip' && !s.answer) return answer(text);
   s.log[id].push(['you', text]); s.woken++;
   if (s.pals[id] === 'stopped') { say(id, 'I go on!'); work(id, 6000, id === 'pip' ? 'The booking form is ready!' : 'The e-mails are ready!'); }
   else { say(id, 'Got it! (This is only a demo.)'); draw(); }
@@ -193,17 +195,29 @@ function chat(id, text) {
 // ---------- the panel ----------
 const face = (id) => el('div', { className: 'face' }, petEl(id));
 const chip = (text, onclick, more = {}) => el('button', { type: 'button', className: 'chip', textContent: text, onclick, ...more });
+// A question with its quick answers, and always room for your own words. What you type survives a redraw (s.own).
+function need(id, pal, text, quick, send, label = '💬 Something else') {
+  const mine = s.own?.id === id, box = el('div', { className: 'need' }, el('p', { textContent: text }));
+  const open = () => { s.own = { id, text: '' }; draw(); $('own').focus(); };
+  if (!mine) box.append(el('div', {}, ...quick, chip(label, open)));
+  else {
+    const go = () => { const t = s.own.text.trim(); if (!t) return $('own').focus(); s.own = null; send(t); };
+    const input = el('textarea', { id: 'own', rows: 2, maxLength: 2000, value: s.own.text, placeholder: `Answer ${NAMES[pal]} in your own words, or ask something back…`, ariaLabel: `Your answer to ${NAMES[pal]}`, oninput: () => { s.own.text = input.value; },
+      onkeydown: (e) => { if (e.isComposing) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } else if (e.key === 'Escape') { s.own = null; draw(); } } });
+    box.append(input, el('div', {}, chip(`Send to ${NAMES[pal]}`, go), chip('Cancel', () => { s.own = null; draw(); })));
+  }
+  return box;
+}
 function needs() {
-  const list = [];
-  if (!s.answer) list.push(el('div', { className: 'need' }, el('p', { textContent: 'Pip asks: may customers cancel a booking themselves?' }), el('div', {}, chip('Yes', () => answer('Yes')), chip('No', () => answer('No')))));
-  if (allDone() && !s.approved && !s.news) list.push(el('div', { className: 'need' }, el('p', { textContent: 'Try the booking page, and say if it is good.' }), el('div', {}, chip('👍 It is good', approve))));
-  return list;
+  if (!s.answer) return [need('cancel', 'pip', 'Pip asks: may customers cancel a booking themselves?', [chip('Yes', () => answer('Yes')), chip('No', () => answer('No'))], answer)];
+  if (allDone() && !s.approved && !s.news) return [need('ok', 'pip', 'Try the booking page, and say if it is good.', [chip('👍 It is good', approve)], fix, '💬 Not yet…')];
+  return [];
 }
 function flow() {
   const li = (mark, text, btn) => el('li', {}, el('b', { textContent: mark }), el('span', { textContent: text }), btn), p = s.pals;
   return el('ul', { className: 'flow' }, li('✅', 'Mo made the calendar'),
     p.zed === 'stopped' ? li('✋', 'Zed makes the e-mails: you stopped it') : li(p.zed === 'done' ? '✅' : p.zed === 'working' || s.passing ? '⏳' : '✋', p.zed === 'done' ? 'Zed made the e-mails' : p.zed === 'working' ? 'Zed makes the e-mails with it' : s.passing ? 'Zed gets what Mo made' : 'Zed can go on: Mo is finished', canPass() && chip('🤝 Pass it on', passOn)),
-    p.pip === 'stopped' ? li('✋', 'Pip makes the form: you stopped it') : li(p.pip === 'done' ? '✅' : s.answer ? '⏳' : '🙋', p.pip === 'done' ? 'Pip made the form and tried a whole booking' : s.answer ? 'Pip finishes the form and tries a whole booking' : 'Pip finishes the form after your answer'),
+    p.pip === 'stopped' ? li('✋', 'Pip makes the form: you stopped it') : li(p.pip === 'done' ? '✅' : s.answer ? '⏳' : '🙋', p.pip === 'done' ? 'Pip made the form and tried a whole booking' : s.fix ? 'Pip changes what you said' : s.answer ? 'Pip finishes the form and tries a whole booking' : 'Pip finishes the form after your answer'),
     li(s.approved ? '✅' : '○', s.approved ? 'You said it is good' : 'You try it and say if it is good'));
 }
 const LIVE = { working: (id) => (id === 'pip' && !s.answer ? '🙋 Pip has a question' : `🟢 ${NAMES[id]} works`), done: (id) => `💤 ${NAMES[id]} is free`, stuck: (id) => `⏳ ${NAMES[id]} waits for Mo`, stopped: (id) => `✋ ${NAMES[id]} stopped` };
@@ -228,7 +242,9 @@ function draw() {
       el('label', { className: 'auto' }, el('input', { type: 'checkbox', checked: s.auto, onchange: (e) => { s.auto = e.target.checked; } }), el('span', {}, el('b', { textContent: '🤝 Pass on finished work' }), el('small', { textContent: 'After an update, whoever waits for a finished pal gets the result.' }))),
       el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', textContent: '🔄 Update', onclick: () => update() }), chip('Ask everyone', () => update(true), { title: 'Also asks the pals that are finished. That costs more' }), el('small', { textContent: `Report from ${r.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${s.news ? ` · ${s.news} task${s.news > 1 ? 's' : ''} finished since` : ' · nothing finished since'}` })));
   }
+  const typing = document.activeElement?.id === 'own' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
   P.replaceChildren(...parts); P.scrollTop = top;
+  if (typing && $('own')) { $('own').focus({ preventScroll: true }); $('own').setSelectionRange(...typing); }
 }
 let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 4200); }
 function start() { run++; wheel.close(); document.querySelectorAll('.planefx').forEach((n) => n.remove()); $('toast').hidden = true; s = fresh(); buildYard(); draw(); }
