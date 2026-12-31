@@ -45,7 +45,8 @@ button { cursor: pointer; }
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(35,32,46,.45) transparent; max-height: calc(100dvh - 142px); }
 .yard::before, .yard::after { content: ''; margin: auto; }   /* centres a short row, and costs nothing when the row overflows */
 .yard > .pet-wrap { flex: none; margin: 0 var(--room, 0px); scroll-margin-inline: var(--room, 0px); }   /* --room: space for its helpers */
-.pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: auto; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.pet-wrap { position: relative; width: 220px; padding-top: 74px; pointer-events: none; cursor: pointer; animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.pet-wrap > :not(.kids, .float) { pointer-events: auto; }   /* the empty space above a pal lets a click through, to the name of its group */
 @keyframes pop { from { transform: scale(.1) translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
 .pet-wrap.leaving { animation: leave .5s ease-in both; }
 @keyframes leave { to { transform: scale(.1) translateY(-40px); opacity: 0; } }

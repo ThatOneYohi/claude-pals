@@ -72,19 +72,22 @@ export function plainReport({ turns, live }) {
 }
 
 // Writes the report. onDone(report) once, or onDone(null) when Claude could not.
-export function writeReport({ bin, env, record, ids }, onDone) {
-  const args = ['-p', '--model', 'haiku', '--system-prompt', SYSTEM, '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json', '--json-schema', JSON.stringify(schemaFor(ids))];
+export const writeReport = ({ bin, env, record, ids }, onDone) => fillForm({ bin, env, system: SYSTEM, text: PROMPT + record, schema: schemaFor(ids) }, (r) => onDone(r && cleanReport(r)));
+
+// One small Claude run that only fills in a form: the cheapest model, no tools, nothing kept. (group.mjs uses it too)
+export function fillForm({ bin, env, system, text, schema }, onDone) {
+  const args = ['-p', '--model', 'haiku', '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json', '--json-schema', JSON.stringify(schema)];
   const proc = spawn(bin, args, { cwd: os.tmpdir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
   let out = '', over = false;
   const finish = (r) => { if (over) return; over = true; clearTimeout(timer); onDone(r); };
   const timer = setTimeout(() => { proc.kill('SIGTERM'); finish(null); }, TIMEOUT_MS);
   proc.stdin.on('error', () => {});
-  proc.stdin.end(PROMPT + record);                                              // on stdin, so it can never be read as a flag
+  proc.stdin.end(text);                                              // on stdin, so it can never be read as a flag
   proc.stdout.on('data', (d) => { out = (out + d).slice(0, 200_000); });
   proc.on('error', () => finish(null));
   proc.on('close', () => {
     let msg; try { msg = JSON.parse(out); } catch {}
     if (Array.isArray(msg)) msg = msg.find((m) => m?.type === 'result');        // (with verbose on in your settings it is the whole list)
-    finish(msg && !msg.is_error ? cleanReport(msg.structured_output) : null);
+    finish(msg && !msg.is_error ? msg.structured_output ?? null : null);
   });
 }

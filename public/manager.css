@@ -107,3 +107,16 @@
 .todo-hand { position: sticky; bottom: -16px; z-index: 1; display: flex; flex-direction: column; gap: 6px; background: var(--panel); border-top: 2px solid var(--line); margin-bottom: -6px; padding: 10px 0 12px; animation: pop .3s; } .todo-hand small { font-size: 12px; color: var(--text-dim); text-align: center; overflow-wrap: anywhere; } .todo-hand > div { display: flex; flex-wrap: wrap; gap: 6px; } .todo-hand .go { flex: 1; font-size: 15px; } .todo-hand .chip { flex: 1 1 auto; padding: 8px 12px; }
 @media (pointer: coarse) { .managerpanel .todo label { min-height: 44px; box-sizing: border-box; padding: 11px 0; } .managerpanel .todo input { width: 44px; min-height: 44px; } .todo-note { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .todo :is(.tickbox, .tickbox::after), .fresh .tickbox::after { transition: none; animation: none; } }
+
+/* how a group is doing (group.js) */
+.gr-live, .gr-need > div { display: flex; flex-wrap: wrap; gap: 6px; } .gr-live .chip { font-size: 13px; padding: 4px 10px; }
+.gr-need { display: flex; flex-direction: column; gap: 7px; } .gr-need + .gr-need { border-top: 2px dashed var(--line); padding-top: 9px; margin-top: 9px; }
+.gr-need > div .chip:not(.on) { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); } .gr-need small { color: var(--text-dim); overflow-wrap: anywhere; } .managerpanel .gr-need textarea { background: var(--panel); }
+.gr-flow li { justify-content: flex-start !important; align-items: flex-start !important; } .gr-flow b { flex: none; width: 24px; text-align: center; } .gr-flow .gr-pass { align-items: center !important; } .gr-pass span { flex: 1; }
+.gr-who { display: flex; gap: 10px; padding: 8px 0; line-height: 1.35; font-size: 14px; } .gr-who + .gr-who { border-top: 2px dashed var(--line); } .gr-who > div:last-child { min-width: 0; } .gr-who em { font-style: normal; font-weight: 700; color: var(--text-dim); }
+.gr-face { flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .gr-face .pet-svg { filter: none; overflow: hidden; } .gr-face .pet, .gr-face .pet * { animation: none !important; }
+.gr-auto { display: flex; align-items: center; gap: 10px; background: var(--panel-soft); border-radius: var(--m-round-s); padding: 9px 11px; font-size: 14px; cursor: pointer; } .gr-auto small { display: block; color: var(--text-dim); }
+.managerpanel .gr-auto input { flex: none; width: 22px; height: 22px; padding: 0; accent-color: #2f9e4c; }
+.gr-foot { position: sticky; bottom: calc(-1 * var(--py)); z-index: 1; background: var(--panel); border-top: 2px solid var(--line); padding: 9px 0 10px; } .gr-foot .go { min-height: 42px; font-size: 15px; padding: 0 16px; } .gr-foot small { flex: 1 1 100%; }
+:is(.gtag, .hg-name).news::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); vertical-align: 1px; }
+.hg-name { border: 0; cursor: pointer; }

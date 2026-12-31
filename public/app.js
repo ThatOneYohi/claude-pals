@@ -532,7 +532,8 @@ function arrangeYard() {
 }
 // One place per group (bunting, neon, vines…), sized to all of its pals together and standing on the ground, so they stay level even when
 // one pal is working (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one button on the top edge.
-const placeH = () => (small.matches ? 332 : 432);   // (lower on a phone, so the name stays on the screen)
+// how high a place is, when its bottom is this far down the window: lower on a phone and in a low window, so the name stays below the bar at the top
+const placeH = (bottom) => (small.matches ? 332 : Math.round(Math.max(332, Math.min(432, bottom - 84))));
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
   headsAgain();
@@ -548,12 +549,12 @@ function layoutFrames() {
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.nameBox.offsetTop + p.nameBox.scrollHeight)) + 6,
   }));
   if (!boxes.length) return;
-  const high = placeH(), bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
+  const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, high = placeH(yard.getBoundingClientRect().top + bottom), low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
   for (const b of boxes) {
     let f = yframes.get(b.id);
     if (!f) { 
       f = Object.assign(document.createElement('div'), { className: 'place', innerHTML: '<div class="art"></div><button type="button" class="gtag" tabindex="-1"></button>' }); yframes.set(b.id, f);
-      f.querySelector('.gtag').onclick = (e) => { e.stopPropagation(); const p = [...pets.values()].find((q) => q.group === b.id && !q.kid); if (p) { select(selected?.group === b.id ? selected : p); setMode('group'); $('prompt').focus(); } };
+      f.querySelector('.gtag').onclick = (e) => { e.stopPropagation(); openGroup(b.id); };
     }
     if (f.parentNode !== yard) yard.prepend(f);
     const w = Math.round(b.right - b.left), key = `${world().id} ${w} ${low} ${high}`;
@@ -561,7 +562,7 @@ function layoutFrames() {
     f.style.setProperty('--g', b.g.color);
     if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${high}" aria-hidden="true">${world().place(w, high, low)}</svg>`; }
     const tag = f.lastChild; if (tag.textContent !== b.g.name) tag.textContent = b.g.name;
-    tag.title = `Write to everyone in ${b.g.name}`;
+    tag.title = `How is ${b.g.name} doing?`; tag.classList.toggle('news', !!b.g.news);
   }
 }
 let frameRaf = 0;
@@ -580,9 +581,9 @@ function arrangeHomes() {
     if (!members.length) continue;
     live.add(g.id);
     let el = hgEls.get(g.id);
-    if (!el) { el = document.createElement('div'); el.className = 'hgroup'; el.innerHTML = '<span class="hg-name"></span>'; hgEls.set(g.id, el); }
+    if (!el) { el = document.createElement('div'); el.className = 'hgroup'; el.innerHTML = '<button type="button" class="hg-name"></button>'; el.firstChild.onclick = () => openGroup(g.id); hgEls.set(g.id, el); }
     el.style.setProperty('--g', g.color);
-    const nm = el.querySelector('.hg-name'); nm.textContent = g.name; nm.title = g.name;
+    const nm = el.querySelector('.hg-name'); nm.textContent = g.name; nm.title = `How is ${g.name} doing?`; nm.classList.toggle('news', !!g.news);
     let ref = nm.nextElementSibling;
     for (const p of members) { if (p.house === ref) ref = ref.nextElementSibling; else el.insertBefore(p.house, ref); }
     top.push(el);
@@ -591,7 +592,7 @@ function arrangeHomes() {
   let ref = box.firstElementChild;
   for (const el of top) { if (el === ref) ref = ref.nextElementSibling; else box.insertBefore(el, ref); }
 }
-// Group in a pal's wheel: pick its group. Groups in the manager's wheel: the same list for the whole yard (groupFor is null), where a name means: write to all of it.
+// Group in a pal's wheel: pick its group. Groups in the manager's wheel: the same list for the whole yard (groupFor is null), where a name opens how it is doing.
 // In both you can make, rename, recolour and delete groups.
 const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
 let groupFor = null, groupFrom = null, groupEdit = null, groupDel = null;   // the group being renamed / waiting for a second click to delete
@@ -599,7 +600,7 @@ function renderGroupMenu() {
   const m = $('groupMenu'); if (m.hidden) return;
   const p = groupFor, old = m.querySelector('.gm-new input'), typed = old?.value || '', typing = old && document.activeElement === old;   // (somebody else's change must not eat what you are typing)
   m.textContent = '';
-  const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: click a name to write to all of it' });
+  const head = Object.assign(document.createElement('div'), { className: 'gm-head', textContent: p ? `Group for ${p.name}` : '🗂️ Groups: click a name to see how it is doing' });
   m.append(head);
   const row = (cls) => { const r = document.createElement('div'); r.className = `gm-row ${cls || ''}`; return r; };
   if (p) {
@@ -620,9 +621,9 @@ function renderGroupMenu() {
       r.append(input); m.append(r); setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
-    const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${mine ? '✓ ' : p ? '' : '📣 '}${g.name}` });
-    pick.title = p ? `Put ${p.name} in ${g.name}` : `Write to everyone in ${g.name}`;
-    pick.onclick = () => (p ? setGroup(p, g.id) : writeToGroup(g));
+    const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-pick', textContent: `${mine ? '✓ ' : ''}${g.name}` });
+    pick.title = p ? `Put ${p.name} in ${g.name}` : `How is ${g.name} doing?`;
+    pick.onclick = () => (p ? setGroup(p, g.id) : (toggleGroupMenu(false), openGroup(g.id)));
     const n = [...pets.values()].filter((q) => !q.kid && q.group === g.id).length;
     const cnt = Object.assign(document.createElement('span'), { className: 'gm-n', textContent: String(n) });
     const ed = Object.assign(document.createElement('button'), { type: 'button', className: 'gm-ico', textContent: '✏️', title: 'Rename' });
@@ -652,6 +653,11 @@ async function setGroup(p, id) {
   p.group = id; arrangeGroups(); renderGroupMenu(); renderDock();            // (shown right away; the server tells the other tabs)
   try { await api('/api/pet-group', { petId: p.id, groupId: id }); } catch (e) { toast(e.message); }
   const g = groupOf(p); if (g) showPal(p);
+}
+function openGroup(id) {                                                         // its name was clicked: how is it doing?
+  const g = groups.find((x) => x.id === id); if (!g) return;
+  if (![...pets.values()].some((q) => !q.kid && q.group === id)) return toast(`Nobody is in ${g.name} yet. Put a pal in it with 🗂️ Group in its wheel.`);
+  manager.group(id);
 }
 function writeToGroup(g) {
   const p = [...pets.values()].find((q) => !q.kid && q.group === g.id);
@@ -941,8 +947,9 @@ async function send(now = false) {
   const text = $('prompt').value.trim();
   if (!text && !attached.length) return;
   if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
-  const target = mode === 'continue' && selected && !selected.kid ? selected : null, from = draftKey;
-  if (mode === 'group') return sendToGroup(text, from);
+  const crew = /^\/update\s*$/i.test(text);                                      // (about a group, so not a message to everyone in it)
+  const target = (mode === 'continue' || (crew && mode === 'group')) && selected && !selected.kid ? selected : null, from = draftKey;
+  if (mode === 'group' && !crew) return sendToGroup(text, from);
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
@@ -950,6 +957,7 @@ async function send(now = false) {
     buzz(); if (touch.matches) $('prompt').blur();                             // (the keyboard makes room, so you see it start)
     if (/^\//.test(text)) used('commands');
     if (r.explain !== undefined) { $('nowBtn').disabled = false; renderDock(); return guide.open(r.explain); }   // /explain, or "/explain phone"
+    if (r.group) { manager.group(r.group, true); $('nowBtn').disabled = false; renderDock(); return; }   // /update
     if (r.manager) { if (r.manager === true && /\s\S/.test(text)) used('manager'); manager.open(r.manager === 'report' ? 'report' : 'hire'); $('nowBtn').disabled = false; renderDock(); return; }   // /manager and /summarize
     const p = pets.get(r.petId) || makePet(r.petId, r.name);
     if (splitTags(text, tagList().map((t) => t.name)).some((t) => t.name)) used('tag');
@@ -1263,6 +1271,8 @@ const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' &
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
+  crew: { group: (id) => groups.find((g) => g.id === id), of: (g) => [...pets.values()].filter((p) => !p.kid && p.group === g.id), open: (p) => { select(p); setMode('continue'); openLog(); }, write: writeToGroup, touch: () => touch.matches,
+    face: (p) => { const n = Object.assign(document.createElement('div'), { className: 'gr-face', ariaHidden: 'true' }), pet = Object.assign(document.createElement('div'), { className: 'pet' }); Object.assign(pet.dataset, { ...p.el.dataset, action: 'idle' }); n.append(pet); paint(pet, p.look, { gear: p.gear, head: true, round: true }); return n; } },
   cheer: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '🎉'); },   // you ticked the last item of your list
   pal: (name, note) => {                                                       // from the report to who it is about. Your note on the item comes along into the message box, below what you typed there already
     const p = [...pets.values()].find((q) => !q.kid && q.name === name), box = $('prompt');
@@ -2025,7 +2035,7 @@ const handlers = {
   groups(ev) {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
-    arrangeGroups(); renderGroupMenu(); renderDock();
+    arrangeGroups(); layoutFramesSoon(); renderGroupMenu(); renderDock();
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
   info(ev) { const p = owner(ev); if (p) p.info = ev.info; },                   // (the dock is redrawn after every event, and the card with it)
@@ -2095,7 +2105,7 @@ const handlers = {
     p.busy = false; p.lastActive = Date.now(); p.asks = []; renderAsk(p); p.queued = [];
     if (p.locks.length) renderLocks(p);                                       // the Run buttons wake up now
     for (const t of [...(p.pending?.keys() || [])]) untrackTool(p, t);
-    if (!ev.trip && (ev.ok || !ev.stopped)) {                                                // waiting on you now (a result, a question, or a problem)
+    if (!ev.trip && !(ev.status && ev.ok) && (ev.ok || !ev.stopped)) {                                                // waiting on you now (a result, a question, or a problem)
       const t = (ev.text || '').replace(/\s+/g, ' ').trim();
       const asking = ev.ok && /\?["')\]]*$/.test(t);
       notify(ev.ok ? (asking ? `❓ ${p.name} has a question` : `✅ ${p.name} is done`) : `⚠️ ${p.name} ran into a problem`,
@@ -2107,6 +2117,7 @@ const handlers = {
       if (ev.ok) { addJoy(10); persist(); }
       setAction(p, ev.ok ? 'fresh' : 'oops');
       say(p, ev.ok ? world().words.back : `Oh no, my vacation did not work out: ${ev.text}`, 12_000);
+    } else if (ev.ok && ev.status) { setAction(p, 'idle'); say(p, ev.text || '🗂️', 8000);   // it only told its group how it is going
     } else if (ev.ok) {
       addXp(ev.reward.xp, ev.reward.coins); addJoy(10); save.tasks++; persist();
       setAction(p, 'cheer'); floatUp(p, '⭐', 3); floatUp(p, '🪙', 2);
@@ -2135,7 +2146,7 @@ function open() {
   es?.close(); clearTimeout(retry); retry = null; lastMsg = Date.now(); live = false;
   if (!known) return;
   const mine = es = new EventSource(AWAY ? '/events' : `/events?t=${encodeURIComponent(TOKEN)}`);
-  mine.onmessage = (m) => { lastMsg = Date.now(); live = true; offline(false); try { const ev = JSON.parse(m.data); if (ev.type === 'hb') sawHb = true; handlers[ev.type]?.(ev); renderDock(); } catch (e) { console.error(e); } };
+  mine.onmessage = (m) => { lastMsg = Date.now(); live = true; offline(false); try { const ev = JSON.parse(m.data); if (ev.type === 'hb') sawHb = true; handlers[ev.type]?.(ev); renderDock(); manager.groups(); } catch (e) { console.error(e); } };
   // (2: it won't try again by itself. And a stream that was fine a moment ago may have ended because this phone was removed: ask at once)
   mine.onerror = () => { const was = live; live = false; if (mine === es) { offline(true); if (was || mine.readyState === 2) whyClosed(); } };
 }

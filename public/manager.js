@@ -7,6 +7,7 @@ import { money } from './info.js';
 import { small } from './settings.js';
 import { reportView, onList, loose } from './report.js';
 import { party } from './portal.js';
+import { groupView, liveLine } from './group.js';
 
 const EXAMPLES = {
   everyone: `For every pal, whatever its job. For example:
@@ -35,7 +36,7 @@ function face(c, i) {
   return pet;
 }
 
-export function setupManager({ api, toast, used, folder, folders, hired, fan, groups, pal, cheer }) {
+export function setupManager({ api, toast, used, folder, folders, hired, fan, groups, crew, pal, cheer }) {
   const hand = document.getElementById('manager'), panel = document.getElementById('managerPanel');
   let search = null, report = null, unseen = false, draft = { task: '', folder: null }, todos = [], view = 'hire', opener = hand;
   // standards: what the server has for each subject (null until loaded), and what you typed but haven't saved.
@@ -50,12 +51,15 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   const badge = el('span', { className: 'mg-badge', hidden: true }); hand.append(badge);   // (the world draws the hand)
   // Your list in the summary (report.js draws it): notes you are writing and what you picked to hand over, on this page only
   const my = { drafts: new Map(), picked: new Set(), fresh: new Set(), from: undefined, old: false };
+  // How a group is doing (group.js draws it): which group, and the answers you are writing
+  const team = { id: null, drafts: new Map() };
   const attempt = async (b, work) => { b.disabled = true; try { await work(); } catch (e) { toast(e.message); b.disabled = false; } };
   const mark = (inMenu = false) => hand.setAttribute('aria-expanded', String(inMenu || !panel.hidden));
   const show = (open, what = 'hire') => {
     view = what; panel.hidden = !open; mark();
     if (!open) return;
     if (view === 'report') { unseen = report?.phase === 'busy'; used('day'); }
+    if (view === 'group') used('crew');
     draw(); [...panel.querySelectorAll('textarea, button')].filter((n) => n.offsetParent).sort((a, b) => (b.tagName === 'TEXTAREA') - (a.tagName === 'TEXTAREA'))[0]?.focus();
     if (view === 'standards') load();
   };
@@ -159,13 +163,23 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   };
   // Draws the list again, and leaves you where you were: the same button or text, the same place
   function redraw(to) {
-    if (panel.hidden || view !== 'report') return;
+    if (panel.hidden || !['report', 'group'].includes(view)) return;
     const a = panel.contains(document.activeElement) ? document.activeElement : null, key = to || a?.dataset.k, at = a?.selectionStart, end = a?.selectionEnd, top = panel.scrollTop;
     draw(); panel.scrollTop = top;
     if (!a && !to) return;
     const n = [...panel.querySelectorAll('[data-k]')].find((x) => x.dataset.k === key) || panel.querySelector('button');
     n.focus({ preventScroll: !to }); if (!to && n.tagName === 'TEXTAREA') n.setSelectionRange(at, end);
   }
+
+  const ask = (how) => api('/api/group/update', { id: team.id, ...how }).catch((e) => toast(e.message));
+  const groupAct = {
+    pal: (p) => { show(false); crew.open(p); }, all: () => { const g = crew.group(team.id); show(false); crew.write(g); }, touch: crew.touch,
+    update: () => ask(), everyone: () => ask({ everyone: true }),
+    write: (e) => { team.drafts.set(e.id, ''); redraw(`text ${e.id}`); }, cancel: (e) => { team.drafts.delete(e.id); redraw(`own ${e.id}`); },
+    answer: (e, text, b) => (text.trim() ? attempt(b, async () => { await api('/api/group/answer', { id: team.id, need: e.id, text }); team.drafts.delete(e.id); redraw(); }) : redraw(`text ${e.id}`)),
+    pass: (e, b) => attempt(b, async () => { await api('/api/group/pass', { id: team.id, pass: e.id }); if (!crew.group(team.id)?.auto) toast('🤝 Passed on. Below you can let the group do this by itself.'); }),
+    auto: (on) => api('/api/group', { action: 'auto', id: team.id, on }).catch((e) => { toast(e.message); redraw(); }),
+  };
 
   function askView() {
     const task = el('textarea', { className: 'mg-task', rows: 4, maxLength: 20000, placeholder: 'What needs to be done? The more you tell, the better the pal.', value: draft.task });
@@ -236,6 +250,10 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   const head = (title) => el('div', { className: 'mg-head' }, el('h3', { textContent: title }), btn('chip', '✕', () => show(false), { ariaLabel: 'Close' }));
   function draw() {
     if (view === 'standards') { panel.dataset.phase = view; return panel.replaceChildren(head('📏 Your standards'), ...standardsView()); }
+    if (view === 'group') {
+      const g = crew.group(team.id); if (!g) return show(false);
+      panel.dataset.phase = 'report'; return panel.replaceChildren(head(`🗂️ ${g.name}`), ...groupView(g, crew.of(g), team, groupAct, crew.face));
+    }
     if (view === 'report') { panel.dataset.phase = view; return panel.replaceChildren(head('📋 Today in short'), ...reportView(report, todos, my, act)); }
     const phase = search?.phase === 'error' ? 'ask' : search?.phase || 'ask';
     panel.dataset.phase = phase; panel.style.setProperty('--n', search?.candidates?.length || 1);
@@ -261,8 +279,18 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
   document.getElementById('managerBtn').onclick = choose;
   return {
     open: (what) => show(true, what),
+    group(id, asked = false) {                                                  // asked: /update did, so a report is on its way already
+      const again = !panel.hidden && view === 'group' && team.id === id; if (again && !asked) return show(false);
+      team.id = id; show(true, 'group'); if (!asked) ask({ first: true });
+    },
+    groups() {                                                                  // after every event: draws again when something about this group changed
+      if (panel.hidden || view !== 'group') return;
+      const g = crew.group(team.id), now = JSON.stringify([g, g && crew.of(g).map(liveLine)]);
+      if (now === team.drawn) return;
+      team.drawn = now; redraw();
+    },
     close: () => { show(false); opener.focus({ preventScroll: true }); },
-    unsaved: () => std.drafts.size > 0 || [...my.drafts.values()].some((d) => d.text !== d.was),
+    unsaved: () => std.drafts.size > 0 || [...my.drafts.values()].some((d) => d.text !== d.was) || [...team.drafts.values()].some((t) => t.trim()),
     tell(r, items = []) {                                                      // the report of today, and your list
       const was = report?.phase, watching = !panel.hidden && view === 'report';
       if (JSON.stringify([r ?? null, items]) === JSON.stringify([report, todos])) return;
