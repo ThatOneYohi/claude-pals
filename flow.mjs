@@ -70,7 +70,7 @@ export function savedFlow(f) {
     after: (Array.isArray(s.after) ? s.after : []).map(String), ok: s.ok === true, state: STATES.includes(s.state) ? s.state : 'later', ...(['ok', 'stuck', 'left'].includes(s.why) ? { why: s.why } : {}), ...(s.ready === true ? { ready: true } : {}), said: String(s.said ?? '').slice(0, 12_000) }));
   if (!steps.length) return null;
   const first = Object.fromEntries(Object.entries(f.first && typeof f.first === 'object' ? f.first : {}).filter(([, v]) => typeof v === 'string'));
-  return { steps, first, names: Object.fromEntries(steps.map((s) => [s.who, line(f.names?.[s.who], 30)])) };
+  return { steps, first, names: Object.fromEntries(steps.map((s) => [s.who, line(f.names?.[s.who], 30)])), duties: Object.fromEntries(steps.map((s) => [s.who, line(f.duties?.[s.who], 200)])) };
 }
 
 // A pal says that a step is done with this as its last line. Without it the step waits for you: a pal that stops to ask something never starts the next one.

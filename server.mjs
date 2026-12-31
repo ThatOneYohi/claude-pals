@@ -1282,7 +1282,7 @@ function hire(body) {
   team.forEach((pal, i) => emit({ type: 'hired', petId: pal.id, nth: i }));
   if (squad) {
     const steps = open.team.steps.map(({ by, ...s }, i) => ({ ...s, who: team[s.who].id, ok: typeof body.oks?.[i] === 'boolean' ? body.oks[i] : s.ok })), members = team.map((p, i) => ({ ...crew[i], id: p.id, name: p.name }));
-    group.flow = { steps, names: Object.fromEntries(team.map((p) => [p.id, p.name])), first: Object.fromEntries(team.map((p, i) => [p.id, flowBrief({ name, plan: plan + decided }, members, steps, p.id, crew[i].brief)])) };
+    group.flow = { steps, names: Object.fromEntries(team.map((p) => [p.id, p.name])), duties: Object.fromEntries(team.map((p, i) => [p.id, crew[i].approach])), first: Object.fromEntries(team.map((p, i) => [p.id, flowBrief({ name, plan: plan + decided }, members, steps, p.id, crew[i].brief)])) };
     tellGroups(); goOn(group);
   } else {
     const pal = team[0], todo = open.team && body.solo === true ? `\n\n# All the steps\n${open.team.steps.map((s) => `- ${s.text}. Done when ${s.when}.`).join('\n')}` : '', text = crew[0].brief + (open.team ? decided : '') + todo;
@@ -1382,7 +1382,7 @@ const andList = (names) => new Intl.ListFormat('en').format(names);
 const groupById = (id) => { const g = state.groups.find((x) => x.id === String(id)); if (!g) throw fail(404, 'That group is not there any more.'); return g; };
 const showGroup = ({ passed, report: r, flow, ...g }) => {                            // news: how many tasks its pals finished since the report
   const here = new Set(inGroup(g).map((p) => p.id));
-  return { ...g, ...(flow ? { flow: { names: flow.names, steps: flow.steps.map(({ said, ready, ...s }) => ({ ...s, ...(s.state === 'you' && said ? { said: said.length > 600 ? `…${said.slice(-600)}` : said } : {}) })) } } : {}), ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
+  return { ...g, ...(flow ? { flow: { names: flow.names, duties: flow.duties, steps: flow.steps.map(({ said, ready, ...s }) => ({ ...s, ...(s.state === 'you' && said ? { said: said.length > 600 ? `…${said.slice(-600)}` : said } : {}) })) } } : {}), ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
 };
 const saidIn = (p) => p.log.filter((e) => e.kind === 'pet' && !e.actor && e.text.trim());
 // What a pal said about its last finished work, to pass on: { text, key }, or null when it is working, failed, or never finished anything

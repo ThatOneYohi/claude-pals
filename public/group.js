@@ -1,7 +1,6 @@
 // How a group is doing, in the manager's panel (manager.js opens it when you click the group's name; group.mjs and the server write the words).
 // Clicking never costs more than the first report: after that it shows the last one, until you ask for an update.
 import { flowList, waitLine } from './flow.js';
-import { modelName } from './info.js';
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const btn = (className, textContent, onclick, more = {}) => el('button', { type: 'button', className, textContent, onclick, ...more });
 const keyed = (n, key) => { n.dataset.k = key; return n; };                     // so the focus finds its way back after a redraw
@@ -41,11 +40,10 @@ export function groupView(g, crew, my, act, face) {
       if (s.state === 'stopped') return { ...e, text: `${name} stopped before this was done: ${s.text}`, quick: ['▶️ Go on'], quickly: (b) => act.step(s, 'go', '', b) };
       return { ...e, text: s.why === 'ok' ? `Look at what ${name} made: ${s.text}. Is it good?` : `${name} needs something for: ${s.text}`, quick: [s.why === 'ok' ? '👍 It is good' : '✅ It is done, go on'], ...(s.why === 'ok' ? {} : { first: '💬 Answer' }), quickly: (b) => act.step(s, 'good', '', b) };
     });
-    const brain = (p) => ['🧠', [modelName(p.info?.model) || 'Your default model', p.info?.effort && `${p.info.effort} effort`].filter(Boolean).join(' · ')].join(' ');
     return [...head, el('p', { className: 'mg-headline', textContent: left ? `${steps.length - left} of ${steps.length} steps done.` : '🎉 All steps are done.' }),
       asks.length || r?.needs.some((e) => !e.answer) ? part('needs', '🙋 You next', ...asks.map(need), ...(r?.needs || []).filter((e) => !e.answer).map(need)) : el('p', { className: 'mg-calm', textContent: left ? '😌 Nothing needs you right now. Who is next starts by itself.' : '😌 Nothing needs you.' }),
       part('', '➡️ The workflow', flowList(steps, { name: nameOf, face: (id) => (named(id) ? face(named(id)) : el('div', { className: 'gr-face' })), open: (id) => named(id) && act.card(named(id)) })),
-      part('', '🐾 Who does it', el('div', { className: 'fl-crew' }, ...crew.map((p) => keyed(btn('', '', () => act.card(p)), `card ${p.id}`)).map((b, i) => { const p = crew[i]; b.append(face(p), el('div', {}, el('b', { textContent: p.role ? `${p.name} · ${p.role}` : p.name }), el('small', { textContent: brain(p) })), el('span', { className: 'fl-more', textContent: 'Card ›' })); return b; }))),
+      part('', '🐾 Who does it', el('div', { className: 'fl-crew' }, ...crew.map((p) => keyed(btn('', '', () => act.card(p)), `card ${p.id}`)).map((b, i) => { const p = crew[i]; b.append(face(p), el('div', {}, el('b', { textContent: p.role ? `${p.role} · ${p.name}` : p.name }), el('small', { textContent: g.flow.duties[p.id] || '' })), el('span', { className: 'fl-more', textContent: 'View ›' })); return b; }))),
       r && part('', '💬 What they said last', el('p', { textContent: r.headline }), ...r.pals.map((e) => { const p = named(e.palId); return p && el('div', { className: 'gr-who' }, face(p), el('div', {}, el('b', { textContent: p.name }), el('p', { textContent: e.doing }))); })),
       el('div', { className: 'mg-foot gr-foot' }, !left && keyed(btn('go', '🗂️ Put the workflow away', (ev) => act.clear(ev.currentTarget)), 'clear'),
         keyed(btn('chip', '📣 Write to all', act.all), 'all'), left > 0 && keyed(btn('chip', '🔄 Update', act.update, { disabled: busy, title: 'Asks the pals that are working how it is going, and writes a short report' }), 'update'))].filter(Boolean);

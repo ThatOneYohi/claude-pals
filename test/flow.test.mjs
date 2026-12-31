@@ -135,6 +135,7 @@ test('nobody starts too early', async (t) => {
   assert.deepEqual([g.flow.steps[0].why, g.flow.steps[0].said, got('pal').length], ['stuck', 'Which colour?', 1], 'a question never starts the next one');
   let h = await hello(); const [api, site] = r.squad.map((n) => h.pets.find((p) => p.name === n));
   assert.deepEqual([!!api.info.fresh, !!site.info.fresh, site.info.pay.tokens], [false, true, 0], 'who waits costs nothing');
+  assert.deepEqual([g.flow.duties[api.id], g.flow.duties[site.id]], ['Makes the API', 'Makes the Site'], 'what each is responsible for');
   assert.equal(waitLine(g, site, (id) => h.pets.find((p) => p.id === id).name), `💤 After ${api.name}`);
   assert.equal((await post('/api/brain', { petId: api.id, model: 'opus' })).status, 409, 'it has started');
   assert.equal((await post('/api/brain', { petId: site.id, model: 'gpt' })).status, 400);
