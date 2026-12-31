@@ -6,14 +6,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORLDS as THEMES } from '../themes.mjs';
-import { FACE, SPECIES } from '../public/face.js';
+import { FACE, SPECIES, speciesOf } from '../public/face.js';
 import { SHOPS, YARD_HATS, cleanGear, itemFits, itemKnown, itemOf, worldPrice, THEME_PRICE } from '../public/items.js';
 import { KIND_NAMES, kindOf } from '../public/kinds.js';
+import { EGGS, EGG_CHANCE, rollEgg } from '../public/eggs.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // just enough of a page to load the drawings
 Object.assign(globalThis, { document: { documentElement: { dataset: {} }, getElementById: () => ({}), createElement: () => ({ setAttribute() {} }), addEventListener() {} }, matchMedia: () => ({ matches: false }) });
-const { LOOKS, petSVG } = await import('../public/pet.js'), { WORLDS } = await import('../public/worlds.js'), { AIR, LOCAL, airOf, weatherAt } = await import('../public/weather.js');
+const { LOOKS, lookNumber, lookOf, petSVG } = await import('../public/pet.js'), { WORLDS } = await import('../public/worlds.js'), { AIR, LOCAL, airOf, weatherAt } = await import('../public/weather.js');
 
 test('every world is complete', async () => {
   assert.deepEqual(WORLDS.map((w) => w.id).sort(), Object.keys(THEMES).sort());
@@ -59,6 +60,20 @@ test('every kind of pal has things of its own in every world, and nobody else ca
     LOOKS.forEach((l, n) => { if (['yard', 'robot'].includes(w.id)) assert.equal(kindOf(w.id, n), l.species); if (w.id === 'trail') assert.equal(kindOf('trail', n), w.kind(n)); });
   }
   assert.ok(itemFits('trail', 'top', 'sugar', 0)); assert.ok(!itemFits('trail', 'top', 'sugar', 1)); assert.ok(itemFits('trail', 'top', 'acorn', 1)); assert.ok(itemFits('yard', 'hat', 'bow', 3));
+});
+
+test('the easter eggs always have the same name with the same look', () => {
+  assert.deepEqual(EGGS.map((e) => e.name), ['Cat', 'Chuchi']);
+  for (const e of EGGS) {
+    assert.equal(lookOf(e.palette), e); assert.ok(!LOOKS.includes(e)); assert.equal(speciesOf(e.palette), 'cat'); assert.equal(kindOf('yard', e.palette), 'cat');
+    assert.equal(lookNumber(e), e.palette % LOOKS.length); assert.equal(!!LOOKS[lookNumber(e)].boy, !!e.boy, 'the server and the page agree on boy or girl');
+    for (const w of WORLDS) if (w.kind) assert.equal(w.kind(lookNumber(e)), kindOf(w.id, e.palette));
+  }
+  LOOKS.forEach((l, n) => { assert.equal(lookOf(n), l); assert.equal(lookNumber(l), n); });
+  const [cat, chuchi] = EGGS, dice = (...rolls) => () => rolls.shift();
+  assert.equal(rollEgg([], dice(EGG_CHANCE)), null, 'mostly an ordinary pal');
+  assert.equal(rollEgg([], dice(0, 0)), cat); assert.equal(rollEgg([], dice(0, .99)), chuchi);
+  assert.equal(rollEgg([cat], dice(0, 0)), chuchi, 'never the same one twice'); assert.equal(rollEgg([cat, chuchi], dice(0, 0)), null);
 });
 
 test('every tool comes for every pal, for each kind of pal and for the worlds that sell tools', () => {

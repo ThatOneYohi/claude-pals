@@ -11,7 +11,7 @@
 //   place(w, h), sign(side), trip(…)        what stands around a group, the sign a pal leaves behind, how it leaves
 //   send(from, to)                          how a message flies over (none: a paper plane) · gone, words: what the signs and buttons say
 //   meetup                                  where pals go while Claude Code gets an update: signs, what they say when they are back, and an icon
-import { petSVG, LOOKS, lookVars } from './pet.js';
+import { petSVG, lookNumber, lookVars } from './pet.js';
 import { SHOPS, itemOf, YARD_HATS } from './items.js';
 import { group, parse, seed } from './drawing.js';
 import { throwPlane } from './plane.js';
@@ -35,7 +35,7 @@ let serial = 0;
 const PORTRAIT = { yard: [80, 204], robot: [80, 204], bunny: [84, 232], trail: [92, 224], bin: [146, 208] };
 export function paint(el, look, opts = {}) {
   el._paint = { look, opts };
-  const w = opts.world || now, n = Math.max(0, LOOKS.indexOf(look)), id = `w${serial++}`, kind = w.kind?.(n);
+  const w = opts.world || now, n = lookNumber(look), id = `w${serial++}`, kind = w.kind?.(n);
   el.innerHTML = w.whole ? w.whole(n) : petSVG(look, id, { head: opts.head });
   if (w.whole && opts.head) el.querySelector('.pet-svg').setAttribute('viewBox', '24 76 152 156');
   if (opts.round) { const [y, d] = PORTRAIT[['yard', 'robot'].includes(w.id) && look.species === 'bunny' ? 'bunny' : w.id]; el.querySelector('.pet-svg').setAttribute('viewBox', `${100 - d / 2} ${y - d / 2} ${d} ${d}`); }
@@ -74,7 +74,7 @@ export const setGear = (el, gear) => { if (el?._paint) dressUp(el, gear); };
 export { YARD_HATS };
 
 export const mailbox = () => `<svg viewBox="0 0 50 62" class="mailbox-svg" aria-hidden="true">${now.mail}</svg>`;
-export const houseArt = (look) => now.house(look, now.kind?.(Math.max(0, LOOKS.indexOf(look))));
+export const houseArt = (look) => now.house(look, now.kind?.(lookNumber(look)));
 
 // ---------- the page ----------
 const box = page && Object.assign(page.createElement('div'), { className: 'scene', ariaHidden: 'true' });

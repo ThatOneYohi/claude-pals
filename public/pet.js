@@ -5,6 +5,7 @@
 // Each pal needs a unique `u` because its gradients live inside its own <svg>.
 
 import { FACE } from './face.js';
+import { eggOf } from './eggs.js';
 
 export const LOOKS = [
   { hairdo: 'long', species: 'cat',   fur: '#fff1dc', dress: '#ff82b8', hair: '#f3c98b', eye: '#2fae62', eye2: '#a6f2bb' },
@@ -25,6 +26,9 @@ export const LOOKS = [
   { boy: true, species: 'bunny', fur: '#cfe7ff', dress: '#35b6a8', hair: '#5b8fd0', eye: '#3a5fd0', eye2: '#b8c8ff' },
   { boy: true, species: 'bear',  fur: '#fbfbfb', dress: '#4aa3f0', hair: '#2f2a38', eye: '#2a2430', eye2: '#7a7088', panda: true },
 ];
+// The look a pal saved as a number, and back. The easter eggs (eggs.js) have looks of their own, with the number of an ordinary look of their kind.
+export const lookOf = (palette) => eggOf(palette) || LOOKS[palette % LOOKS.length];
+export const lookNumber = (look) => (look?.palette ? look.palette % LOOKS.length : Math.max(0, LOOKS.indexOf(look)));
 export const isBoyLook = (l) => !!l.boy;
 export const lookVars = (l) => ({ '--fur': l.fur, '--dress': l.dress, '--hair': l.hair, '--eye': l.eye, '--eye2': l.eye2 });
 
@@ -253,10 +257,12 @@ export function petSVG(look = LOOKS[0], u = 'x', { head = false, faces = true } 
       const clip = (inner) => `<g clip-path="url(#${id('hc')})">${inner}</g>`;
       const mirror = (inner) => `<g>${inner}</g><g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
       const dots = (pts, fill, op = 1) => `<g fill="${fill}" opacity="${op}">${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
+      const stripes = mirror(`<g stroke="#b8672a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M33 104 Q48 104 60 111 M33 118 Q48 115 62 122 M38 90 Q50 93 57 99"/></g>`);
       return {
+        default: look.tabby ? clip(stripes) : '',
         freckles: clip(dots([[52, 112, 1.9], [58, 118, 1.9], [47, 120, 1.9], [62, 109, 1.7], [66, 118, 1.6], [148, 112, 1.9], [142, 118, 1.9], [153, 120, 1.9], [138, 109, 1.7], [134, 118, 1.6], [96, 104, 1.4], [104, 104, 1.4]], '#b5703d', 0.75)),
         galaxy: clip(`<ellipse cx="136" cy="68" rx="32" ry="17" fill="#8a5fe0" opacity=".4"/><ellipse cx="64" cy="126" rx="30" ry="15" fill="#ff6fb5" opacity=".28"/>${dots([[50, 72, 2], [150, 62, 2.4], [58, 128, 1.8], [142, 128, 2.2], [100, 46, 2], [84, 134, 1.6], [120, 138, 1.8], [38, 100, 1.8], [162, 100, 2], [112, 54, 1.4], [76, 60, 1.4], [150, 90, 1.4]], '#fff')}<path d="${star(66, 50, 5, 1.8, 4)}" fill="#ffe9a8"/><path d="${star(142, 118, 5.5, 2, 4)}" fill="#ffe9a8"/>`),
-        cat_tabby: clip(mirror(`<g stroke="#b8672a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M33 104 Q48 104 60 111 M33 118 Q48 115 62 122 M38 90 Q50 93 57 99"/></g>`) + `<g stroke="#b8672a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M100 34 V60 M85 36 L90 58 M115 36 L110 58"/></g>`),
+        cat_tabby: clip(stripes + `<g stroke="#b8672a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M100 34 V60 M85 36 L90 58 M115 36 L110 58"/></g>`),
         cat_tuxedo: clip(`<path d="M95 58 L105 58 L110 104 Q100 112 90 104Z" fill="#fff"/><ellipse cx="100" cy="122" rx="28" ry="19" fill="#fff"/>`),
         cat_calico: clip(`<path d="M30 58 Q64 28 104 42 Q92 70 72 78 Q40 88 30 58Z" fill="#e48a3a"/><path d="M118 42 Q164 38 172 82 Q150 104 128 86 Q116 64 118 42Z" fill="#3a3a44"/><ellipse cx="152" cy="124" rx="15" ry="10" fill="#e48a3a"/>`),
         dog_dalmatian: clip(dots([[52, 64, 7], [148, 72, 9], [72, 40, 6], [122, 44, 5], [40, 98, 6], [160, 104, 7], [76, 132, 6], [132, 134, 8], [100, 54, 4], [56, 122, 4.5], [168, 66, 5], [30, 76, 5]], '#26222c')),
