@@ -49,8 +49,7 @@ export function groupView(g, crew, my, act, face) {
       part('', '➡️ The workflow', flowList(steps, { name: nameOf, face: (id) => (named(id) ? face(named(id)) : el('div', { className: 'gr-face' })), open: (id) => named(id) && act.card(named(id)), live: true, tick: act.tick })),
       part('', '🐾 Who does it', el('div', { className: 'fl-crew' }, ...crew.map((p) => keyed(btn('', '', () => act.card(p)), `card ${p.id}`)).map((b, i) => { const p = crew[i]; b.append(face(p), el('div', {}, el('b', { textContent: p.role ? `${p.role} · ${p.name}` : p.name }), el('small', { textContent: g.flow.duties[p.id] || '' })), el('span', { className: 'fl-more', textContent: 'View ›' })); return b; }))),
       r && part('', '💬 What they said last', el('p', { textContent: r.headline }), ...r.pals.map((e) => { const p = named(e.palId); return p && el('div', { className: 'gr-who' }, face(p), el('div', {}, el('b', { textContent: p.name }), el('p', { textContent: e.doing }))); })),
-      change && part('', '💬 What should change?', change),
-      el('div', { className: 'mg-foot gr-foot' }, !left && keyed(btn('go', '🗂️ Put the workflow away', (ev) => act.clear(ev.currentTarget)), 'clear'), !change && keyed(btn('chip', '💬 Change something', () => act.write({ id: 'change' })), 'own change'),
+      change ? el('div', { className: 'mg-foot gr-foot' }, part('fl-wish', '💬 What should change?', change)) : el('div', { className: 'mg-foot gr-foot' }, !left && keyed(btn('go', '🗂️ Put the workflow away', (ev) => act.clear(ev.currentTarget)), 'clear'), keyed(btn('chip', '💬 Change something', () => act.write({ id: 'change' })), 'own change'),
         keyed(btn('chip', '📣 Write to all', act.all), 'all'), left > 0 && keyed(btn('chip', '🔄 Update', act.update, { disabled: busy, title: 'Asks the pals that are working how it is going, and writes a short report' }), 'update'))].filter(Boolean);
   }
   const pass = (e) => {

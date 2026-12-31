@@ -185,7 +185,7 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
     card: (p) => { show(false); crew.card(p); },
     step: (s, how, text, b, id) => (how === 'again' && !text.trim() ? redraw(`text ${id}`) : attempt(b, async () => { await api('/api/group/step', { id: team.id, step: s.id, do: how, text }); used('flow'); team.drafts.delete(id); redraw(); })),
     tick: (s, on) => api('/api/group/step', { id: team.id, step: s.id, do: 'tick', ok: on }).catch((e) => { toast(e.message); redraw(); }),
-    change: (text, b) => (!text.trim() ? redraw('text change') : attempt(b, async () => { await api('/api/group/change', { id: team.id, text }); used('flow'); team.drafts.delete('change'); redraw('own change'); })),
+    change: (text, b) => (!text.trim() ? redraw('text change') : attempt(b, async () => { await api('/api/group/change', { id: team.id, text }); used('flow'); team.drafts.delete('change'); redraw(); panel.scrollTop = 0; })),   // (how it goes is said at the top)
     clear: (b) => attempt(b, () => api('/api/group', { action: 'clear', id: team.id })),
     auto: (on) => api('/api/group', { action: 'auto', id: team.id, on }).catch((e) => { toast(e.message); redraw(); }),
   };
@@ -261,8 +261,7 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
       part('', '➡️ The workflow', flow(steps)),
       part('', '🔎 Checked', el('ul', { className: 'fl-checks' }, ...['✅ Every step has a pal', '✅ Nobody waits in a circle', '✅ No two pals change the same files', ...(notes.length ? notes.map((n) => `🔧 ${n}`) : [team.checked ? '✅ Somebody else read it, and nothing was missing' : '➖ Nobody could read it a second time'])].map((t) => el('li', { textContent: t })))),
       el('details', { className: 'mg-plan', open: plan.text !== null }, el('summary', { textContent: '🗺️ See or change the shared plan' }), shared),
-      plan.wish !== null && part('', '💬 What should change?', words('wish', 'Work it in', 'For example: make it work in two languages', wish)),
-      el('div', { className: 'mg-foot gr-foot' }, hire, plan.wish === null && keyed(btn('chip', '💬 Change something', () => { plan.wish = ''; redraw('wish'); }), 'open wish'),
+      plan.wish !== null ? el('div', { className: 'mg-foot gr-foot' }, part('fl-wish', '💬 What should change?', words('wish', 'Work it in', 'For example: make it work in two languages', wish))) : el('div', { className: 'mg-foot gr-foot' }, hire, keyed(btn('chip', '💬 Change something', () => { plan.wish = ''; redraw('wish'); }), 'open wish'),
         el('small', { textContent: q && !plan.answer ? 'Answer the question above first.' : `${first.length === crew.length ? 'They all start now.' : `Starts now: ${first.join(', ')}. The others cost nothing until it is their turn.`} A squad uses several times the tokens of one pal.` }))];
   }
   // You just hired a squad: its workflow opens as soon as the page knows the group
