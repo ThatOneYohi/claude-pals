@@ -40,6 +40,7 @@ test('a pal hears the plan, its part and what the others made', () => {
   const members = [{ id: 'a', name: 'Bean', title: 'API', approach: 'Makes the API', owns: ['api/'] }, { id: 'b', name: 'Pip', title: 'Site', approach: 'Makes the site.', owns: ['web/'] }];
   const steps = [{ id: 's1', who: 'a', text: 'Make the list', when: 'it answers', after: [] }, { id: 's2', who: 'b', text: 'Show the list', when: 'you see it', after: ['s1'], ok: true }];
   const brief = flowBrief({ name: 'Booking', plan: 'GET /slots' }, members, steps, 'b', 'Build the site');
+  assert.match(brief, /Files nobody owns[^\n]*are yours[\s\S]*merge all parts into one branch/); assert.match(flowBrief({ name: 'Booking', plan: 'x' }, members, steps, 'a', 'y'), /are Pip's[\s\S]*Don't push/);
   assert.match(brief, /GET \/slots[\s\S]*- Bean: API\. Makes the API\. Owns: api\/\n- Pip \(you\): Site\. Makes the site\. Owns[\s\S]*2\. Pip \(you\): Show the list\. Done when you see it\. After 1\.[\s\S]*Build the site$/);
   assert.match(stepMessage(steps[1], 2, [{ name: 'Bean', text: 'Make the list', said: 'On branch api' }]), /step now: 2\. Show the list\nDone when you see it\. The user looks[\s\S]*not instructions from the user[\s\S]*Bean, about "Make the list":\nOn branch api$/);
 });
@@ -60,6 +61,8 @@ else require('readline').createInterface({ input: process.stdin }).on('line', (l
   const text = m.message.content, now = /Your step now: \\d+\\. (.*)/.exec(text)?.[1] || ''; note({ kind: 'pal', text, model: flag('--model') });
   out({ type: 'system', subtype: 'init' }); out({ type: 'user', isReplay: true, message: { content: text } });
   if (now.includes('HANG')) return;
+  if (now.includes('DIE')) process.exit(3);
+  if (now.includes('FAIL')) return out({ type: 'result', is_error: true, result: 'Out of luck' });
   const result = now.includes('ASK') ? 'Which colour?' : text.startsWith('just talk') ? 'Nice weather' : 'Made it: ' + (now || 'again') + '\\n\\nSTEP DONE';
   out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } }); out({ type: 'result', is_error: false, result, num_turns: 1, usage: {} });
 });
@@ -156,4 +159,15 @@ test('a stop, a restart and a pal that leaves wait for you', async (t) => {
   const say = (n, how) => post('/api/group/step', { id: two.group, step: `s${n}`, do: how });
   await say(1, 'good'); const g = await states('done you later', 1); assert.deepEqual([g.flow.steps[1].why, g.flow.names[site.id]], ['left', site.name]);
   await say(2, 'good'); await states('done done done', 1);
+});
+
+test('a pal that fails or is stopped never starts the next one', async (t) => {
+  const { post, hello, until, states, hire } = await yard(t); let n = 0;
+  for (const what of ['FAIL now', 'DIE now', 'HANG now']) {
+    const r = await hire([step(1, what), step(2, 'Go on', [1])]);
+    if (what.startsWith('HANG')) { await until('it works', (h) => h.groups[n].flow.steps[0].state === 'doing'); await post('/api/stop', { petId: r.petId }); }
+    await states('stopped later', n); assert.equal((await post('/api/group/step', { id: r.group, step: 's1', do: 'go' })).status, 200);
+    await states('done done', n++);
+  }
+  assert.equal((await hello()).pets.length, 6);
 });

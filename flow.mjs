@@ -72,7 +72,7 @@ export const REMINDER = '\n\n[Added by Claude Pals: your step of the workflow is
 
 // The first message of a pal: what everybody knows, and its own part. members: [{ id, name, title, approach, owns }], steps with the id of the pal in who
 export function flowBrief({ name, plan }, members, steps, me, brief) {
-  const nameOf = (id) => members.find((m) => m.id === id)?.name, number = (id) => steps.findIndex((s) => s.id === id) + 1;
+  const nameOf = (id) => members.find((m) => m.id === id)?.name, number = (id) => steps.findIndex((s) => s.id === id) + 1, last = steps.at(-1).who;   // (who does the last step puts it together)
   return `You are on a team: ${name}. The user hired you together. Each of you is a separate Claude Code session. The work goes in steps, and Claude Pals starts you when the steps before yours are done.
 
 # The plan everyone has
@@ -86,7 +86,8 @@ ${steps.map((s, i) => `${i + 1}. ${nameOf(s.who)}${s.who === me ? ' (you)' : ''}
 
 # How you work together
 - Do only the step you are given, then end your turn. Your next step comes by itself, with what the others made for it.
-- Change only what you own. In a git repository, first make your own worktree and branch, the way the repository's rules say, and commit there. Never work on the main branch. If a step puts parts together, do that on a branch of your own.
+- Change only what you own. ${last === me ? 'Files nobody owns (docs, changelog, settings, package files) are yours. The others say in their answers which lines they need there.' : `Files nobody owns (docs, changelog, settings, package files) are ${nameOf(last)}'s, even if the repository's rules want them in your commit: put the exact lines you need there in your answer.`} A new file for your own part, like a test, is fine.
+- In a git repository, first make your own worktree and branch, the way the repository's rules say, and commit there. Never work on the main branch. ${last === me ? 'In the last step you merge all parts into one branch of your own, run all the checks on the whole, and report to the user, with one pull request at most.' : `Don't push, merge or open a pull request: ${nameOf(last)} does that for all of you.`}
 - The others get your last answer when it is their turn, so don't message them that you are done. Use message_pal only when the plan has to change, or when you are stuck on something a teammate knows. The number of messages is limited.
 - Before you call a step done, check it against its "done when" yourself. Then answer with what is ready, the branch and folder, and how you checked it, and end with this as the last line:
 STEP DONE
