@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en" data-world="yard" data-scene="meadow">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Demo: a workflow</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>/*CSS*/</style>
+<style>
+/* Only the demo: the rest is the app's own */
+:root { --dock-top: 158px; }
+body { background: linear-gradient(var(--sky-top), var(--sky-mid) 45%, var(--sky-low)); }
+[hidden] { display: none !important; }
+.top { position: fixed; z-index: 40; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.box { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 22px; padding: 6px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 5px 16px var(--shadow); }
+.box.meter { margin-left: auto; }
+.box small { font-weight: 500; color: var(--text-dim); }
+.seg button.on { color: var(--link); }
+.pals { position: fixed; z-index: 2; bottom: 168px; left: 50%; width: 720px; translate: -50% 0; display: flex; justify-content: space-around; padding: 0 18px; box-sizing: border-box; isolation: isolate; transition: left .4s; }
+.open .pals { left: calc(50% + 225px); }
+.place { left: 0; right: 0; bottom: -18px; height: 390px; --g: #5aa7ff; }
+.gtag { --g: #5aa7ff; font-size: 17px; padding: 6px 18px; cursor: pointer; z-index: 3; }
+.gtag.new::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; background: var(--accent); }
+.pet-wrap { width: 190px; padding-top: 0; border: 0; background: none; }
+.pet-wrap > .label { height: 60px; }
+.logline { background: var(--msg); border-radius: 14px; padding: 7px 11px; font-size: 14px; line-height: 1.35; } .logline.you { background: var(--msg-you); align-self: flex-end; } .logline small { display: block; color: var(--text-dim); }
+.wheel { z-index: 50; }
+.say { position: absolute; z-index: 4; left: 50%; bottom: calc(100% - 34px); translate: -50% 0; width: max-content; max-width: 200px; background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 6px 11px; font-size: 13px; font-weight: 500; line-height: 1.3; animation: pop .35s both; }
+.planefx { position: fixed; z-index: 30; font-size: 30px; pointer-events: none; }
+.managerpanel { width: 440px; bottom: var(--dock-top); max-height: calc(100dvh - var(--dock-top) - 74px); z-index: 20; }
+.mg-head h3 { font-size: 18px; }
+.live { display: flex; flex-wrap: wrap; gap: 6px; } .live span { background: var(--chip); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.need { display: flex; flex-direction: column; gap: 7px; } .need + .need { border-top: 2px dashed var(--line); padding-top: 8px; margin-top: 8px; } .need div { display: flex; flex-wrap: wrap; gap: 6px; }
+.need textarea { background: var(--panel); } @media (max-width: 700px) { .need textarea { font-size: 16px !important; } }
+.need .chip { background: var(--panel); border: 2px solid var(--line); }
+.who { display: flex; gap: 10px; padding: 9px 0; font-size: 14px; line-height: 1.35; } .who + .who { border-top: 2px dashed var(--line); }
+.who .face { flex: none; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .who .face .pet { width: 74px; margin: -20px 0 0 -14px; }
+.who p + p { margin-top: 2px; } .who em { font-style: normal; font-weight: 700; color: var(--text-dim); }
+.flow { display: flex; flex-direction: column; gap: 6px; } .flow li { justify-content: flex-start !important; } .flow b { flex: none; width: 24px; text-align: center; }
+.flow .chip { margin-left: auto; }
+.auto { display: flex; align-items: center; gap: 10px; background: var(--panel-soft); border-radius: 14px; padding: 9px 11px; font-size: 14px; cursor: pointer; }
+.managerpanel .auto input { width: 22px; height: 22px; flex: none; accent-color: #2f9e4c; } .auto small { display: block; color: var(--text-dim); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky; bottom: -14px; background: var(--panel); padding: 8px 0 10px; border-top: 2px solid var(--line); }
+.acts .go { min-height: 42px; font-size: 15px; padding: 0 16px; } .acts small { color: var(--text-dim); font-size: 12px; flex: 1; min-width: 120px; }
+.pick { display: flex; flex-direction: column; gap: 8px; } .pick button { display: flex; align-items: center; gap: 10px; text-align: left; border: 2px solid var(--line); background: var(--panel-soft); padding: 8px 10px; border-radius: 14px; }
+.pick button:hover { border-color: var(--accent); } .pick .face { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); flex: none; } .pick .face .pet { width: 68px; margin: -18px 0 0 -13px; } .pick small { display: block; color: var(--text-dim); }
+#toast { position: fixed; z-index: 60; left: 50%; top: 68px; translate: -50% 0; background: var(--ink); color: #fff; border-radius: 16px; padding: 9px 16px; font-size: 14px; font-weight: 600; max-width: calc(100vw - 32px); box-sizing: border-box; }
+.dock .seg { max-width: 100%; }
+#cmd { color: var(--link); }
+.phonebox { position: fixed; inset: 0; z-index: 90; background: rgba(20,18,40,.72); display: grid; place-items: center; }
+.phonebox iframe { width: 390px; height: min(800px, calc(100dvh - 90px)); border: 12px solid #23202e; border-radius: 46px; background: #fff; box-sizing: content-box; }
+.phonebox button { position: absolute; top: 14px; right: 18px; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+@media (min-width: 701px) and (max-width: 1180px) { .open .pals { scale: .78; transform-origin: 50% 100%; } }
+@media (min-width: 701px) and (max-width: 900px) { .open .pals { opacity: .25; } }
+@media (max-width: 700px) {
+  :root { --dock-top: 160px; }
+  .top { gap: 6px; top: 8px; left: 8px; right: 8px; } .box { padding: 5px 10px; font-size: 13px; } .box.meter { margin: 0; } #phone { display: none; }
+  .box .chip, .seg button { min-height: 44px; }
+  .pals, .open .pals { left: 50%; width: calc(100vw - 12px); max-width: 400px; bottom: 176px; padding: 0 8px; } .place { height: 290px; }
+  .pet-wrap { width: 31%; } .name { font-size: 14px; padding: 1px 8px; } .status { font-size: 11px; padding: 2px 6px; } .say { max-width: 116px; font-size: 12px; padding: 5px 8px; bottom: calc(100% - 14px); }
+  .managerpanel { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: calc(100dvh - 144px); z-index: 45; }
+  .managerpanel .chip, .managerpanel .x, .acts .go { min-height: 44px; min-width: 44px; }
+  .gtag { min-height: 44px; top: -14px; } .dock-top { flex-wrap: nowrap; } #toPal, #toAll { white-space: nowrap; } #cmd span { display: none; } .dock { bottom: 8px; } .dock .chip { min-height: 44px; } #prompt { font-size: 16px; }
+  .acts small { flex-basis: 100%; } #toast { top: 136px; width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+/* the workflow */
+.stage { position: relative; padding: 0 0 4px 30px; } .stage + .stage { padding-top: 8px; }
+.stage::before { content: ''; position: absolute; left: 11px; top: 12px; bottom: -14px; width: 3px; border-radius: 2px; background: var(--line); } .stage:last-of-type::before { display: none; }
+.stage > h5 { position: relative; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-dim); line-height: 24px; } .stage > h5::before { content: attr(data-n); position: absolute; left: -30px; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); box-sizing: border-box; text-align: center; line-height: 18px; font-size: 12px; color: var(--text); }
+.stage.on > h5::before { border-color: var(--accent); } .stage.done > h5::before { content: '✓'; background: #2f9e4c; border-color: #2f9e4c; color: #fff; }
+.step { display: grid; grid-template-columns: 38px 1fr auto; gap: 2px 10px; align-items: center; background: var(--panel-soft); border: 2px solid transparent; border-radius: 14px; padding: 8px 10px; font-size: 14px; line-height: 1.35; } .step + .step { margin-top: 6px; }
+.step .face { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .step .face .pet { width: 62px; margin: -17px 0 0 -12px; }
+.step b { display: block; } .step small { display: block; color: var(--text-dim); } .step .mark { font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--text-dim); }
+.step.doing, .step.you { border-color: var(--accent); background: var(--panel); } .step.done { opacity: .72; } .step .tag { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 9px; background: var(--chip); color: var(--link); font-size: 12px; font-weight: 600; }
+.step .ok { grid-column: 2 / -1; display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; padding-top: 4px; } .managerpanel .ok input { width: 20px; height: 20px; flex: none; margin: 0; padding: 0; accent-color: #2f9e4c; }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.job { width: 100%; box-sizing: border-box; min-height: 84px; }
+.pals.away .place { visibility: hidden; }
+.pet-wrap.rest { opacity: .62; } .hand { position: fixed; z-index: 3; left: 0; bottom: 12px; }
+@media (max-width: 700px) { .job { font-size: 16px !important; } .step .ok { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="scene yardw" aria-hidden="true"><!--SCENE--></div>
+
+<div class="top">
+  <div class="box"><span>Demo</span><button class="chip" id="again" type="button">↺ Start over</button><button class="chip" id="phone" type="button">📱 Phone view</button></div>
+  <div class="box meter" role="status"><span id="meter"></span></div>
+</div>
+
+<main class="pals away" id="pals"><div class="place"><div class="art" id="art"></div><button type="button" class="gtag" id="gtag"></button></div></main>
+<section class="panel managerpanel" id="panel" aria-label="The workflow" hidden></section>
+
+<footer class="dock">
+  <div class="dock-top"><div class="seg"><button type="button" class="on" id="toPal"></button></div><button class="chip" id="cmd" type="button"></button></div>
+  <form class="row" id="form" autocomplete="off"><textarea id="prompt" rows="1" aria-label="Message"></textarea><button class="go" type="submit">Go!</button></form>
+</footer>
+<div class="wheel" id="wheel" role="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+/*LOOKS*/
+/*WHEEL*/
+const $ = (id) => document.getElementById(id), GROUP = 'Booking page', quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const NAMES = { pip: 'Pip', mo: 'Mo', zed: 'Zed' }, IDS = Object.keys(NAMES), JOBS = { pip: 'Page designer', mo: 'Calendar maker', zed: 'E-mail writer' };
+const JOB = 'I want a page where customers book a time and get an e-mail about it. They should also be able to cancel.';
+// The whole workflow is this list. after: the steps it waits for. ok: it stops for your OK. when: how the pal knows it is really done
+const STEPS = () => [
+  { id: 'draw', who: 'pip', text: 'Draw the booking page', when: 'you can click through it', after: [], ok: true, ask: 'Look at the drawing of the page. Is it good?', ms: 5000 },
+  { id: 'cal', who: 'mo', text: 'Make the calendar', when: 'two people can\'t book the same time', after: ['draw'], ms: 6000 },
+  { id: 'mail', who: 'zed', text: 'Write the e-mail customers get', when: 'a test e-mail arrives', after: ['draw'], ms: 8500 },
+  { id: 'cancel', who: 'mo', text: 'Let customers cancel', when: 'a cancelled time is free again', after: ['cal'], ms: 5000, tag: '🔎 Added by the checker' },
+  { id: 'all', who: 'pip', text: 'Put it all together', when: 'a whole booking works, up to the e-mail', after: ['cancel', 'mail'], ok: true, ask: 'Try the booking page. Is it good?', ms: 5000 }];
+
+let run = 0, s, dom = {}, wheel;
+const fresh = () => ({ phase: 'ask', open: true, view: '', pal: 'pip', steps: [], busy: [], own: null, late: '', change: '', woken: new Set(), log: { pip: [], mo: [], zed: [] } });
+const wait = (ms) => { const mine = run; return new Promise((ok) => setTimeout(() => mine === run && ok(), quick ? ms / 3 : ms)); };   // ("Start over" drops everything that was still going on)
+const step = (id) => s.steps.find((x) => x.id === id), mineOf = (who) => s.steps.filter((x) => x.who === who), now = (who) => mineOf(who).find((x) => ['doing', 'you', 'stopped'].includes(x.state));
+const ready = (x) => x.state === 'later' && x.after.every((id) => step(id).state === 'done');
+const over = () => s.phase === 'run' && s.steps.every((x) => x.state === 'done');
+// What can happen at the same time goes in the same stage
+function stages() {
+  const at = {}, level = (x) => (at[x.id] ??= x.after.length ? 1 + Math.max(...x.after.map((id) => level(step(id)))) : 0), out = [];
+  for (const x of s.steps) (out[level(x)] ??= []).push(x);
+  return out;
+}
+
+// ---------- the yard ----------
+function petEl(id, action = 'idle') { const L = LOOKS[id], p = el('div', { className: 'pet', innerHTML: L.svg }); Object.assign(p.dataset, { action, mood: 'ok', hat: 'none', outfit: L.outfit, species: L.species }); for (const [k, v] of Object.entries(L.vars)) p.style.setProperty(k, v); return p; }
+function buildYard() {
+  for (const n of document.querySelectorAll('.pet-wrap')) n.remove(); dom = {};
+  $('pals').classList.toggle('away', s.phase !== 'run'); if (s.phase !== 'run') return;
+  for (const id of IDS) {
+    const pet = petEl(id), name = el('span', { className: 'name', textContent: NAMES[id] }), status = el('span', { className: 'status' }), wrap = el('div', { className: 'pet-wrap', tabIndex: 0, ariaLabel: NAMES[id] }, pet, el('div', { className: 'label' }, name, el('br'), status));
+    wrap.setAttribute('role', 'button'); wrap.onclick = () => openWheel(id); wrap.onkeydown = (e) => { if (e.target === wrap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openWheel(id); } };
+    $('pals').append(wrap); dom[id] = { wrap, pet, status };
+  }
+}
+function say(id, text, ms = 2600) { s.log[id].push(['pet', text]); dom[id].bubble?.remove(); const b = dom[id].bubble = el('div', { className: 'say', textContent: text }); dom[id].wrap.append(b); wait(ms).then(() => b.remove()); }
+async function fly(from, to, icon = '✈️') {                                     // from the sign of the group ('group') or a pal, to one of those
+  const at = (id) => { const r = (dom[id]?.wrap || $('gtag')).getBoundingClientRect(); return [r.left + r.width / 2 - 15, r.top + (dom[id] ? r.height * .25 : 0)]; }, [x, y] = at(from), [a, b] = at(to), n = el('div', { className: 'planefx', textContent: icon }); document.body.append(n);
+  n.style.left = n.style.top = '0'; n.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${(x + a) / 2}px, ${Math.min(y, b) - 50}px)` }, { transform: `translate(${a}px, ${b}px)` }], { duration: quick ? 1 : 800, fill: 'both', easing: 'ease-in-out' });
+  setTimeout(() => n.remove(), 850); await wait(850);
+}
+async function cheer(id) { const d = dom[id]; d.pet.dataset.action = 'cheer'; d.cheer = true; await wait(2200); d.cheer = false; draw(); }
+
+// ---------- what you can do with a pal: the wheel of the app ----------
+const same = (what) => () => toast(`${what} works like it does today, so it is not in this demo.`);
+function openWheel(id) {
+  const small = innerWidth <= 700, r = small ? 112 : 138, name = NAMES[id]; s.pal = id; draw();
+  const items = () => { const x = now(id), off = x?.state === 'stopped'; return [
+    { icon: '💬', label: 'Chat', act: 'chat', run: () => { s.open = false; draw(); $('prompt').focus(); } },
+    { icon: '➡️', label: 'Its steps', act: 'log', run: () => { s.view = id; s.open = true; draw(); } },
+    { icon: '💭', label: 'Side question', act: 'btw', run: same('Side question') },
+    off ? { icon: '▶️', label: 'Go on', act: 'stop', run: () => work(x) } : { icon: '✋', label: 'Stop', act: 'stop', off: x?.state === 'doing' ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => { x.go = {}; x.state = 'stopped'; draw(); toast(`${name} stopped. Who waits for it keeps waiting. Click ${name} again to let it go on.`); } },
+    { icon: '📜', label: 'Log', act: 'card', run: same('Log') }, { icon: '🗂️', label: 'Group', act: 'group', run: same('Group') },
+    { icon: '😴', label: 'Sleep', act: 'sleep', run: same('Sleep') }, { icon: '🎈', label: 'Fun & more', act: 'more', run: same('Fun & more') }]; };
+  wheel.open({ owner: id, label: `What to do with ${name}`, angles: RING, radius: r, items, from: () => dom[id].wrap, letter: () => $('prompt').focus(), hub: { label: `${name}: close`, run: () => wheel.close(true), face: () => petEl(id) },
+    at: () => { const b = dom[id].pet.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, m = r + 42, X = Math.max(m, Math.min(innerWidth - m, x)), Y = Math.max(m, Math.min(innerHeight - m, y)); return { x: X, y: Y, away: Math.hypot(X - x, Y - y) > 30 }; } });
+}
+
+// ---------- the plan ----------
+const tell = async (text, ms) => { s.busy.push(text); draw(); await wait(ms); };
+async function plan() {
+  s.phase = 'busy'; s.busy = []; draw();
+  await tell('🔭 The manager looks into the job', 1700);
+  await tell('✍️ It writes the steps, and who does them', 1700);
+  await tell('⚙️ Plain code checks the plan. That is free', 1200);
+  await tell('🔎 A checker reads it once: “Cancelling is missing”', 1900);
+  await tell('🔧 Fixed: a step was added', 1100);
+  s.steps = STEPS().map((x) => ({ ...x, state: 'later' })); s.phase = 'plan'; draw(); $('panel').scrollTop = 0;
+}
+async function change(text) {
+  s.phase = 'busy'; s.busy = []; draw();
+  await tell(`✍️ The manager works in: “${text}”`, 1500); await tell('⚙️ The free check runs again', 1000);
+  const n = s.steps.filter((x) => x.id.startsWith('you')).length;
+  s.steps.splice(1, 0, { id: `you${n}`, who: 'pip', text, when: 'it is what you asked for', after: [n ? `you${n - 1}` : 'draw'], ms: 4000, tag: '💬 From you', state: 'later' }); step('all').after.push(`you${n}`);
+  s.phase = 'plan'; draw();
+}
+async function begin() {
+  s.phase = 'run'; s.view = ''; buildYard(); draw(); $('panel').scrollTop = 0; await wait(900); next();
+}
+
+// ---------- the work: a step that is done starts the ones that wait for it. No model decides that, only this ----------
+function next() {
+  for (const who of IDS) { const x = !now(who) && mineOf(who).find(ready); if (x) start1(x); }
+  if (over()) { IDS.forEach(cheer); toast('🎉 Everything is done!'); }
+}
+async function start1(x) {
+  x.state = 'doing'; x.go = {}; const from = x.after.map(step).filter((y) => y.who !== x.who);   // (what the others made comes along)
+  if (from.length) { draw(); await Promise.all(from.map((y) => fly(y.who, x.who, '📦'))); say(x.who, `Thanks ${[...new Set(from.map((y) => NAMES[y.who]))].join(' and ')}, my turn!`); }
+  if (x.state === 'doing') work(x);
+}
+async function work(x) {
+  const go = x.go = {}; x.state = 'doing'; s.woken.add(x.who); draw(); await wait(x.ms);
+  if (x.go !== go) return;
+  if (x.ok) { x.state = 'you'; say(x.who, x.ask, 5000); draw(); } else finish(x);
+}
+function finish(x) { x.state = 'done'; say(x.who, `Done! I checked it: ${x.when}.`, 3200); cheer(x.who); draw(); wait(900).then(next); }
+function notYet(x, text) { x.redo = text; say(x.who, 'Thanks, I will change that.'); work(x); }
+
+// ---------- the panel ----------
+const face = (id) => el('div', { className: 'face' }, petEl(id));
+const chip = (text, onclick, more = {}) => el('button', { type: 'button', className: 'chip', textContent: text, onclick, ...more });
+// A question with its quick answers, and always room for your own words. What you type survives a redraw (s.own).
+function need(id, pal, text, quick, send, label = '💬 Something else') {
+  const mine = s.own?.id === id, box = el('div', { className: 'need' }, el('p', { textContent: text }));
+  const open = () => { s.own = { id, text: '' }; draw(); $('own').focus(); };
+  if (!mine) box.append(el('div', {}, ...quick, chip(label, open)));
+  else {
+    const go = () => { const t = s.own.text.trim(); if (!t) return $('own').focus(); s.own = null; send(t); };
+    const input = el('textarea', { id: 'own', rows: 2, maxLength: 2000, value: s.own.text, placeholder: pal ? `Answer ${NAMES[pal]} in your own words, or ask something back…` : 'For example: make it work in two languages', ariaLabel: pal ? `Your answer to ${NAMES[pal]}` : 'What should change?', oninput: () => { s.own.text = input.value; },
+      onkeydown: (e) => { if (e.isComposing) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } else if (e.key === 'Escape') { s.own = null; draw(); } } });
+    box.append(input, el('div', {}, chip(pal ? `Send to ${NAMES[pal]}` : 'Send to the manager', go), chip('Cancel', () => { s.own = null; draw(); })));
+  }
+  return box;
+}
+const MARK = { later: () => '', doing: () => '⏳ Working', you: () => '🙋 Your OK', stopped: () => '✋ Stopped', done: () => '✅ Done' };
+function stepBox(x) {
+  const planning = s.phase === 'plan', names = [...new Set(x.after.map((id) => step(id).who).filter((w) => w !== x.who))].map((w) => NAMES[w]).join(' and ');
+  const mark = x.state === 'later' ? (planning ? '' : names && !ready(x) ? `💤 After ${names}` : '💤 Later') : MARK[x.state]();
+  const tick = planning && el('label', { className: 'ok' }, el('input', { type: 'checkbox', checked: !!x.ok, onchange: (e) => { x.ok = e.target.checked; x.ask ??= `${x.text}: is it good?`; draw(); } }), 'Wait for my OK after this');
+  return el('div', { className: `step ${x.state}` }, face(x.who), el('div', {}, el('b', { textContent: x.text }), el('small', { textContent: `${NAMES[x.who]} · done when ${x.when}` }), x.redo && x.state !== 'done' && el('small', { textContent: `Changing: “${x.redo}”` }), x.tag && planning && el('span', { className: 'tag', textContent: x.tag })), el('span', { className: 'mark', textContent: mark }), tick);
+}
+function flow() {
+  const all = stages();
+  return el('div', {}, ...all.map((list, i) => {
+    const h = el('h5', { textContent: i === 0 ? 'First' : i === all.length - 1 ? 'Last' : new Set(list.map((x) => x.who)).size > 1 ? 'Then, at the same time' : 'Then' }); h.dataset.n = i + 1;
+    return el('section', { className: `stage ${list.every((x) => x.state === 'done') ? 'done' : list.some((x) => !['later', 'done'].includes(x.state)) ? 'on' : ''}` }, h, ...list.map(stepBox));
+  }));
+}
+const sec = (cls, title, ...k) => el('section', { className: `mg-part ${cls}` }, el('h4', { textContent: title }), ...k);
+const VIEW = {
+  ask() {
+    const job = el('textarea', { className: 'job', id: 'job', value: s.job ?? JOB, ariaLabel: 'The job', oninput: () => { s.job = job.value; } });
+    return [el('p', { textContent: 'Tell the manager what you need. It plans the work, and who does what.' }), job, el('div', { className: 'mg-foot' }, el('button', { type: 'button', className: 'go', textContent: '🔎 Plan it', onclick: plan })), el('small', { textContent: 'In this demo the plan is always the same, whatever you type.' })];
+  },
+  busy: () => [el('ul', { className: 'mg-steps', role: 'status' }, ...s.busy.map((t) => el('li', { textContent: t })))],
+  plan() {
+    const li = (t) => el('li', { textContent: t });
+    return [el('p', { className: 'mg-headline', textContent: `Three pals, ${s.steps.length} steps. Nobody starts before you approve.` }),
+      !s.late ? sec('needs', '🙋 One question first', need('late', 'mo', 'How late may a customer still cancel?', [chip('Any time', () => late('Any time')), chip('One day before', () => late('One day before'))], late)) : sec('', '🙋 You said', el('p', { textContent: `Cancelling: ${s.late}` })),
+      sec('', '➡️ The workflow', flow()),
+      sec('', '🔎 Checked', el('ul', { className: 'checks' }, li('✅ Every step has a pal'), li('✅ Nobody waits in a circle'), li('✅ No two pals change the same files'), li('🔧 Cancelling was missing, so it was added'))),
+      s.own?.id === 'change' ? need('change', '', 'What should change?', [], change) : false,
+      el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', disabled: !s.late, textContent: '✅ Approve and start', onclick: begin }), s.own?.id !== 'change' && chip('💬 Change something', () => { s.own = { id: 'change', text: '' }; draw(); $('own').focus(); $('own').scrollIntoView({ block: 'center' }); }),
+        el('small', { textContent: s.late ? 'Only Pip starts now. Mo and Zed cost nothing until it is their turn.' : 'Answer the question above first.' }))];
+  },
+  run() {
+    const asks = s.steps.filter((x) => x.state === 'you'), done = s.steps.filter((x) => x.state === 'done').length;
+    return [el('p', { className: 'mg-headline', textContent: over() ? '🎉 The booking page is finished.' : `${done} of ${s.steps.length} steps done.` }),
+      asks.length ? sec('needs', '🙋 You next', ...asks.map((x) => need(x.id, x.who, x.ask, [chip('👍 It is good', () => finish(x))], (t) => notYet(x, t), '💬 Not yet…'))) : el('p', { textContent: over() ? '😌 Nothing needs you.' : '😌 Nothing needs you right now. Who is next starts by itself.' }),
+      sec('', '➡️ The workflow', flow())];
+  },
+};
+function late(text) { s.late = text; step('cancel').when = `it follows “${text}”, and the time is free again`; draw(); }
+function palView(id) {
+  const list = mineOf(id), x = now(id);
+  return [el('p', { className: 'mg-headline', textContent: x ? `Now: ${x.text}` : list.every((y) => y.state === 'done') ? 'Finished its part.' : 'Waits for its turn, and costs nothing meanwhile.' }), sec('', `➡️ ${NAMES[id]}'s own steps`, ...list.map(stepBox)), chip(`🗂️ The whole workflow`, () => { s.view = ''; draw(); })];
+}
+function draw() {
+  for (const id of IDS) {
+    const d = dom[id]; if (!d) continue; const x = now(id), left = mineOf(id).some((y) => y.state !== 'done');
+    d.status.textContent = x ? { doing: x.text, you: 'Needs your OK', stopped: 'Stopped' }[x.state] : left ? 'Waits for its turn' : 'All done';
+    if (!d.cheer) d.pet.dataset.action = x?.state === 'doing' ? 'edit' : x?.state === 'you' ? 'wait' : 'idle';
+    d.wrap.classList.toggle('selected', s.pal === id); d.wrap.classList.toggle('rest', !x && left && !d.cheer);
+  }
+  const on = s.phase === 'run', asks = s.steps.some((x) => x.state === 'you');
+  $('gtag').textContent = GROUP; $('gtag').classList.toggle('new', asks); $('gtag').title = `The workflow of ${GROUP}`;
+  $('toPal').textContent = on ? `Ask ${NAMES[s.pal]}` : '✨ New pal'; $('cmd').textContent = on ? '➡️ The workflow' : '👉 Ask the manager'; $('prompt').placeholder = on ? `Tell ${NAMES[s.pal]} something…` : 'Ask the manager for a team';
+  $('meter').replaceChildren(on ? `🐾 ${s.steps.filter((x) => x.state === 'doing').length} working `: '🐾 No pals yet ', el('small', { textContent: on ? `${s.woken.size} of 3 started so far` : 'nobody uses tokens' }));
+  wheel.refresh();
+  document.body.classList.toggle('open', s.open); const P = $('panel'), top = P.scrollTop; P.hidden = !s.open; if (!s.open) return;
+  const typing = document.activeElement?.id === 'own' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
+  P.replaceChildren(el('div', { className: 'mg-head' }, el('h3', { textContent: s.view ? NAMES[s.view] + ' · ' + JOBS[s.view] : s.phase === 'run' ? `🗂️ ${GROUP}` : s.phase === 'plan' ? '👉 This is my plan' : s.phase === 'busy' ? '🔎 Making a plan…' : '👉 What do you need?' }), el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close', onclick: () => { s.open = false; draw(); } })),
+    ...(s.view ? palView(s.view) : VIEW[s.phase]()).filter(Boolean)); P.scrollTop = top;
+  if (typing && $('own')) { $('own').focus({ preventScroll: true }); $('own').setSelectionRange(...typing); }
+}
+let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 4200); }
+function start() { run++; wheel.close(); document.querySelectorAll('.planefx').forEach((n) => n.remove()); $('toast').hidden = true; s = fresh(); buildYard(); draw(); }
+
+wheel = setupWheel({ toast });
+$('gtag').onclick = $('cmd').onclick = () => { if (s.open && !s.view) s.open = false; else { s.view = ''; s.open = true; } draw(); };
+$('again').onclick = start;
+$('prompt').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } };
+$('form').onsubmit = (e) => { e.preventDefault(); const t = $('prompt').value.trim(); if (!t) return; if (s.phase === 'run') say(s.pal, 'Got it! (This is only a demo.)'); else toast('In this demo, start with the manager.'); $('prompt').value = ''; };
+$('phone').onclick = () => { const b = el('div', { className: 'phonebox' }, el('iframe', { src: location.href.split('#')[0] + '#phone', title: 'The demo on a phone' }), el('button', { type: 'button', className: 'go', textContent: '✕ Close', onclick: () => b.remove() })); document.body.append(b); };
+const art = () => { $('art').innerHTML = innerWidth <= 700 ? `<svg viewBox="0 0 372 290" width="100%" height="290" preserveAspectRatio="none">${PLACES.small}</svg>` : `<svg width="720" height="390">${PLACES.wide}</svg>`; };
+addEventListener('resize', art); art(); start();
+</script>
+</body>
+</html>
