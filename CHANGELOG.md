@@ -43,7 +43,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - Pals can message each other. Ask one to check something with another ("ask Biscuit what the API returns"), and they throw paper planes across the yard. You approve the first message between two pals, both Logs show everything, and they pause after 10 messages until you say something.
 - The sky follows your computer's clock: sunrise, day, sunset and night, with a sun, a moon and stars. Sunrise and sunset are the real ones for the main city of your time zone, or for your [`PET_LOCATION`](docs/settings.md). The Night theme stays night, and a theme can turn it off with [`--sky-cycle`](docs/themes.md).
 - Folders you used before are in a list: click **▾** next to the folder box to pick one again.
-- The message box shows your whole text: it grows while you type. Option+Enter (Alt+Enter) starts a new line.
+- The message box shows your whole text: it grows while you type. Shift+Enter starts a new line.
 - Unread messages: a number shows how many messages from a pal you haven't read, and the Log marks where they start. A pal that is done holds up a flag until you open its Log, also while it naps. In its house, a mailbox shows there is mail.
 - Pals can burn out: when a pal's memory is nearly full it looks exhausted and shows **🏖️ Give vacation**. That sums up the conversation (`/compact`), and the pal comes back refreshed.
 - A setting for when that happens: [`PET_TIRED`](docs/settings.md).
@@ -54,6 +54,8 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 - The first version of Claude Pals.
 
 ### Changed
+- Shift+Enter starts a new line, and no longer sends to a new pal. For that, press ↑ on the first line of the message box and then → to **✨ New pal**: ↓ takes you back to the text. What you typed comes along when you switch.
+- ← and → take you out of the message box: → at the end of your text goes to **Send now** and **Go!** and then the Shop, ← at the start goes to the Manager. They no longer switch between Ask and New pal in an empty box.
 - Say bye warns you when a pal isn't done yet: like when it waits for your answer, didn't finish its last task or mentioned work left to do. The check is free.
 - The manager tells you about your day: `/summarize`, or **📋 Summary** around its hand, says in a few plain sentences what needs you, what is done and what is still going. No technical words, and a click on a pal's name opens its Log. The Scribe pal is not needed for it any more: if you still have one, you can say bye to it.
 - With the Log open, a click on a pal shows its Log. A pal with unread messages opens its Log on the first click too. Click again, or double-click, for the wheel.

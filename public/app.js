@@ -833,9 +833,16 @@ function nowButton(p, q) {
 }
 function renderEmpty() { $('empty').style.display = [...pets.values()].some((p) => !p.kid) ? 'none' : ''; }
 
-$('modeContinue').onclick = () => setMode('continue');
-$('modeNew').onclick = () => setMode('new');
-$('modeGroup').onclick = () => { setMode('group'); $('prompt').focus(); };
+// You picked who the message is for. What you typed comes along, unless there is an unsent message for them already.
+function sendTo(m) {
+  const box = $('prompt'), from = draftKey, at = box.selectionStart, had = !!box.value || attached.length > 0; setMode(m);
+  if (!had || draftKey === from || box.value || attached.length) return;
+  const d = drafts.get(from); drafts.delete(from);
+  box.value = d.text; box.setSelectionRange(at, at); attached.push(...d.images); renderAttached(); storeDrafts(); fitBox();
+}
+$('modeContinue').onclick = () => sendTo('continue');
+$('modeNew').onclick = () => sendTo('new');
+$('modeGroup').onclick = () => { sendTo('group'); $('prompt').focus(); };
 // ---------- pictures: paste (or drop) a screenshot; it shows as a thumbnail, the box gets "[Image #1]" to refer to it ----------
 const attached = [];                       // { n, type, data (base64), url (for the thumbnail) }
 let imgN = 0;
@@ -936,13 +943,13 @@ document.addEventListener('drop', (e) => {
 
 // Send what's in the box. If the pal is already working: normally it's queued (Claude reads it after the step it's
 // on, like typing while it works in the terminal); `now` interrupts the current step first.
-async function send(now = false, asNew = false) {                               // asNew: for a new pal, whoever is selected
+async function send(now = false) {
   const text = $('prompt').value.trim();
   if (!text && !attached.length) return;
   if (attached.some((im) => !im.data)) return toast('Still getting the picture ready…');
   const crew = /^\/update\s*$/i.test(text);                                      // (about a group, so not a message to everyone in it)
-  const target = !asNew && (mode === 'continue' || (crew && mode === 'group')) && selected && !selected.kid ? selected : null, from = draftKey;
-  if (!asNew && mode === 'group' && !crew) return sendToGroup(text, from);
+  const target = (mode === 'continue' || (crew && mode === 'group')) && selected && !selected.kid ? selected : null, from = draftKey;
+  if (mode === 'group' && !crew) return sendToGroup(text, from);
   $('go').disabled = true; $('nowBtn').disabled = true;
   try {
     const r = await api('/api/task', { prompt: text, images: attached.length ? attached.map(({ n, type, data }) => ({ n, type, data })) : undefined, petId: target?.id, now: target?.busy && now ? true : undefined, cwd: target ? undefined : $('cwd').value.trim() || undefined });
@@ -1245,12 +1252,11 @@ $('prompt').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !typed) { e.preventDefault(); return chooseSuggest(sg.i); }
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); return; }   // send right now (interrupts a busy pal)
-  if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line
+  if (e.key === 'Enter' && e.altKey && !e.isComposing) {                         // a new line, like Shift+Enter, which the box does by itself
     e.preventDefault(); const b = $('prompt');
     if (!document.execCommand('insertText', false, '\n')) { b.setRangeText('\n', b.selectionStart, b.selectionEnd, 'end'); b.dispatchEvent(new Event('input', { bubbles: true })); }   // (execCommand keeps undo working)
     return;
   }
-  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); send(false, true); }
 });
 $('modeContinue').addEventListener('click', updateSuggest);
 $('modeNew').addEventListener('click', updateSuggest);
