@@ -1,5 +1,5 @@
 // Everything with the keyboard. One rule: arrows go to what is there on the screen, Enter opens it, Esc closes it, and letters always go to the message box.
-//   top buttons  ↕  cards  ↕  pals and houses  ↕  a pal's own buttons  ↕  message box  ↕  folder, Manager, Shop
+//   top buttons  ↕  cards  ↕  pals and houses  ↕  a pal's own buttons  ↕  Ask / New pal  ↕  message box  ↕  folder, Manager, Shop
 const $ = (id) => document.getElementById(id);
 const seen = (n) => !!n && n.getClientRects().length > 0 && !n.disabled;
 const KEYS = 'button:not(:disabled), input, textarea, select, summary, a[href], [tabindex="0"]';
@@ -22,6 +22,17 @@ export function nearest(from, list, key) {
 }
 const near = (from, list, key) => { const others = list.filter((n) => n !== from); return others[nearest(from.getBoundingClientRect(), others.map((n) => n.getBoundingClientRect()), key)]; };
 
+// Is the cursor on the first line you see? A long line wraps, and only a copy of the text with the same shape can tell where
+function onTopLine(box) {
+  const at = box.selectionStart, v = box.value; if (at !== box.selectionEnd || v.slice(0, at).includes('\n')) return false;
+  const css = getComputedStyle(box), copy = document.createElement('div'), mark = document.createElement('span'); mark.textContent = '\u2060';
+  for (const k of ['font', 'letterSpacing', 'padding', 'border']) copy.style[k] = css[k];
+  Object.assign(copy.style, { position: 'fixed', top: 0, left: 0, visibility: 'hidden', boxSizing: 'border-box', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: `${box.clientWidth + 2 * parseFloat(css.borderLeftWidth)}px` });
+  copy.append(v.slice(0, at), mark, v.slice(at)); document.body.append(copy);
+  const top = copy.getBoundingClientRect().top + parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop), r = mark.getBoundingClientRect(), on = r.top < top + r.height / 2;
+  copy.remove(); return on;
+}
+
 // pals(): every pal · stand(p): what you see of it (its house, or the pal) · menus: [{ el, close(), quiet }], the small windows (quiet: nothing in it to use, so the arrows go on as usual)
 export function setupKeys({ pals, stand, selected, select, wheel, openWheel, openLog, chat, manager, menus, wide, isNew, guide, used }) {
   const prompt = $('prompt'), body = document.body, kb = () => body.classList.contains('kb');
@@ -32,6 +43,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   const toPal = () => { const p = selected() || pals()[0]; return goTo(p ? stand(p) : prompt); };
   const cardOf = (p) => [...$('askdock').children].find((c) => c._beside === p) || $('askdock').firstElementChild;
   const ownOf = (p) => all(stand(p), '.vac, .pal-stop');
+  const who = () => all($('seg')).find((n) => n.classList.contains('on')), above = () => goTo(all($('queued'))[0]) || goTo(all($('tipCard'))[0]) || toPal();
   const menu = () => menus.find((m) => !m.quiet && seen(m.el)), openMenu = () => menu() || menus.find((m) => seen(m.el));
   const lists = (a) => a.nextElementSibling?.matches('[data-folders]') && seen(a.nextElementSibling);   // a folder box with a ▾ list: ↓ opens that
   const side = () => [$('logpanel'), $('shop'), $('managerPanel'), $('book')].filter(seen);
@@ -87,14 +99,18 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     if (a.id === 'manager' || a.id === 'shopfront') { if (flat) goTo(corners().find((n) => n !== a)); else if (up) goTo(isNew() ? $('cwd') : prompt); return true; }
     if (a === prompt) {
       if (!$('suggest').hidden) return false;                                  // the list of commands and tags has its own arrows
-      const v = a.value, start = !a.selectionStart && !a.selectionEnd, end = a.selectionStart === v.length && a.selectionEnd === v.length;
+      const v = a.value, end = a.selectionStart === v.length && a.selectionEnd === v.length;
       if (wide.on()) return false;
-      if (up && start) return goTo(all($('queued'))[0]) || goTo(all($('tipCard'))[0]) || toPal();
+      if (up && onTopLine(a)) return goTo(who()) || above();
       if (down && end) return goTo(isNew() ? $('cwd') : corners()[0]) || true;
       if (flat && !v) { const seg = all($('seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))]?.click(); goTo(prompt); return true; }
       return false;
     }
     if (a === $('cwd')) { if (up) return goTo(prompt); if (down && !lists(a)) return goTo(corners()[0]) || true; return false; }   // (↓ opens the folder list)
+    if (a.closest('#seg')) {                                                   // who the message is for: ← and → pick somebody else
+      if (flat) { const seg = all($('seg')), to = seg[seg.indexOf(a) + step]; if (to) { to.click(); goTo(to); } } else if (up) above(); else goTo(prompt);
+      return true;
+    }
     if (a.closest('.dock')) { if (flat) goTo(near(a, all(document.querySelector('.dock')), key)); else if (up && !a.closest('.cwd')) toPal(); else goTo(prompt); return true; }
     const p = palOf(a), mine = palOf(a.closest('.house, .pet-wrap')), houses = all($('homes'), '.house');
     if (mine && !p && !a.classList.contains('kid')) {                          // on one of a pal's own buttons
@@ -162,12 +178,13 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     if (!pals().length) return say();
     if (wheel.isOpen()) return say([four, 'aim'], [['⏎'], 'do it'], [['a…'], 'just type'], [['esc'], 'close']);
     if (wide.on()) return say([['⏎'], 'send'], [['tab'], 'make it small']);
-    if (!kb()) return say([['↑'], 'to the pals']);
+    if (!kb()) return say([['↑'], a === prompt ? 'Ask / New pal' : 'to the pals']);
     if (menu()) return say([['↑', '↓'], 'choose'], [['⏎'], 'do it'], [['esc'], 'close']);
     if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
     if (a.closest('.panel')) return say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'close']);
     if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
-    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['tab'], 'bigger']) : say([['tab'], 'bigger'], [['↑'], 'pals'], [['←', '→'], 'Ask / New pal'], [['↓'], isNew() ? 'folder' : 'Manager, Shop']);
+    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['shift', '⏎'], 'new line'], [['↑'], 'Ask / New pal']) : say([['tab'], 'bigger'], [['↑'], 'Ask / New pal'], [['↓'], isNew() ? 'folder' : 'Manager, Shop']);
+    if (a.closest('#seg')) return say([['←', '→'], 'Ask / New pal'], [['↓'], 'write'], [['↑'], 'pals']);
     say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
   }
   for (const ev of ['keyup', 'input', 'pointerup']) document.addEventListener(ev, () => hint());
@@ -177,7 +194,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     [[['←', '↑', '→', '↓'], 'Go to what is there'], [['⏎'], 'Open it or do it'], [['esc'], 'Close, back to the pal'], [['a…'], 'Just type: it goes to the pal you picked']],
     'On a pal', [[['⏎'], 'Its wheel'], [['space'], 'A quick look at its Log'], [['1', '–', '9'], 'Jump to that pal'], [['↑'], 'Its question, if it asks one'], [['↓'], 'Its Stop or Give vacation button, then the message box']],
     'In the wheel', [[['1', '–', '8'], 'Do that action right away'], [['0'], 'Pet it']],
-    'In the message box', [[['←', '→'], 'Empty box: Ask, 📣 group or ✨ New pal'], [['↓'], 'Folder, Manager and Shop'], [['alt', '⏎'], 'A new line'], [['shift', '⏎'], 'Send it to a new pal'], [['ctrl', '⏎'], 'Send now'], [['tab'], 'Bigger writing view, and small again'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
+    'In the message box', [[['↑'], 'On the first line: to Ask, 📣 group and ✨ New pal. ← → picks, ↓ goes back'], [['↓'], 'Folder, Manager and Shop'], [['shift', '⏎'], 'A new line'], [['ctrl', '⏎'], 'Send now'], [['tab'], 'Bigger writing view, and small again'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
   ];
   function help(open = card.hidden) {
     const inside = card.contains(document.activeElement); card.hidden = !open;
