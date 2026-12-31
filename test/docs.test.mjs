@@ -86,3 +86,10 @@ test('the front page and the rules stay short', () => {
     assert.ok(n <= max, `${f} has ${n} lines, the limit is ${max}. Move details to docs/ and link to them.`);
   }
 });
+
+test('no test can use the real Claude, which costs money', () => {
+  const dir = new URL('./', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.mjs'))) {
+    for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n')) if (/spawn\(process\.execPath, \['server\.mjs'\]/.test(line)) assert.match(line, /CLAUDE_BIN/, `${f} starts the app without a stand-in for Claude`);
+  }
+});

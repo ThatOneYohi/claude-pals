@@ -96,7 +96,7 @@ test('the weather is mostly clear, never bad twice in a row, and every scenery h
 async function app(t, state) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'pals-test-')), port = 20_000 + Math.floor(Math.random() * 20_000), url = `http://localhost:${port}`;
   const start = async () => {
-    const s = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PALS_NO_UPDATE_CHECK: '1', PALS_HOME: home, PORT: String(port), PET_TOKEN: 'test' } });
+    const s = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PALS_NO_UPDATE_CHECK: '1', PALS_HOME: home, PORT: String(port), PET_TOKEN: 'test', CLAUDE_BIN: '/no/claude/in/tests' } });
     await new Promise((ok, no) => { s.stdout.on('data', (d) => String(d).includes('Open:') && ok()); s.once('exit', () => no(new Error('server stopped'))); }); return s;
   };
   const stop = (s) => new Promise((r) => { if (s.exitCode !== null) return r(); s.once('exit', r); s.kill(); });
