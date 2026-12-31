@@ -15,14 +15,14 @@ export function mark(steps, s, name) {
   const wait = [...new Set(s.after.map((id) => steps.find((x) => x.id === id)).filter((x) => x && x.state !== 'done' && x.who !== s.who).map((x) => name(x.who)))];
   return wait.length ? `💤 After ${wait.join(' and ')}` : isReady(steps, s) ? '💤 Next' : '💤 Later';
 }
-const TAG = { check: '🔎 Added by the check', you: '💬 From you' };
+const TAG = { check: '🔎 Added by the check', you: '💬 From you', later: '✍️ Added later' };
 
-// name(who), face(who): how a pal looks · open(who): you click its face · tick(step, on): in a plan, "Wait for my OK after this"
-export function stepBox(steps, s, { name, face, open, tick }) {
+// name(who), face(who): how a pal looks · open(who): you click its face · tick(step, on): "Wait for my OK after this", on what is not done · live: it runs, so say how each step is
+export function stepBox(steps, s, { name, face, open, tick, live }) {
   const look = keyed(el('button', { type: 'button', className: 'fl-face', title: `About ${name(s.who)}`, ariaLabel: `About ${name(s.who)}`, onclick: () => open(s.who) }, face(s.who)), `face ${s.id}`);
-  const ok = tick && keyed(el('input', { type: 'checkbox', checked: s.ok, onchange: () => tick(s, ok.checked) }), `ok ${s.id}`);
+  const ok = tick && ['later', 'doing'].includes(s.state) && keyed(el('input', { type: 'checkbox', checked: s.ok, onchange: () => tick(s, ok.checked) }), `ok ${s.id}`);
   return el('div', { className: `fl-step ${s.state}` }, look, el('div', {}, el('b', { textContent: s.text }), el('small', { textContent: `${name(s.who)} · done when ${s.when}` }), s.by && el('span', { className: 'fl-tag', textContent: TAG[s.by] })),
-    !tick && el('span', { className: 'fl-mark', textContent: mark(steps, s, name) }), ok && el('label', { className: 'fl-ok' }, ok, 'Wait for my OK after this'));
+    live && el('span', { className: 'fl-mark', textContent: mark(steps, s, name) }), ok && el('label', { className: 'fl-ok' }, ok, 'Wait for my OK after this'));
 }
 export function flowList(steps, how) {
   const all = stages(steps);

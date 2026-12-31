@@ -105,7 +105,7 @@ export const PAGES = [
     more: ['Click a pal in the plan to pick its model, effort and prompt.', 'Tick **Wait for my OK** at a step you want to see first.', '**💬 Change something** works your own words into the plan.', 'It uses several times the tokens of one pal. **🧍 One pal instead** switches for free.', 'The manager adds a designer or QA when the job needs it. You can also ask.'] },
   { id: 'flow', in: 'team', icon: '➡️', name: 'Follow the workflow', find: 'steps order waits next stopped approve ok done', at: '.gtag, .hg-name, #manager, #managerBtn',
     say: 'Click the **name of a squad** to see its steps. A pal starts by itself when the steps before its own are done.',
-    more: ['Who waits costs nothing.', 'A dot on the name: a step needs you. Say it is good, or what should change.', 'When a pal asks something, the next one does not start.', 'Until its first task, you can change the model on the **🪪 Card** of a pal.'] },
+    more: ['A dot on the name: a step needs you. When a pal asks something, the next one does not start.', '**💬 Change something** works your words into the steps by itself. Telling a pal works too.', 'Tick **Wait for my OK** at any step that is not done.', 'When QA finds something, it looks again after the fix.', 'Until its first task, you can change the model on the **🪪 Card** of a pal.'] },
   { id: 'standards', in: 'team', icon: '📏', name: 'Set your standards', find: 'rules behave quality subject preferences', at: '#manager, #managerBtn',
     say: 'Under the hand, **📏 Standards** is where you write how you expect pals to work. The manager uses them for everyone it hires.',
     more: ['Write them for everyone, or per subject, like *dev* or *qa*.', 'Each candidate\'s card shows what it took from them.'] },

@@ -29,7 +29,10 @@ const tool = (name, input) => out({ type: 'assistant', message: { content: [{ ty
 if (argv.includes('--json-schema')) {
   const all = require('fs').readFileSync(0, 'utf8'), give = (o, ms) => setTimeout(() => out({ type: 'result', is_error: false, total_cost_usd: 0.04, structured_output: o }), ms);
   const wish = /<change>\\n([\\s\\S]*?)\\n<\\/change>/.exec(all)?.[1];
-  if (wish) {                                                                   // one more step, just before the last one
+  if (wish && all.includes('The work below is going on')) {                     // while they work: one more step, before the last one if that did not start
+    const steps = [...all.matchAll(/^\\d+\\. \\[who ([^\\]]*)\\] (.*) \\| done when (.*?) \\| after: (.*?) \\| ok: (\\w+) \\| (.*)$/gm)].map((m, i) => ({ was: i + 1, who: +m[1] || 1, text: m[2], when: m[3], after: m[4] === 'nothing' ? [] : m[4].split(',').map(Number), ok: m[5] === 'true', free: m[6] === 'NOT STARTED' })), last = steps.at(-1).free ? steps.pop() : null, n = steps.length + 1;
+    give({ steps: [...steps, { was: 0, who: 2, text: wish.slice(0, 80), when: 'it is what you asked for', after: [1], ok: false }, ...(last ? [{ ...last, after: [...last.after, n] }] : [])].map(({ free, ...s }) => s), dropped: [], notes: ['Added a step for what you asked: ' + wish.slice(0, 60)] }, 3000);
+  } else if (wish) {                                                                   // one more step, just before the last one
     const steps = [...all.matchAll(/^\\d+\\. \\[who (\\d)\\] (.*) \\| done when (.*?) \\| after: ([^|\\n]*)(.*)$/gm)].map((m) => ({ who: +m[1], text: m[2], when: m[3], after: m[4].trim() === 'nothing' ? [] : m[4].split(',').map(Number), ok: !!m[5] })), last = steps.pop(), n = steps.length + 1;
     give({ steps: [...steps, { who: 1, text: wish.slice(0, 80), when: 'it is what you asked for', after: [1], ok: false, added: true }, { ...last, after: [...last.after, n] }], notes: ['Added a step for what you asked.'] }, 2500);
   } else if (all.includes('# The steps')) give({ steps: CHECKED, notes: ['Nobody made cancelling, so I added a step for it.'] }, 2500);
@@ -47,9 +50,11 @@ else {
     else if (/^Make the cal/.test(now)) work(['server/calendar/slots.js', 'server/calendar/book.js'], 'The calendar works. I booked the same time twice, and the second one was refused.' + done);
     else if (/^Write/.test(now)) work(['server/mail/text.md'], 'Which name should be under the e-mail? I can\\'t find the name of the shop anywhere.');
     else if (/^Let/.test(now)) work(['server/calendar/cancel.js'], 'Customers can cancel, and the time is free again.' + done);
-    else if (/^Try/.test(now)) work(['test/booking/list.md'], 'I tried 12 ways to book. One is wrong: with an empty name you can still book.' + done);
+    else if (/^Try/.test(now)) work(['test/booking/list.md'], 'I tried 12 ways to book. One is wrong: with an empty name you can still book.\\n\\nNOT GOOD YET\\nSTEP DONE');
+    else if (/^Look once/.test(now)) work(['test/booking/list.md'], 'The empty name is refused now. All 12 ways work, so try it yourself: open web/page.html.' + done);
     else if (/^Put/.test(now)) work(['web/page.html', 'web/book.js', 'web/try.md'], 'I fixed the empty name that QA found. Then I booked a time from start to end, and the e-mail came in. Try it yourself: open web/page.html.' + done);
     else if (/About your step|where you stopped|Your step now/.test(said)) work(['notes.md', 'web/page.html'], 'Done, I worked that in and tried it.' + done);
+    else if (/also/i.test(said) && !/Your step now/.test(said)) work(['notes.md'], 'Good idea. That is more than my own step, so I put it in the workflow.\\nPLAN CHANGE: ' + String(m.message.content).split('\\n').find((l) => /also/i.test(l)).slice(0, 100));
     else work(['notes.md'], 'This is a demo, so I only pretend to work. 🐾');
   }).on('close', () => process.exit(0));
 }`, { mode: 0o755 });

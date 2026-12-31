@@ -184,6 +184,8 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
     pass: (e, b) => attempt(b, async () => { await api('/api/group/pass', { id: team.id, pass: e.id }); if (!crew.group(team.id)?.auto) toast('🤝 Passed on. Below you can let the group do this by itself.'); }),
     card: (p) => { show(false); crew.card(p); },
     step: (s, how, text, b, id) => (how === 'again' && !text.trim() ? redraw(`text ${id}`) : attempt(b, async () => { await api('/api/group/step', { id: team.id, step: s.id, do: how, text }); used('flow'); team.drafts.delete(id); redraw(); })),
+    tick: (s, on) => api('/api/group/step', { id: team.id, step: s.id, do: 'tick', ok: on }).catch((e) => { toast(e.message); redraw(); }),
+    change: (text, b) => (!text.trim() ? redraw('text change') : attempt(b, async () => { await api('/api/group/change', { id: team.id, text }); used('flow'); team.drafts.delete('change'); redraw('own change'); })),
     clear: (b) => attempt(b, () => api('/api/group', { action: 'clear', id: team.id })),
     auto: (on) => api('/api/group', { action: 'auto', id: team.id, on }).catch((e) => { toast(e.message); redraw(); }),
   };

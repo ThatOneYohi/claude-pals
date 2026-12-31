@@ -24,7 +24,7 @@ import { offerFor, covered } from './rules.mjs';
 import { CHAPTERS, PAGES } from './public/guide.js';
 import { openSignals, leftovers } from './leftovers.mjs';
 import { writeReport, plainReport, cleanReport } from './report.mjs';
-import { reviewFlow, cleanQuestion, savedFlow, flowBrief, stepMessage, saysDone, withoutDone, isOpen, isReady, isOver, REMINDER } from './flow.mjs';
+import { reviewFlow, changeFlow, checkAgain, cleanQuestion, savedFlow, flowBrief, stepMessage, saysDone, saysBad, planChanges, withoutDone, isOpen, isReady, isOver, REMINDER } from './flow.mjs';
 import { STATUS_QUESTION, wrapPass, cleanForm, savedForm, plainForm, groupRecord, writeGroupReport } from './group.mjs';
 import { cleanTodos, mergeTodos, todosRecord, handoverJob, MAX_NOTE } from './todos.mjs';
 import { scout, cleanCandidate, asSolo, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
@@ -909,6 +909,7 @@ function finishTurn(pet, msg) {
   const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
   const raw = typeof msg.result === 'string' ? msg.result : '', text = withoutDone(raw);
   const step = ok && !status ? stepOver(pet, raw) : null;
+  if (ok && !status) for (const w of planChanges(raw)) palWants(pet, w);
   if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); if (reward) addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
   else addLog(pet, 'err', text || 'Something went wrong.');
   recordJournal(pet, ok, text); pet.status = false;
@@ -1077,6 +1078,8 @@ function run(pet, prompt, retried = false, images = []) {
   pet.ended = pet.real = null;
   const mine = stepOf(pet);
   if (mine && !retried && !pet.status && !isTrip(prompt) && !prompt.startsWith('/')) { if (mine.state !== 'doing') { mine.state = 'doing'; tellGroups(); } if (!/STEP DONE/.test(prompt)) prompt += REMINDER; }
+  const waits = !retried && !mine && !pet.status && !isTrip(prompt) && !prompt.startsWith('/') && state.groups.find((g) => g.id === pet.group)?.flow;
+  if (waits && waits.first[pet.id]) { prompt = `${waits.first[pet.id]}\n\n# Before your first step\nNone of your steps has started yet, so don't begin with them. For now there is only this:\n\n${prompt}`; delete waits.first[pet.id]; }   // you or a teammate wrote to it before its turn
   const resumed = !!pet.sessionId;
   const args = claudeArgs(pet);
   if (resumed) args.push('--resume', pet.sessionId);
@@ -1282,7 +1285,7 @@ function hire(body) {
   team.forEach((pal, i) => emit({ type: 'hired', petId: pal.id, nth: i }));
   if (squad) {
     const steps = open.team.steps.map(({ by, ...s }, i) => ({ ...s, who: team[s.who].id, ok: typeof body.oks?.[i] === 'boolean' ? body.oks[i] : s.ok })), members = team.map((p, i) => ({ ...crew[i], id: p.id, name: p.name }));
-    group.flow = { steps, names: Object.fromEntries(team.map((p) => [p.id, p.name])), duties: Object.fromEntries(team.map((p, i) => [p.id, crew[i].approach])), first: Object.fromEntries(team.map((p, i) => [p.id, flowBrief({ name, plan: plan + decided }, members, steps, p.id, crew[i].brief)])) };
+    group.flow = { steps, names: Object.fromEntries(team.map((p) => [p.id, p.name])), duties: Object.fromEntries(team.map((p, i) => [p.id, crew[i].approach])), owns: Object.fromEntries(team.map((p, i) => [p.id, crew[i].owns.join(', ')])), plan: plan + decided, wishes: [], changes: [], notes: [], told: {}, asked: 0, first: Object.fromEntries(team.map((p, i) => [p.id, flowBrief({ name, plan: plan + decided }, members, steps, p.id, crew[i].brief)])) };
     tellGroups(); goOn(group);
   } else {
     const pal = team[0], todo = open.team && body.solo === true ? `\n\n# All the steps\n${open.team.steps.map((s) => `- ${s.text}. Done when ${s.when}.`).join('\n')}` : '', text = crew[0].brief + (open.team ? decided : '') + todo;
@@ -1299,6 +1302,7 @@ const stepOf = (pet) => state.groups.find((g) => g.id === pet.group)?.flow?.step
 const flowOver = (pet) => { const f = state.groups.find((g) => g.id === pet.group)?.flow; return !!f && isOver(f); };
 function goOn(g) {
   if (!g?.flow || !state.groups.includes(g) || updating || swapping || handedOver) return;
+  if (g.flow.wishes.length) return workIn(g);                                  // (first the change, then who is next)
   const { flow } = g; let news = false;
   for (const s of flow.steps) {
     const pet = pets.get(s.who), here = pet?.group === g.id;
@@ -1306,11 +1310,12 @@ function goOn(g) {
     if (!here || !isReady(flow, s) || pet.busy || pet.trip || pet.waiting.length || pet.followups.length || stepOf(pet)) continue;
     s.state = 'doing'; news = true;
     const from = s.after.map((id) => flow.steps.find((x) => x.id === id)).filter((x) => x.who !== s.who && x.said), brief = flow.first[pet.id];
-    delete flow.first[pet.id];
-    const now = stepMessage(s, flow.steps.indexOf(s) + 1, from.map((x) => ({ name: flow.names[x.who], text: x.text, said: x.said })));
+    const fresh = { changes: flow.changes.slice(flow.told[pet.id] || 0), steps: flow.steps, names: flow.names };
+    delete flow.first[pet.id]; flow.told[pet.id] = flow.changes.length;
+    const now = stepMessage(s, flow.steps.indexOf(s) + 1, from.map((x) => ({ name: flow.names[x.who], text: x.text, said: x.said })), fresh);
     if (brief) addLog(pet, 'you', brief);
     for (const x of from) addLog(pet, 'mail', x.said, { from: flow.names[x.who] });
-    addLog(pet, 'you', stepMessage(s, flow.steps.indexOf(s) + 1, []));
+    addLog(pet, 'you', stepMessage(s, flow.steps.indexOf(s) + 1, [], fresh));
     for (const id of new Set(from.map((x) => x.who))) if (pets.has(id)) emit({ type: 'mail', petId: id, to: pet.id });
     emit({ type: 'start', petId: pet.id });
     run(pet, (brief ? `${brief}\n\n` : '') + now);
@@ -1322,6 +1327,10 @@ function stepOver(pet, text) {
   const s = stepOf(pet); if (!s) return null;
   if (saysDone(text)) s.ready = true;
   s.said = clip(withoutDone(text), 12_000);
+  if (s.ready && saysBad(text)) {                                              // it checked something, and that has to be fixed
+    const { flow } = state.groups.find((g) => g.id === pet.group);
+    if (s.check || !checkAgain(flow, s)) delete s.ready;                       // still wrong after the second look, or nobody goes on: you decide
+  }
   if (s.ready && !s.ok) s.state = 'done'; else Object.assign(s, { state: 'you', why: s.ready ? 'ok' : 'stuck' });
   persistSoon(); tellGroups();
   if (s.state === 'done') setImmediate(goOn, state.groups.find((g) => g.id === pet.group));
@@ -1331,6 +1340,10 @@ function stepOver(pet, text) {
 async function decideStep(body) {
   const g = groupById(body.id), s = g.flow?.steps.find((x) => x.id === String(body.step)), text = String(body.text ?? '').trim();
   if (!s) throw fail(404, 'That step is not there any more.');
+  if (body.do === 'tick') {                                                    // "Wait for my OK after this", as long as it is not done
+    if (!['later', 'doing'].includes(s.state)) throw fail(409, 'That step is done already.');
+    s.ok = body.ok === true; persistSoon(); return tellGroups();
+  }
   if (body.do === 'good') {
     if (s.state !== 'you' && s.state !== 'stopped') throw fail(409, 'That is settled already.');
     if (pets.get(s.who)?.busy && s.why !== 'left') throw fail(409, 'It is just finishing. Try again in a moment.');
@@ -1341,6 +1354,37 @@ async function decideStep(body) {
   if (body.do === 'again' && !text) throw fail(400, 'Say something first!');
   delete s.ready;
   await startTask({ petId: s.who, prompt: body.do === 'again' ? `About your step "${s.text}"\n\n${text}` : 'Go on with your step where you stopped. Something you were doing may be half finished, so check that first.' });
+}
+// Something has to change while they work: you said so in the panel, or a pal heard it in its task. It is worked into the steps that did not start, in the background and without asking you.
+// Who works goes on meanwhile. Nobody new starts until it is in, which takes some seconds. g.flow.wishes is saved, so a restart does not lose it.
+const changing = new Set();
+function wantChange(g, text) { g.flow.wishes.push(text); persistSoon(); tellGroups(); workIn(g); }
+function changeRunning(body) {
+  const g = groupById(body.id), text = String(body.text ?? '').trim();
+  if (!g.flow) throw fail(404, 'That group has no workflow any more.');
+  if (!text) throw fail(400, 'Say what should change.');
+  if (text.length > 2000) throw fail(400, 'That is a lot to change at once. Say it shorter.');
+  if (g.flow.wishes.length >= 10) throw fail(429, 'I am still working in what you said before. Try again in a moment.');
+  if (!inGroup(g).some((p) => g.flow.names[p.id])) throw fail(404, 'There is nobody left in this squad.');
+  g.flow.asked = 0; wantChange(g, text);
+}
+function palWants(pet, text) {
+  const g = state.groups.find((x) => x.id === pet.group); if (!g?.flow?.names[pet.id]) return;
+  addLog(pet, 'tool', `✍️ For the workflow: ${text}`);
+  if (g.flow.asked >= 5 || g.flow.wishes.length >= 10) { g.flow.notes = [`😖 ${pet.name} asked for one more change. That is a lot, so say it here if you want it: ${clip(text, 160)}`]; persistSoon(); return tellGroups(); }   // (so pals can't keep making work for each other)
+  g.flow.asked++; wantChange(g, text);
+}
+function workIn(g) {
+  const { flow } = g, wishes = flow.wishes.slice(), members = inGroup(g).filter((p) => flow.names[p.id]).map((p) => ({ id: p.id, name: p.name }));
+  if (changing.has(g.id) || !wishes.length || updating || swapping || handedOver) return;
+  if (!members.length) { flow.wishes = []; return tellGroups(); }
+  changing.add(g.id);
+  changeFlow({ bin: CLAUDE_BIN, env: PAL_ENV, flow, members, wish: wishes.join('\n\n') }, (r) => {
+    changing.delete(g.id); if (g.flow !== flow || !state.groups.includes(g)) return;
+    const steps = r?.merge(flow.steps); flow.wishes.splice(0, wishes.length);
+    if (steps) { flow.steps = steps; flow.changes.push(...wishes); flow.notes = r.notes; } else flow.notes = [`😖 I could not work this in, so the steps stay: ${clip(oneLine(wishes.join(' '), 400), 160)}`];
+    persistSoon(); tellGroups(); goOn(g);
+  });
 }
 // The model of a pal, until its first task: after that a change would make it read its whole conversation again
 function changeBrain(body) {
@@ -1382,7 +1426,7 @@ const andList = (names) => new Intl.ListFormat('en').format(names);
 const groupById = (id) => { const g = state.groups.find((x) => x.id === String(id)); if (!g) throw fail(404, 'That group is not there any more.'); return g; };
 const showGroup = ({ passed, report: r, flow, ...g }) => {                            // news: how many tasks its pals finished since the report
   const here = new Set(inGroup(g).map((p) => p.id));
-  return { ...g, ...(flow ? { flow: { names: flow.names, duties: flow.duties, steps: flow.steps.map(({ said, ready, ...s }) => ({ ...s, ...(s.state === 'you' && said ? { said: said.length > 600 ? `…${said.slice(-600)}` : said } : {}) })) } } : {}), ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
+  return { ...g, ...(flow ? { flow: { names: flow.names, duties: flow.duties, notes: flow.notes, wishes: flow.wishes, steps: flow.steps.map(({ said, ready, ...s }) => ({ ...s, ...(s.state === 'you' && said ? { said: said.length > 600 ? `…${said.slice(-600)}` : said } : {}) })) } } : {}), ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
 };
 const saidIn = (p) => p.log.filter((e) => e.kind === 'pet' && !e.actor && e.text.trim());
 // What a pal said about its last finished work, to pass on: { text, key }, or null when it is working, failed, or never finished anything
@@ -1868,7 +1912,7 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
-const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/group/update', '/api/group/answer', '/api/group/pass', '/api/group/step', '/api/manager', '/api/manager/change', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
+const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/group/update', '/api/group/answer', '/api/group/pass', '/api/group/step', '/api/group/change', '/api/manager', '/api/manager/change', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
 // Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
 function whyNot() {
   const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
@@ -1992,6 +2036,7 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/manager/hire') out = hire(body);
       else if (url.pathname === '/api/manager/standards') out = await standards(body);
       else if (url.pathname === '/api/group/step') await decideStep(body);
+      else if (url.pathname === '/api/group/change') changeRunning(body);
       else if (url.pathname === '/api/brain') changeBrain(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
@@ -2056,7 +2101,7 @@ const server = http.createServer(async (req, res) => {
         } else if (!g) throw fail(404, 'That group is not there any more.');
         else if (act === 'rename') { const name = cleanGroupName(body.name); if (!name) throw fail(400, 'Give the group a name.'); g.name = name; }
         else if (act === 'color') { if (!GROUP_COLORS.includes(body.color)) throw fail(400, 'Not one of the group colours.'); g.color = body.color; }
-        else if (act === 'clear') { if (g.flow && !isOver(g.flow)) throw fail(409, 'The workflow is not finished yet.'); delete g.flow; }   // put a finished workflow away
+        else if (act === 'clear') { if (g.flow && (!isOver(g.flow) || g.flow.wishes.length)) throw fail(409, 'The workflow is not finished yet.'); delete g.flow; }   // put a finished workflow away
         else if (act === 'auto') g.auto = body.on === true;                    // pass on finished work by itself, after an update
         else if (act === 'delete') { state.groups = state.groups.filter((x) => x !== g); for (const q of pets.values()) if (q.group === g.id) q.group = ''; }
         else throw fail(400, 'Unknown group action.');

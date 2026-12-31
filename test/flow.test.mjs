@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanSteps, keepLast, simpleSteps, cleanQuestion, savedFlow, saysDone, withoutDone, flowBrief, stepMessage } from '../flow.mjs';
+import { cleanSteps, mergeSteps, checkAgain, planChanges, saysBad, keepLast, simpleSteps, cleanQuestion, savedFlow, saysDone, withoutDone, flowBrief, stepMessage } from '../flow.mjs';
 import { stages, waitLine } from '../public/flow.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,6 +42,26 @@ test('only the last line makes a step done', () => {
   assert.deepEqual([withoutDone('Ready.\n\nSTEP DONE'), withoutDone('STEP DONE'), withoutDone('Not yet')], ['Ready.', '✅', 'Not yet']);
 });
 
+test('a change keeps what started, your ticks, and what Claude forgot', () => {
+  const now = () => [['s1', 'a', 'done'], ['s2', 'b', 'doing'], ['s3', 'a', 'later'], ['s4', 'b', 'later']].map(([id, who, state], i) => ({ id, who, text: `Do ${id}`, when: 'ok', after: i ? [`s${i}`] : [], ok: id === 's3', state, said: '' }));
+  const give = (was, who, text, after = []) => ({ was, who, text, when: 'ok', after, ok: false }), merge = (raw, dropped = [], steps = now()) => mergeSteps(steps, ['s1', 's2', 's3', 's4'], raw, dropped, ['a', 'b']), show = (l) => l?.map((s) => [s.id, s.text, s.after.join(), s.ok, s.by]);
+  assert.deepEqual(show(merge([give(1, 2, 'Hacked'), give(2, 1, 'Hacked'), give(3, 1, 'Do more', [2]), give(0, 2, 'Extra', [2]), give(4, 2, 'Do s4', [3])])),
+    [['s1', 'Do s1', '', false, undefined], ['s2', 'Do s2', 's1', false, undefined], ['s3', 'Do more', 's2', true, undefined], ['s5', 'Extra', 's2', false, 'later'], ['s4', 'Do s4', 's3,s5', false, undefined]], 'the last step waits for the new one');
+  assert.deepEqual(show(merge([give(0, 1, 'Extra', []), give(4, 2, 'Do s4', [])])).map((s) => s[0]), ['s1', 's2', 's3', 's5', 's4'], 'what it forgot stays');
+  assert.deepEqual(show(merge([give(4, 2, 'Do s4', [])], [1, 3])).map((s) => s[0]), ['s1', 's2', 's4'], 'only what did not start can go');
+  const late = now(); late[2].state = 'doing'; assert.equal(merge([give(3, 1, 'x')], [3], late).length, 4, 'it started while Claude was thinking');
+  for (const bad of [[], [give(0, 9, 'x')], [give(0, 1, '')], [give(0, 1, 'x', [7])], [give(3, 1, 'x', [2]), give(4, 2, 'y', [1])]]) assert.equal(merge(bad), null);
+});
+
+test('who found mistakes looks once more, and then you', () => {
+  const steps = () => cleanSteps([step(1, 'Build'), step(2, 'Check', [1]), step(1, 'Fix', [2], { ok: true })], 2).map((s) => ({ ...s, who: 'ab'[s.who] })), flow = { steps: steps() };
+  checkAgain(flow, flow.steps[1]);
+  assert.deepEqual(flow.steps.map((s) => [s.id, s.who, s.after.join(), s.ok]), [['s1', 'a', '', false], ['s2', 'b', 's1', false], ['s3', 'a', 's2', false], ['s4', 'b', 's3', true]]);
+  assert.equal(checkAgain(flow, flow.steps[3]), null, 'nobody goes on after it');
+  const said = 'Two mistakes.\nPLAN CHANGE: add **gift cards**\n\nNOT GOOD YET\nSTEP DONE';
+  assert.deepEqual([planChanges(said), saysBad(said), withoutDone(said), saysBad('it is NOT GOOD YET'), planChanges('a PLAN CHANGE: x')], [['add **gift cards'], true, 'Two mistakes.', false, []]);
+});
+
 test('a pal hears the plan, its part and what the others made', () => {
   const members = [{ id: 'a', name: 'Bean', title: 'API', approach: 'Makes the API', owns: ['api/'] }, { id: 'b', name: 'Pip', title: 'Site', approach: 'Makes the site.', owns: ['web/'] }];
   const steps = [{ id: 's1', who: 'a', text: 'Make the list', when: 'it answers', after: [] }, { id: 's2', who: 'b', text: 'Show the list', when: 'you see it', after: ['s1'], ok: true }];
@@ -55,12 +75,13 @@ test('a pal hears the plan, its part and what the others made', () => {
 // The manager proposes the JSON in its job, and the check answers with "review" in there. A pal does what the text of its step says: ASK, HANG, or just done.
 const FAKE = `#!${process.execPath}
 const fs = require('fs'), argv = process.argv, flag = (n) => argv[argv.indexOf(n) + 1], out = (o) => console.log(JSON.stringify({ session_id: 's' + process.pid, ...o })), note = (o) => fs.appendFileSync(__filename + '.got', JSON.stringify(o) + '\\n');
-if (argv.includes('--json-schema')) {
-  const text = fs.readFileSync(0, 'utf8'), wish = /<change>\\n([\\s\\S]*?)\\n<\\/change>/.exec(text)?.[1], check = text.includes('# The steps\\n');
-  note({ kind: check ? 'check' : 'search', text, model: flag('--model') });
+if (argv.includes('--json-schema')) (() => {
+  const text = fs.readFileSync(0, 'utf8'), wish = /<change>\\n([\\s\\S]*?)\\n<\\/change>/.exec(text)?.[1], check = text.includes('# The steps\\n'), run = text.includes('The work below is going on');
+  note({ kind: run ? 'change' : check ? 'check' : 'search', text, model: flag('--model') });
+  if (run) return out(wish === 'no' ? { type: 'result', is_error: true, result: 'No' } : { type: 'result', is_error: false, structured_output: JSON.parse(wish.split('\\n\\n')[0]) });
   const job = JSON.parse(check ? text.split('# The job\\n')[1].split('\\n\\n# The shared plan')[0] : text.split('The job:\\n')[1]), answer = check ? (wish ? (wish === 'no' ? null : JSON.parse(wish)) : job.review) : job;
   out(answer ? { type: 'result', is_error: false, structured_output: answer } : { type: 'result', is_error: true, result: 'No' });
-} else if (!argv.includes('stream-json')) console.log('A job');
+})(); else if (!argv.includes('stream-json')) console.log('A job');
 else require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l);
   if (m.type === 'control_request') { out({ type: 'control_response', response: { request_id: m.request_id } }); return out({ type: 'result', is_error: true, result: 'Stopped.' }); }
@@ -70,7 +91,8 @@ else require('readline').createInterface({ input: process.stdin }).on('line', (l
   if (now.includes('HANG')) return;
   if (now.includes('DIE')) process.exit(3);
   if (now.includes('FAIL')) return out({ type: 'result', is_error: true, result: 'Out of luck' });
-  const result = now.includes('ASK') ? 'Which colour?' : text.startsWith('just talk') ? 'Nice weather' : 'Made it: ' + (now || 'again') + '\\n\\nSTEP DONE';
+  if (now.includes('BAD') || now.startsWith('Look once')) { const result = 'A mistake.\\n\\nNOT GOOD YET\\nSTEP DONE'; return out({ type: 'result', is_error: false, result, num_turns: 1, usage: {} }); }
+  const result = text.startsWith('also ') ? 'Sure.\\nPLAN CHANGE: ' + text.split('\\n')[0].slice(5) : now.includes('ASK') ? 'Which colour?' : text.startsWith('just talk') ? 'Nice weather' : 'Made it: ' + (now || 'again') + '\\n\\nSTEP DONE';
   out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } }); out({ type: 'result', is_error: false, result, num_turns: 1, usage: {} });
 });
 `;
@@ -178,4 +200,37 @@ test('a pal that fails or is stopped never starts the next one', async (t) => {
     await states('done done', n++);
   }
   assert.equal((await hello()).pets.length, 6);
+});
+
+test('a change while they work goes in by itself', async (t) => {
+  const { post, hello, until, got, states, hire } = await yard(t), wish = (steps) => JSON.stringify({ steps, dropped: [], notes: ['Added it.'] });
+  const r = await hire([step(1, 'ASK first'), step(2, 'Go on', [1]), step(1, 'Finish', [2])]); await states('you later later');
+  const change = (text) => post('/api/group/change', { id: r.group, text }), tick = (n, ok) => post('/api/group/step', { id: r.group, step: `s${n}`, do: 'tick', ok }), flow = async () => (await hello()).groups[0].flow;
+  assert.deepEqual([(await change(' ')).status, (await tick(1, true)).status, (await tick(2, true)).status], [400, 409, 200]);
+  assert.equal((await change('no')).status, 200); let f = (await until('it says that it failed', (h) => /^😖/.test(h.groups[0].flow.notes[0]))).groups[0].flow; assert.equal(f.steps.length, 3);
+  const add = wish([{ ...step(1, 'ASK first'), was: 1 }, { ...step(2, 'Go on', [1]), was: 2 }, { ...step(2, 'Gift cards', [1]), was: 0 }, { ...step(1, 'Finish', [2, 3]), was: 3 }]);
+  await change(add); f = (await until('it is in', (h) => h.groups[0].flow.steps.length === 4)).groups[0].flow;
+  assert.deepEqual([f.steps.map((s) => [s.text, s.ok, s.by]), f.notes, f.wishes], [[['ASK first', false, undefined], ['Go on', true, undefined], ['Gift cards', false, 'later'], ['Finish', false, undefined]], ['Added it.'], []], 'with your tick, and nothing asked');
+  assert.match(got('change').at(-1).text, /The shared plan\nGET[\s\S]*Owns: API[\s\S]*1\. \[who 1\] ASK first .* WAITS FOR THE USER\n2\. .*ok: true \| NOT STARTED/);
+  await post('/api/group/step', { id: r.group, step: 's1', do: 'good' }); await until('your tick works', (h) => h.groups[0].flow.steps[1].state === 'you' && h.pets.every((p) => !p.busy));
+  assert.match(got('pal').at(-1).text, /# The steps changed[\s\S]*Gift cards[\s\S]*# Your step now: 2/, 'who starts now hears it');
+  await tick(4, true); await post('/api/group/step', { id: r.group, step: 's2', do: 'good' }); await until('the new step waits too', (h) => h.groups[0].flow.steps[2].state === 'you' && h.pets.every((p) => !p.busy));
+  const h = await hello(), api = h.pets.find((p) => p.name === r.squad[0]);
+  const more = wish([{ ...step(1, 'More'), was: 0 }]);
+  await post('/api/task', { petId: api.id, prompt: `also ${more.slice(0, 480)}` });   // you told a pal, not the panel
+  f = (await until('the pal passed it on', (x) => x.groups[0].flow.steps.length === 5)).groups[0].flow;
+  assert.ok(!(await hello()).pets.some((p) => p.log.some((e) => e.kind === 'pet' && /PLAN CHANGE/.test(e.text))));
+  await post('/api/group/step', { id: r.group, step: 's4', do: 'good' }); await until('all is done', (x) => x.groups[0].flow.steps.every((s) => s.state === 'done'));
+  await change(wish([{ ...step(2, 'One more thing'), was: 0 }])); await until('it goes on after the end', (x) => x.groups[0].flow.steps.length === 6 && x.groups[0].flow.steps.every((s) => s.state === 'done'));
+});
+
+test('QA looks twice at most, and a pal hears its brief before its turn', async (t) => {
+  const { post, hello, until, got, states, hire } = await yard(t);
+  const r = await hire([step(1, 'ASK first'), step(2, 'BAD work', [1]), step(1, 'Fix it', [2], { ok: true })]); await states('you later later');
+  const site = (await hello()).pets.find((p) => p.name === r.squad[1]);
+  await post('/api/task', { petId: site.id, prompt: 'just talk' }); await until('it answered', (h) => h.pets.every((p) => !p.busy) && got('pal').length === 2);
+  assert.match(got('pal')[1].text, /# The plan everyone has[\s\S]*don't begin with them[\s\S]*just talk$/);
+  await post('/api/group/step', { id: r.group, step: 's1', do: 'good' });
+  const g = await states('done done done you'); assert.deepEqual([g.flow.steps[3].text, g.flow.steps[3].why, g.flow.steps[2].ok], ['Look once more if it is fixed', 'stuck', false], 'still wrong: now it is up to you');
+  assert.equal(got('pal').filter((x) => x.text.includes('# The plan everyone has')).length, 2, 'each hears the plan once');
 });
