@@ -24,9 +24,10 @@ import { offerFor, covered } from './rules.mjs';
 import { CHAPTERS, PAGES } from './public/guide.js';
 import { openSignals, leftovers } from './leftovers.mjs';
 import { writeReport, plainReport, cleanReport } from './report.mjs';
+import { reviewFlow, cleanQuestion, savedFlow, flowBrief, stepMessage, saysDone, withoutDone, isOpen, isReady, isOver, REMINDER } from './flow.mjs';
 import { STATUS_QUESTION, wrapPass, cleanForm, savedForm, plainForm, groupRecord, writeGroupReport } from './group.mjs';
 import { cleanTodos, mergeTodos, todosRecord, handoverJob, MAX_NOTE } from './todos.mjs';
-import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
+import { scout, cleanCandidate, asSolo, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
 import { SERVER as MAIL_SERVER, LIST_TOOL, SEND_TOOL, wrapMail, answerRpc } from './mail.mjs';
 import { createThemes, DEFAULT_THEME, WORLDS } from './themes.mjs';
@@ -106,7 +107,7 @@ function makeGroup(name, color) {
 }
 const cleanGroups = (list) => (Array.isArray(list) ? list : []).filter((g) => g && typeof g.id === 'string' && cleanGroupName(g.name))
   .slice(0, MAX_GROUPS).map((g) => ({ id: g.id.slice(0, 12), name: cleanGroupName(g.name), color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0],
-    ...(g.auto === true ? { auto: true } : {}), ...(savedForm(g.report) ? { report: savedForm(g.report) } : {}), ...(Array.isArray(g.passed) ? { passed: g.passed.map(String).slice(-MAX_PASSED) } : {}) }));   // (see "how a group is doing")
+    ...(g.auto === true ? { auto: true } : {}), ...(savedForm(g.report) ? { report: savedForm(g.report) } : {}), ...(Array.isArray(g.passed) ? { passed: g.passed.map(String).slice(-MAX_PASSED) } : {}), ...(savedFlow(g.flow) ? { flow: savedFlow(g.flow) } : {}) }));   // (see "how a group is doing" and "the workflow")
 
 // What Claude itself reported (in its init message) the last time it ran in a folder: every usable
 // slash command, which of those are skills, and the installed plugins. Powers the "/" autocomplete.
@@ -199,6 +200,7 @@ function loadState() {
       if (p.busy) pet.log.push({ kind: 'err', text: 'I was in the middle of a task when the server stopped. Ask me again!', unread: true });
       pets.set(pet.id, pet);
     }
+    for (const s of state.groups.flatMap((g) => g.flow?.steps || [])) if (s.state === 'doing' && !pets.get(s.who)?.waiting.length) s.state = 'stopped';   // (cut off by the restart)
     // saved before folders were remembered: start with the ones your pals work in
     state.folders = cleanFolders(Array.isArray(d.folders) ? d.folders : [...pets.values()].sort((a, b) => b.created - a.created).map((p) => p.cwd));
     console.log(`   Remembered ${pets.size} pal${pets.size === 1 ? '' : 's'} from ${STATE_FILE}`);
@@ -843,7 +845,8 @@ function tellMemory(pet) {
   pet.memoryKey = key; persistSoon(); emit({ type: 'memory', petId: pet.id, ...m });
 }
 // The information card: how full its memory is, what it cost so far, and which Claude it runs on.
-const infoOf = (p) => ({ ctx: p.ctx || 0, window: p.window || 0, model: p.model || p.brain.model, effort: p.brain.effort, created: p.created, jobs: p.jobs, pay: payOf(p.pay) });
+const isFresh = (p) => !p.sessionId && !p.busy && !p.waiting.length && !p.log.some(isAsk);
+const infoOf = (p) => ({ ...(isFresh(p) ? { fresh: true } : {}), ctx: p.ctx || 0, window: p.window || 0, model: p.model || p.brain.model, effort: p.brain.effort, created: p.created, jobs: p.jobs, pay: payOf(p.pay) });
 const tellInfo = (pet) => emit({ type: 'info', petId: pet.id, info: infoOf(pet) });
 function noteUsage(pet, message) {                                            // every answer says how much of the conversation Claude just read
   const u = message.usage; if (!u) return;
@@ -903,13 +906,16 @@ function finishTurn(pet, msg) {
   // Counted here, so it also counts when no page is open. An open page adds the same to what it shows, and saves that.
   if (reward && state.save) state.save = cleanSave({ ...state.save, xp: state.save.xp + reward.xp, coins: state.save.coins + reward.coins, tasks: state.save.tasks + 1 });
   const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
-  const text = typeof msg.result === 'string' ? msg.result : '';
+  const raw = typeof msg.result === 'string' ? msg.result : '', text = withoutDone(raw);
+  const step = ok && !status ? stepOver(pet, raw) : null;
   if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); if (reward) addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
   else addLog(pet, 'err', text || 'Something went wrong.');
   recordJournal(pet, ok, text); pet.status = false;
-  emit({ type: 'done', petId: pet.id, ok, text, denials, reward, ...(status ? { status: true } : {}), turns: msg.num_turns, cost: msg.total_cost_usd });
+  emit({ type: 'done', petId: pet.id, ok, text, denials, reward, ...(status ? { status: true } : {}), ...(step?.state === 'done' && !flowOver(pet) ? { quiet: true } : {}), turns: msg.num_turns, cost: msg.total_cost_usd });
   if (status && ok) return;
   const t = text.replace(/\s+/g, ' ').trim(), asking = ok && /\?["')\]]*$/.test(t);
+  if (step?.state === 'you') return desktopNotify(step.why === 'ok' ? `🙋 ${pet.name} needs your OK` : `❓ ${pet.name} needs you`, step.why === 'ok' ? step.text : t.slice(-180) || step.text);
+  if (step?.state === 'done' && !flowOver(pet)) return;                        // (the next one goes on by itself: nothing for you to do)
   desktopNotify(ok ? (asking ? `❓ ${pet.name} has a question` : `✅ ${pet.name} is done`) : `⚠️ ${pet.name} ran into a problem`, asking ? t.slice(-180) : t || 'Take a look!');
 }
 
@@ -970,8 +976,9 @@ function handleMessage(pet, msg) {
     if (actor === pet.id) { pet.between = false; noteUsage(pet, msg.message); }
     for (const b of msg.message.content) {
       if (b.type === 'text' && b.text?.trim()) {
-        emit({ type: 'say', petId: pet.id, actor, text: b.text });
-        addLog(pet, 'pet', (kid ? `${kid.label}: ` : '') + b.text, kid ? { actor } : {});
+        const said = kid ? b.text : withoutDone(b.text);                       // (STEP DONE is for us, not for you)
+        emit({ type: 'say', petId: pet.id, actor, text: said });
+        addLog(pet, 'pet', (kid ? `${kid.label}: ` : '') + said, kid ? { actor } : {});
       } else if (b.type === 'thinking') {
         emit({ type: 'act', petId: pet.id, actor, action: 'think', tool: 'thinking', detail: '' });
         (kid || pet).last = { action: 'think', detail: '' };
@@ -1067,6 +1074,8 @@ function run(pet, prompt, retried = false, images = []) {
   if (limits.paused) { hold(pet, prompt, images); return; }
   limits.started();
   pet.ended = pet.real = null;
+  const mine = stepOf(pet);
+  if (mine && !retried && !pet.status && !isTrip(prompt) && !prompt.startsWith('/')) { if (mine.state !== 'doing') { mine.state = 'doing'; tellGroups(); } if (!/STEP DONE/.test(prompt)) prompt += REMINDER; }
   const resumed = !!pet.sessionId;
   const args = claudeArgs(pet);
   if (resumed) args.push('--resume', pet.sessionId);
@@ -1119,7 +1128,9 @@ function run(pet, prompt, retried = false, images = []) {
     }
     persistSoon();
     if (limits.paused || pet.waiting.length) { for (const f of pet.followups.splice(0)) if (limits.paused) hold(pet, f.text, f.images); else pet.waiting.push(f); wakePet(pet); return; }
-    if (pet.followups.length) { const f = pet.followups.shift(); if (!isTrip(f.text)) emit({ type: 'start', petId: pet.id }); run(pet, f.text, false, f.images); } // a message that arrived while it was wrapping up
+    if (pet.followups.length) { const f = pet.followups.shift(); if (!isTrip(f.text)) emit({ type: 'start', petId: pet.id }); run(pet, f.text, false, f.images); return; } // a message that arrived while it was wrapping up
+    const cut = stepOf(pet); if (cut?.state === 'doing') { cut.state = 'stopped'; tellGroups(); }   // (you stopped it, or it failed: who waits for it keeps waiting)
+    goOn(state.groups.find((g) => g.id === pet.group));
   });
 }
 
@@ -1141,7 +1152,7 @@ function freeName() {
 
 // ---------- the manager: looks into a job, proposes pals, and you hire one (manager.mjs does the looking) ----------
 let search = null;                                                              // one at a time: { id, task, folder, phase: 'busy' | 'ready' | 'error', steps, reason, candidates, sources, usd, error, stop }, and for a team { team, solo }: its members are the candidates, solo is one pal for the whole job
-const showSearch = () => { if (!search) return null; const { stop, start, ...open } = search; return open; };
+const showSearch = () => { if (!search) return null; const { stop, start, back, ...open } = search; return open; };
 const tellSearch = () => emit({ type: 'manager', search: showSearch() });
 
 // Your standards: what you expect of pals, one text per subject. The manager reads the file fresh before every search.
@@ -1193,8 +1204,9 @@ async function startScout(body) {
         if (r.team && MODE === 'readonly') r = { ...r, reason: 'One pal does it all: in read-only mode pals cannot work as a team.', candidates: [r.solo], team: undefined, solo: undefined };
         const looks = [];                                                       // every candidate looks different, and keeps its look when you hire it
         while (looks.length < r.candidates.length) { const l = randomLook(); if (!looks.includes(l)) looks.push(l); else if (pets.size + looks.length >= LOOK_COUNT) looks.push(l); }
-        Object.assign(mine, r, { phase: 'ready', candidates: r.candidates.map((c, i) => ({ ...c, palette: looks[i] })), ...(r.solo ? { solo: { ...r.solo, palette: looks[0] } } : {}) });
-        desktopNotify(r.team ? '👉 The manager put a squad together' : '👉 The manager found someone', r.candidates.map((c) => c.title).join(', '));
+        const found = { ...r, candidates: r.candidates.map((c, i) => ({ ...c, palette: looks[i] })), ...(r.solo ? { solo: { ...r.solo, palette: looks[0] } } : {}) }, ready = () => { Object.assign(mine, found, { phase: 'ready' }); desktopNotify(r.team ? '👉 The manager made a plan for a squad' : '👉 The manager found someone', r.candidates.map((c) => c.title).join(', ')); };
+        if (r.team) return checkPlan(mine, found, '', ready);
+        ready();
       }
       tellSearch();
     },
@@ -1202,6 +1214,35 @@ async function startScout(body) {
   if (limits.paused) { mine.stop = () => {}; mine.start = () => { mine.steps = []; start(); tellSearch(); }; mine.steps = [`😴 Your usage limit is reached. I start looking ${untilWhen()}`]; }
   else { limits.started(); start(); }
   tellSearch();
+}
+// Somebody else reads the plan of a squad once: did it forget something, and does the order make sense? Only once, because two that keep correcting each other cost tokens every time.
+// Without an answer the plan stays as it was. wish: what you want changed in it.
+function checkPlan(mine, found, wish, done) {
+  const say = (text) => { mine.steps = [...mine.steps, text].slice(-8); tellSearch(); };
+  say(wish ? `✍️ Working in: ${clip(oneLine(wish, 200), 120)}` : '🔎 Somebody else reads the plan once');
+  mine.stop = () => {}; const { back } = mine;
+  reviewFlow({ bin: CLAUDE_BIN, env: PAL_ENV, task: mine.task, plan: found.team.plan, crew: found.candidates, steps: found.team.steps, wish }, (r) => {
+    if (search !== mine || mine.back !== back) return;                       // (you stopped it)
+    if (r) Object.assign(found.team, { steps: r.steps.map((s) => (wish && s.by ? { ...s, by: 'you' } : s)), notes: r.notes, ...(found.team.question || !r.question || wish ? {} : { question: r.question }) });
+    found.team.checked = !!r || !!found.team.checked;
+    done(!!r); tellSearch();
+  });
+}
+function changePlan(body) {
+  const open = search?.phase === 'ready' && search.id === body.id && search.team ? search : null, wish = String(body.text ?? '').trim();
+  if (!open) throw fail(404, 'That plan is not there any more.');
+  if (!wish) throw fail(400, 'Say what should change.');
+  if (wish.length > 2000) throw fail(400, 'That is a lot to change at once. Change the job instead.');
+  const team = structuredClone(open.team), plan = `${team.plan}\n\nThe user added: ${wish}`;
+  team.steps.forEach((s, i) => { if (typeof body.oks?.[i] === 'boolean') s.ok = body.oks[i]; });
+  const found = { team, candidates: open.candidates };
+  open.back = () => { delete open.back; Object.assign(open, { phase: 'ready', steps: [] }); tellSearch(); };
+  Object.assign(open, { phase: 'busy', steps: [] });
+  checkPlan(open, found, wish, (ok) => {
+    delete open.back; open.phase = 'ready'; delete open.sorry;
+    if (!ok) { open.sorry = 'I could not work that in. Try it in other words.'; return; }
+    team.plan = plan.slice(0, MAX_PLAN); Object.assign(open, { team, solo: { ...asSolo(team, open.candidates), palette: open.solo.palette } });
+  });
 }
 function endSearch() { search?.stop(); search = null; tellSearch(); }
 const groupNameFor = (name) => {                                               // two squads can have the same name; their groups can't, or @tags would mean both
@@ -1220,9 +1261,12 @@ function hire(body) {
   if (crew.some((c) => !c)) throw fail(400, 'A pal needs a title, a brief, a model and an effort.');
   const plan = squad ? String(body.plan ?? open.team.plan).trim().slice(0, MAX_PLAN) : '';
   if (squad && !plan) throw fail(400, 'The squad needs a shared plan.');
+  const ask = open.team?.question, answer = clip(oneLine(body.answer, 2000), 2000), decided = ask && answer ? `\n\nThe user decided. ${ask.text} ${answer}` : '';
+  if (squad && ask && !answer) throw fail(400, 'Answer the question first.');
+  if (squad && state.groups.length >= MAX_GROUPS) throw fail(429, `A squad needs a group of its own, and there are ${MAX_GROUPS} already. Delete one first.`);
   const room = MAX_PETS - pets.size;                                            // everyone or nobody: half a squad is no use
   if (room < crew.length) throw fail(429, squad ? `The squad needs ${crew.length} places and the yard has ${Math.max(0, room)}. Send a pal home first.` : 'The yard is full! Send a pal home first.');
-  const name = open.team?.name, group = squad && state.groups.length < MAX_GROUPS ? makeGroup(groupNameFor(name)) : null;
+  const name = open.team?.name, group = squad ? makeGroup(groupNameFor(name)) : null;
   const team = crew.map((c) => {
     const pal = addPal(freeName(), folder, { palette: c.palette, group: group?.id || '', brain: cleanBrain({ model: c.model, effort: c.effort, prompt: hiredPrompt(c.title, c.instructions) }) });
     setRole(pal, cleanRole(c.title), 'auto');
@@ -1234,15 +1278,76 @@ function hire(body) {
   for (const t of state.todos) if (open.items?.includes(t.id)) Object.assign(t, { palId: team[0].id, pal: team[0].name, cwd: folder, kept: true });
   if (open.items) tellReport();
   endSearch();
-  const members = team.map((p, i) => ({ ...crew[i], name: p.name }));
-  team.forEach((pal, i) => {
-    const text = squad ? teamBrief({ name, plan }, members, i, crew[i].brief) : crew[i].brief;
-    emit({ type: 'hired', petId: pal.id, nth: i });
+  team.forEach((pal, i) => emit({ type: 'hired', petId: pal.id, nth: i }));
+  if (squad) {
+    const steps = open.team.steps.map(({ by, ...s }, i) => ({ ...s, who: team[s.who].id, ok: typeof body.oks?.[i] === 'boolean' ? body.oks[i] : s.ok })), members = team.map((p, i) => ({ ...crew[i], id: p.id, name: p.name }));
+    group.flow = { steps, names: Object.fromEntries(team.map((p) => [p.id, p.name])), first: Object.fromEntries(team.map((p, i) => [p.id, flowBrief({ name, plan: plan + decided }, members, steps, p.id, crew[i].brief)])) };
+    tellGroups(); goOn(group);
+  } else {
+    const pal = team[0], todo = open.team && body.solo === true ? `\n\n# All the steps\n${open.team.steps.map((s) => `- ${s.text}. Done when ${s.when}.`).join('\n')}` : '', text = crew[0].brief + (open.team ? decided : '') + todo;
     addLog(pal, 'you', text);
     emit({ type: 'start', petId: pal.id });
     run(pal, text);
-  });
-  return { petId: team[0].id, name: team[0].name, ...(squad ? { squad: team.map((p) => p.name) } : {}) };
+  }
+  return { petId: team[0].id, name: team[0].name, ...(squad ? { squad: team.map((p) => p.name), group: group.id } : {}) };
+}
+
+// ---------- the workflow of a group (flow.mjs has the rules and the words) ----------
+// The steps are in g.flow. No model decides who is next: a step that is done starts the ones that waited for it, and nothing else does.
+const stepOf = (pet) => state.groups.find((g) => g.id === pet.group)?.flow?.steps.find((s) => s.who === pet.id && isOpen(s)) || null;   // the one it is on
+const flowOver = (pet) => { const f = state.groups.find((g) => g.id === pet.group)?.flow; return !!f && isOver(f); };
+function goOn(g) {
+  if (!g?.flow || !state.groups.includes(g) || updating || swapping || handedOver) return;
+  const { flow } = g; let news = false;
+  for (const s of flow.steps) {
+    const pet = pets.get(s.who), here = pet?.group === g.id;
+    if (!here && s.why !== 'left' && (isOpen(s) || isReady(flow, s))) { Object.assign(s, { state: 'you', why: 'left' }); news = true; }   // it said bye, or is in another group: you decide
+    if (!here || !isReady(flow, s) || pet.busy || pet.trip || pet.waiting.length || pet.followups.length || stepOf(pet)) continue;
+    s.state = 'doing'; news = true;
+    const from = s.after.map((id) => flow.steps.find((x) => x.id === id)).filter((x) => x.who !== s.who && x.said), brief = flow.first[pet.id];
+    delete flow.first[pet.id];
+    const now = stepMessage(s, flow.steps.indexOf(s) + 1, from.map((x) => ({ name: flow.names[x.who], text: x.text, said: x.said })));
+    if (brief) addLog(pet, 'you', brief);
+    for (const x of from) addLog(pet, 'mail', x.said, { from: flow.names[x.who] });
+    addLog(pet, 'you', stepMessage(s, flow.steps.indexOf(s) + 1, []));
+    for (const id of new Set(from.map((x) => x.who))) if (pets.has(id)) emit({ type: 'mail', petId: id, to: pet.id });
+    emit({ type: 'start', petId: pet.id });
+    run(pet, (brief ? `${brief}\n\n` : '') + now);
+  }
+  if (news) { persistSoon(); tellGroups(); }
+}
+// The turn of a pal is over. Only its own words make a step done, so when it asks you something nobody starts too early.
+function stepOver(pet, text) {
+  const s = stepOf(pet); if (!s) return null;
+  if (saysDone(text)) s.ready = true;
+  s.said = clip(withoutDone(text), 12_000);
+  if (s.ready && !s.ok) s.state = 'done'; else Object.assign(s, { state: 'you', why: s.ready ? 'ok' : 'stuck' });
+  persistSoon(); tellGroups();
+  if (s.state === 'done') setImmediate(goOn, state.groups.find((g) => g.id === pet.group));
+  return s;
+}
+// What you do with a step: 'good' (it is done, go on), 'again' (with what should change, or your answer), 'go' (after a stop)
+async function decideStep(body) {
+  const g = groupById(body.id), s = g.flow?.steps.find((x) => x.id === String(body.step)), text = String(body.text ?? '').trim();
+  if (!s) throw fail(404, 'That step is not there any more.');
+  if (body.do === 'good') {
+    if (s.state !== 'you' && s.state !== 'stopped') throw fail(409, 'That is settled already.');
+    if (pets.get(s.who)?.busy && s.why !== 'left') throw fail(409, 'It is just finishing. Try again in a moment.');
+    s.state = 'done'; delete s.why; persistSoon(); tellGroups(); return goOn(g);
+  }
+  if (!pets.has(s.who) || pets.get(s.who).group !== g.id) throw fail(404, 'That pal is not in the group any more.');
+  if (!isOpen(s)) throw fail(409, 'That is settled already.');
+  if (body.do === 'again' && !text) throw fail(400, 'Say something first!');
+  delete s.ready;
+  await startTask({ petId: s.who, prompt: body.do === 'again' ? `About your step "${s.text}"\n\n${text}` : 'Go on with your step where you stopped. Something you were doing may be half finished, so check that first.' });
+}
+// The model of a pal, until its first task: after that a change would make it read its whole conversation again
+function changeBrain(body) {
+  const pet = pets.get(String(body.petId)), next = cleanBrain({ ...pet?.brain, model: body.model ?? pet?.brain.model, effort: body.effort ?? pet?.brain.effort });
+  if (!pet) throw fail(404, 'That pal is not here any more.');
+  if (!isFresh(pet)) throw fail(409, `${pet.name} has started already, so its model stays.`);
+  if ((body.model && !next.model) || (body.effort && !next.effort)) throw fail(400, 'That model or effort is not there.');
+  pet.brain = next; persistSoon(); tellInfo(pet);
 }
 
 // ---------- one message from you to everyone in a group ----------
@@ -1274,9 +1379,9 @@ const groupRuns = new Map();                                                    
 const WAIT_FOR_ANSWERS = 60_000;
 const andList = (names) => new Intl.ListFormat('en').format(names);
 const groupById = (id) => { const g = state.groups.find((x) => x.id === String(id)); if (!g) throw fail(404, 'That group is not there any more.'); return g; };
-const showGroup = ({ passed, report: r, ...g }) => {                            // news: how many tasks its pals finished since the report
+const showGroup = ({ passed, report: r, flow, ...g }) => {                            // news: how many tasks its pals finished since the report
   const here = new Set(inGroup(g).map((p) => p.id));
-  return { ...g, ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
+  return { ...g, ...(flow ? { flow: { names: flow.names, steps: flow.steps.map(({ said, ready, ...s }) => ({ ...s, ...(s.state === 'you' && said ? { said: said.length > 600 ? `…${said.slice(-600)}` : said } : {}) })) } } : {}), ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
 };
 const saidIn = (p) => p.log.filter((e) => e.kind === 'pet' && !e.actor && e.text.trim());
 // What a pal said about its last finished work, to pass on: { text, key }, or null when it is working, failed, or never finished anything
@@ -1286,7 +1391,9 @@ function finishedWork(p) {
   return last?.kind === 'pet' ? { text: clip(last.text, 12_000), key: createHash('sha1').update(last.text).digest('hex').slice(0, 10) } : null;
 }
 const passKey = (from, to, work) => `${from.id}>${to.id}:${work.key}`;
-function canPass(g, e) {                                                        // Claude only proposes it. These are the rules, looked up again when it is sent
+function canPass(g, e) {
+  if (g.flow && !isOver(g.flow)) return false;                                  // (its workflow does that)
+  // Claude only proposes it. These are the rules, looked up again when it is sent
   const from = pets.get(e?.from), to = pets.get(e?.to), work = from && finishedWork(from);
   return !!work && !!to && from !== to && from.group === g.id && to.group === g.id && !to.special && !to.busy && !to.waiting.length && to.log.some(isAsk) && !(g.passed || []).includes(passKey(from, to, work));
 }
@@ -1318,7 +1425,7 @@ function askStatus(pet) {
 }
 const mayAsk = (p) => !p.asks.size && !p.waiting.length && !p.trip && !p.stopping && (p.busy ? !!p.proc && p.stdinOpen && !p.between && !p.gotResult : !limits.paused && p.log.some(isAsk));
 function updateGroup(g, how) {
-  if (groupRuns.has(g.id)) return;                                              // (one at a time: every page sees the same one)
+  if (groupRuns.has(g.id) || (how?.first && g.flow)) return;                    // (one at a time: every page sees the same one. A workflow says it all already)
   if (!inGroup(g).length) throw fail(404, `Nobody is in ${g.name} yet. Put a pal in it with 🗂️ Group in its wheel.`);
   reportOn(g, how).catch((e) => console.error(e));
 }
@@ -1704,6 +1811,7 @@ function retirePet(id) {
   for (const b of pet.btw.values()) b.proc.kill('SIGTERM');
   pets.delete(id);
   emit({ type: 'retired', petId: id });
+  goOn(state.groups.find((g) => g.id === pet.group));
   if (state.todos.some((t) => t.palId === id)) tellReport();                    // (its items on your list are for somebody else now)
   persistSoon();
 }
@@ -1758,7 +1866,7 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
-const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/group/update', '/api/group/answer', '/api/group/pass', '/api/manager', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
+const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/group/update', '/api/group/answer', '/api/group/pass', '/api/group/step', '/api/manager', '/api/manager/change', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
 // Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
 function whyNot() {
   const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
@@ -1874,12 +1982,15 @@ const server = http.createServer(async (req, res) => {
       else if (url.pathname === '/api/group/answer') out = await answerNeed(body);
       else if (url.pathname === '/api/group/pass') { const g = groupById(body.id); passOn(g, g.report?.pass.find((e) => e.id === String(body.pass))); }
       else if (url.pathname === '/api/manager') await startScout(body);
-      else if (url.pathname === '/api/manager/end') endSearch();
+      else if (url.pathname === '/api/manager/end') { if (search?.back) search.back(); else endSearch(); }
+      else if (url.pathname === '/api/manager/change') changePlan(body);
       else if (url.pathname === '/api/manager/report') startReport();
       else if (url.pathname === '/api/manager/todo') await changeTodo(body);
       else if (url.pathname === '/api/manager/handover') out = handover(body.ids);
       else if (url.pathname === '/api/manager/hire') out = hire(body);
       else if (url.pathname === '/api/manager/standards') out = await standards(body);
+      else if (url.pathname === '/api/group/step') await decideStep(body);
+      else if (url.pathname === '/api/brain') changeBrain(body);
       else if (url.pathname === '/api/stop') stopPet(pets.get(body.petId));
       else if (url.pathname === '/api/lock/dismiss') { const pal = pets.get(String(body.petId)); if (pal) dropLock(pal, String(body.id)); }
       else if (url.pathname === '/api/terminal') { const pal = pets.get(String(body.petId)); if (!pal) throw fail(404, 'No such pet'); out = openTerminal(pal); }
@@ -1943,6 +2054,7 @@ const server = http.createServer(async (req, res) => {
         } else if (!g) throw fail(404, 'That group is not there any more.');
         else if (act === 'rename') { const name = cleanGroupName(body.name); if (!name) throw fail(400, 'Give the group a name.'); g.name = name; }
         else if (act === 'color') { if (!GROUP_COLORS.includes(body.color)) throw fail(400, 'Not one of the group colours.'); g.color = body.color; }
+        else if (act === 'clear') { if (g.flow && !isOver(g.flow)) throw fail(409, 'The workflow is not finished yet.'); delete g.flow; }   // put a finished workflow away
         else if (act === 'auto') g.auto = body.on === true;                    // pass on finished work by itself, after an update
         else if (act === 'delete') { state.groups = state.groups.filter((x) => x !== g); for (const q of pets.values()) if (q.group === g.id) q.group = ''; }
         else throw fail(400, 'Unknown group action.');
@@ -1952,7 +2064,8 @@ const server = http.createServer(async (req, res) => {
         const pet = pets.get(String(body.petId)), id = String(body.groupId || '');
         if (!pet) throw fail(404, 'That pal is not here any more.');
         if (id && !state.groups.some((x) => x.id === id)) throw fail(404, 'That group is not there any more.');
-        pet.group = id; persistSoon(); emit({ type: 'group', petId: pet.id, group: id });
+        const was = state.groups.find((x) => x.id === pet.group);
+        pet.group = id; persistSoon(); emit({ type: 'group', petId: pet.id, group: id }); goOn(was);
       }
       else if (url.pathname === '/api/hat') {
         const pet = pets.get(String(body.petId));
@@ -2050,6 +2163,7 @@ server.listen(PORT, HOST, () => {
   phoneSetup.check();
   recoverCutMessages().catch((e) => console.error('could not restore cut messages:', e.message));
   if (limits.info().on) limits.look();
+  for (const g of state.groups) goOn(g);                                       // (a step was just done when the server stopped)
   setInterval(() => { if (handedOver) return; limits.tick(); if (!limits.paused) for (const p of pets.values()) wakePet(p); }, Math.min(15_000, Number(process.env.PALS_USAGE_MS) || 15_000));
   updates.check(); claude.look(); checking = setInterval(() => { updates.check(); claude.look(); }, CHECK_EVERY);
 });

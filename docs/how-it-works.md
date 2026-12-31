@@ -12,6 +12,7 @@ page (public/)  -- POST /api/... -->  server.mjs  -- JSON lines on stdin -->  cl
 - `rules.mjs`: decides which commands can get an "Always allow" rule, and which ones a rule covers.
 - `mail.mjs`: the two tools pals use to message each other, as a small MCP server on `/mcp`.
 - `manager.mjs`: looks for pals that fit a job: the manager's instructions and the models it can choose.
+- `flow.mjs`: the workflow of a squad: checks the steps, has them read once, and writes what a pal hears when it is its turn.
 - `report.mjs`: writes the manager's summary of the day for `/summarize`.
 - `group.mjs`: the words for how a group is doing, and for passing on finished work.
 - `todos.mjs`: keeps your to-do list from the summary, and writes the job when you hand items over.
@@ -68,13 +69,22 @@ Your standards are kept by subject in `standards.json` in the data folder, and r
 The manager costs one extra search. For that it picks the model, writes a better job, and can still advise subagents or a squad. A pal works in one folder, so items from different folders are handed over one folder at a time.
 
 ### One pal or a squad
-The same run also decides whether the job takes one pal or a team (a "squad" on the page), so there is no extra call to Claude. One pal is the default, because a team costs several times as much and a pal can already give work to its own subagents. The manager proposes a team of two or three only when every part is a big job of its own, no part waits for another, and each part has its own files. It splits by part of the product, never by role or phase, because every handover between a planner, a coder and a tester loses context. The rule is in the prompt in `manager.mjs`.
+The same run also decides whether the job takes one pal or a team (a "squad" on the page), so there is no extra call to Claude. One pal is the default, because a team costs several times as much and a pal can already give work to its own subagents. The manager proposes a team of two or three only when every part is a big job of its own and has its own files. Parts may wait for each other. It splits by part of the product, never by role or phase, because every handover between a planner, a coder and a tester loses context. The rule is in the prompt in `manager.mjs`.
 
 - **The answer stays short.** Members use the same format as candidates. What they all need (the goal and the interface between the parts) is written once, in `team.plan`.
 - **The server checks the split.** If two members own the same path, or the plan is missing, the parts become one pal's job. **One pal instead** uses the same function (`asSolo`): it joins the parts and takes the strongest model and effort among them.
 - **Hiring is all or nothing.** The server creates every member, puts them in a new group (if there is room for one) and approves messages between them, and only them. Like every approval between pals, that is gone after a restart, and then a first message asks you again.
-- **Each member's first message is built by the server** (`teamBrief`): the plan, who is on the team and what they own, how to work together, and its own part. Members are told to use their own worktree and branch in a git repository; nothing forces them to.
-- **The first member is the lead.** The others message it when they are done, which wakes it up. If a member gets stuck, the lead can't finish until you step in.
+- **Nobody leads.** A leader would have to read every message of the others in its own conversation. The workflow is data, and the server follows it.
+
+### The workflow of a squad
+The manager writes the steps in the same run: who does it, "done when", what it waits for, and if you want to look at the result. Everything is in `group.flow` in `state.json`, and the rules are in `flow.mjs`.
+
+- **Plain code checks first** (`cleanSteps`): every step has a pal, every pal has a step, and nobody waits in a circle. If the steps can't be used, everybody does its own part at once and the first pal puts it together (`simpleSteps`).
+- **One look by somebody else** (`reviewFlow`): a short Haiku run without tools compares the steps with your job and may add or reorder some. It runs once, and once more for every change you ask for. Two that keep correcting each other would cost tokens every round, and you read the plan anyway. If it fails, the plan stays as it was and the page says so.
+- **Who starts** (`goOn`): a step starts when all the steps before it are done and its pal is free. No model decides that. Who waits has no session yet, so it costs nothing.
+- **What it hears** (`flowBrief`, `stepMessage`): the first time the plan, the steps, how to work together and its own part. Each time the step, and the last answers of the others it waited for. Members are told to use their own worktree and branch in a git repository; nothing forces them to.
+- **When it is done:** a pal ends its answer with the line `STEP DONE`. The server takes that line out. Without it the step waits for you, so a pal that asks something never starts the next one. A step with your OK waits for you too.
+- **When it goes wrong:** a pal that you stop, that fails or that was cut off by a restart leaves its step stopped. If it said bye, you decide whether to go on without it. Nothing after it starts until then.
 
 ## How a group reports and passes on work
 No pal leads a group, and the group has no session of its own. A leader would have to read its whole conversation again for every report, and its memory would fill up with the work of others. So the group is data: its last report is in `state.json`, and a short Haiku run without tools writes a new one, like the summary of the day.

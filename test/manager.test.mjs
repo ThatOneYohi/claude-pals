@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPay, notePay, noteSide, payOf } from '../pay.mjs';
 import { modelName, count, money, mood } from '../public/info.js';
 import { beside } from '../public/beside.js';
-import { cleanProposal, teamBrief } from '../manager.mjs';
+import { cleanProposal } from '../manager.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The manager proposes the JSON in its job. Any pal answers with the flags it was started with.
@@ -22,13 +22,14 @@ if (argv.includes('--json-schema')) {
   const fs = require('fs'), stdin = fs.readFileSync(0, 'utf8'), task = stdin.split('The job:\\n')[1];
   fs.writeFileSync(__filename + '.asked', JSON.stringify({ argv: argv.slice(2), stdin }));
   out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'best way' } }] } });
-  if (task === 'wait') setInterval(() => {}, 1000);
+  if (!task) out({ type: 'result', is_error: true, result: 'No check here' });   // (the look at the plan of a squad: flow.test.mjs)
+  else if (task === 'wait') setInterval(() => {}, 1000);
   else if (task === 'fail') out({ type: 'result', is_error: true, result: 'No luck' });
   else out({ type: 'result', is_error: false, total_cost_usd: 0.05, structured_output: JSON.parse(task) });
 } else require('readline').createInterface({ input: process.stdin }).on('line', async (l) => {
   const msg = JSON.parse(l);
   if (msg.type !== 'user') return;
-  const text = msg.message.content, to = /^tell (\\w+)$/.exec(text)?.[1];
+  const text = msg.message.content, to = /^tell (\\w+)/.exec(text)?.[1];
   let result = JSON.stringify({ model: flag('--model'), effort: flag('--effort'), prompt: flag('--append-system-prompt'), cwd: process.cwd() });
   if (to) {                                                                       // writes to another pal, without asking you first
     const { url } = JSON.parse(flag('--mcp-config')).mcpServers.pals;
@@ -115,7 +116,8 @@ const TEAM = { reason: 'Two separate codebases', team: { name: 'Booking', plan: 
 
 test('a team proposal is checked, and always comes with one pal instead', () => {
   const p = cleanProposal(TEAM);
-  assert.deepEqual([p.reason, p.team, p.candidates.map((c) => c.owns)], [TEAM.reason, TEAM.team, [['api/'], ['./web/**']]]);
+  assert.deepEqual([p.reason, p.team.name, p.team.plan, p.candidates.map((c) => c.owns)], [TEAM.reason, TEAM.team.name, TEAM.team.plan, [['api/'], ['./web/**']]]);
+  assert.deepEqual(p.team.steps.map((s) => [s.who, s.after]), [[0, []], [1, []], [0, ['s1', 's2']]], 'without usable steps: all at once, and the first one puts it together');
   assert.deepEqual([p.solo.title, p.solo.model, p.solo.effort, p.solo.owns], ['Booking all-rounder', 'opus', 'medium', undefined], 'the strongest model and effort of the team');
   for (const part of ['GET /api/slots', 'Build the API', 'Build the Site']) assert.equal(p.solo.brief.split(part).length, 2, `the one pal is told once: ${part}`);
   assert.match(p.solo.instructions, /Expert in API[\s\S]*Expert in Site/);
@@ -131,10 +133,6 @@ test('a team proposal is checked, and always comes with one pal instead', () => 
   assert.deepEqual(cleanProposal({ ...TEAM, candidates: [TEAM.candidates[0], { ...TEAM.candidates[1], brief: '' }] }).candidates, [], 'never half a team');
   const one = cleanProposal({ ...TEAM, candidates: [TEAM.candidates[0]] });
   assert.deepEqual([one.team, one.candidates.length, one.candidates[0].owns], [undefined, 1, undefined], 'a team of one is one pal');
-
-  const names = [{ ...p.candidates[0], name: 'Bean' }, { ...p.candidates[1], name: 'Pip' }], [lead, other] = names.map((_, i) => teamBrief(p.team, names, i, `job ${i}`));
-  assert.match(lead, /Bean \(you, the lead\): API[\s\S]*Pip \(member\): Site[\s\S]*bring them together[\s\S]*job 0$/);
-  assert.match(other, /Bean \(the lead\)[\s\S]*Pip \(you\)[\s\S]*send Bean one message[\s\S]*job 1$/);
 });
 
 test('a squad is hired with one click', async (t) => {
