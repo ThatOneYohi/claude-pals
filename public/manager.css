@@ -26,7 +26,7 @@
 .managerpanel > * { flex: none; }
 .managerpanel p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .mg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .mg-head h3 { margin: 0; }
-.managerpanel :is(textarea, input, select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-soft); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
+:is(.managerpanel :is(textarea, input, select), .infocard select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-soft); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
 .managerpanel textarea { resize: vertical; }
 .managerpanel :is(textarea, input, select):focus { outline: none; border-color: var(--accent-2); }
 .managerpanel textarea.mg-standards { min-height: 120px; }

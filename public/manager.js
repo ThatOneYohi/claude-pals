@@ -260,7 +260,7 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
       part('', '🔎 Checked', el('ul', { className: 'fl-checks' }, ...['✅ Every step has a pal', '✅ Nobody waits in a circle', '✅ No two pals change the same files', ...(notes.length ? notes.map((n) => `🔧 ${n}`) : [team.checked ? '✅ Somebody else read it, and nothing was missing' : '➖ Nobody could read it a second time'])].map((t) => el('li', { textContent: t })))),
       el('details', { className: 'mg-plan', open: plan.text !== null }, el('summary', { textContent: '🗺️ See or change the shared plan' }), shared),
       plan.wish !== null && part('', '💬 What should change?', words('wish', 'Work it in', 'For example: make it work in two languages', wish)),
-      el('div', { className: 'mg-foot gr-foot' }, hire, plan.wish === null && keyed(btn('chip', '💬 Change something', () => { plan.wish = ''; redraw('wish'); }), 'open wish'), keyed(btn('chip', '🧍 One pal instead', () => go('one')), 'one'),
+      el('div', { className: 'mg-foot gr-foot' }, hire, plan.wish === null && keyed(btn('chip', '💬 Change something', () => { plan.wish = ''; redraw('wish'); }), 'open wish'),
         el('small', { textContent: q && !plan.answer ? 'Answer the question above first.' : `${first.length === crew.length ? 'They all start now.' : `Starts now: ${first.join(', ')}. The others cost nothing until it is their turn.`} A squad uses several times the tokens of one pal.` }))];
   }
   // You just hired a squad: its workflow opens as soon as the page knows the group
@@ -270,7 +270,7 @@ export function setupManager({ api, toast, used, folder, folders, hired, fan, gr
     const links = search.sources.map((s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title }));
     return [el('p', { className: 'mg-job', textContent: search.task }), ...(search.team ? planView() : [because('🧍'), el('div', { className: 'mg-cards' }, ...search.candidates.map((c, i) => candidate(c, i)))]),
       links.length > 0 && el('p', { className: 'mg-links' }, '📚 ', ...links.flatMap((a, i) => (i ? [' · ', a] : [a]))),
-      el('div', { className: 'mg-foot' }, change, el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
+      el('div', { className: 'mg-foot' }, change, search.team && plan.see === '' && btn('chip', '🧍 One pal instead', () => { plan.see = 'one'; redraw('back'); panel.scrollTop = 0; }), el('small', { textContent: `📁 ${search.folder} · this search: ${money(search.usd)} at API prices` }))];
   }
   // Every look asks the server: it writes a new one only when something happened since.
   const askReport = () => api('/api/manager/report', {}).catch((e) => { toast(e.message); if (!report && view === 'report') show(false); });

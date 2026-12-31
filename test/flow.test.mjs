@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanSteps, simpleSteps, cleanQuestion, savedFlow, saysDone, withoutDone, flowBrief, stepMessage } from '../flow.mjs';
+import { cleanSteps, keepLast, simpleSteps, cleanQuestion, savedFlow, saysDone, withoutDone, flowBrief, stepMessage } from '../flow.mjs';
 import { stages, waitLine } from '../public/flow.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,6 +28,12 @@ test('steps are only used when they make sense', () => {
   assert.deepEqual(stages(simpleSteps([{ title: 'A' }, { title: 'B' }])).map((l) => l.length), [2, 1]);
   assert.deepEqual([cleanQuestion({ text: ' ' }), cleanQuestion({ text: 'Which?', quick: ['a', '', 'b', 'c', 'd'] })], [null, { text: 'Which?', quick: ['a', 'b', 'c'] }]);
   assert.equal(savedFlow({ steps: 'x' }), null);
+});
+
+test('what the check adds is done before the last step', () => {
+  const add = (after) => keepLast(cleanSteps([step(1, 'Make it'), step(1, 'Put it together', [1], { ok: true }), step(1, 'Refund', after)], 1), 'Put it together').map((s) => [s.id, s.text, s.after]);
+  assert.deepEqual(add([1]), [['s1', 'Make it', []], ['s2', 'Refund', ['s1']], ['s3', 'Put it together', ['s1', 's2']]]);
+  assert.deepEqual(add([2]).at(-1), ['s3', 'Refund', ['s2']], 'unless it really comes after it');
 });
 
 test('only the last line makes a step done', () => {

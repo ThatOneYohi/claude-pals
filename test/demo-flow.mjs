@@ -1,4 +1,4 @@
-// Try the workflow of a squad, without Claude and without your own pals: node test/demo-flow.mjs
+// Try the workflow of a squad, without Claude and without your own pals: node test/demo-flow.mjs (or, for another world: node test/demo-flow.mjs 4804 robot)
 // It starts the real app on its own port with a temporary data folder and a stand-in for Claude. Ctrl+C stops it and removes everything.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), port = process.argv[2] || 4804;   // (not PORT: in a pal's shell that is the port of your real app)
 const home = mkdtempSync(path.join(os.tmpdir(), 'pals-demo-')), shop = path.join(home, 'booking'); mkdirSync(shop);
-writeFileSync(path.join(home, 'state.json'), JSON.stringify({ version: 1, worlds: ['yard'], save: { coins: 120, tasks: 9, xp: 40 }, groups: [], pets: [] }));
+writeFileSync(path.join(home, 'state.json'), JSON.stringify({ version: 1, worlds: [process.argv[3] || 'yard'], save: { coins: 0, tasks: 9, xp: 40 }, groups: [], pets: [] }));
 const step = (who, text, when, after, ok = false, added) => ({ who, text, when, after, ok, ...(added ? { added } : {}) });
 const pal = (title, approach, why, model, effort, owns, brief) => ({ title, approach, why, model, effort, owns, brief, instructions: `You are good at this kind of work: ${title.toLowerCase()}. Keep it simple, and try it yourself before you say it works.` });
 const plan = {

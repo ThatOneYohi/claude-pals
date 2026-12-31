@@ -8,7 +8,7 @@ const keyed = (n, key) => { n.dataset.k = key; return n; };                     
 const MARK = { done: ['✅', 'Done'], doing: ['⏳', 'Being done'], waiting: ['✋', 'Waits for another pal'], you: ['🙋', 'Waits for you'], later: ['○', 'Later'] };
 
 // What a pal is doing right now, from what the page knows: always true, also when the report is old
-export const liveLine = (p, wait) => (wait && !p.asks.length && !p.resting && !p.busy ? `${wait.split(' ')[0]} ${p.name}: ${wait.split(' ').slice(1).join(' ').toLowerCase().replace(/^after /, 'waits for ')}` : p.asks.length ? `🙋 ${p.name} needs your OK` : p.resting ? `😴 ${p.name} is paused` : p.busy ? `🟢 ${p.name} works` : `💤 ${p.name} is free`);
+export const liveLine = (p, wait) => (wait && !p.asks.length && !p.resting && !p.busy ? wait.replace(/^(\S+) (.)/, (_, icon, c) => `${icon} ${p.name}: ${c.toLowerCase()}`).replace(': after ', ': waits for ') : p.asks.length ? `🙋 ${p.name} needs your OK` : p.resting ? `😴 ${p.name} is paused` : p.busy ? `🟢 ${p.name} works` : `💤 ${p.name} is free`);
 
 // g: the group as the server tells it · crew: its pals · my: { drafts: Map(need id -> your own words) } · act: what you can do · face(p): its head
 export function groupView(g, crew, my, act, face) {
@@ -24,7 +24,7 @@ export function groupView(g, crew, my, act, face) {
     if (e.answer) box.append(el('small', { textContent: `✅ You said: ${e.answer}` }));
     else if (e.left) box.append(el('div', {}, keyed(btn('chip', '⏭️ Go on without it', (ev) => act.step(e.step, 'good', '', ev.currentTarget)), `skip ${e.id}`)));
     else if (!p) box.append(el('small', { textContent: 'This pal is not in the group any more.' }));
-    else if (draft === undefined && e.quick.length) box.append(el('div', {}, ...e.quick.map((q) => keyed(btn('chip', q, (ev) => (e.quickly ? e.quickly(ev.currentTarget) : say(q, ev.currentTarget)), { title: e.quickly ? '' : `Send this to ${p.name}` }), `quick ${e.id} ${q}`)), keyed(btn('chip', '💬 Something else', () => act.write(e)), `own ${e.id}`)));
+    else if (draft === undefined && e.quick.length) { const own = keyed(btn('chip', e.first || '💬 Something else', () => act.write(e)), `own ${e.id}`); box.append(el('div', {}, e.first && own, ...e.quick.map((q) => keyed(btn('chip', q, (ev) => (e.quickly ? e.quickly(ev.currentTarget) : say(q, ev.currentTarget)), { title: e.quickly ? '' : `Send this to ${p.name}` }), `quick ${e.id} ${q}`)), !e.first && own)); }
     else {
       const text = keyed(el('textarea', { rows: 2, maxLength: 15000, value: draft ?? '', placeholder: `Answer ${p.name}, or ask something back…`, ariaLabel: `Your answer to ${p.name}: ${e.text}`, oninput: () => { my.drafts.set(e.id, text.value); } }), `text ${e.id}`);
       const send = keyed(btn('chip on', `Send to ${p.name}`, () => say(text.value, send)), `send ${e.id}`);
@@ -39,7 +39,7 @@ export function groupView(g, crew, my, act, face) {
       const name = nameOf(s.who), e = { id: `step ${s.id}`, palId: s.who, step: s, said: s.said?.replace(/[*`]{1,3}/g, ''), say: (text, b) => act.step(s, 'again', text, b, `step ${s.id}`) };
       if (s.why === 'left' && s.state === 'you') return { ...e, left: true, quick: [], text: `${name} is not in this group any more. Its step was: ${s.text}` };
       if (s.state === 'stopped') return { ...e, text: `${name} stopped before this was done: ${s.text}`, quick: ['▶️ Go on'], quickly: (b) => act.step(s, 'go', '', b) };
-      return { ...e, text: s.why === 'ok' ? `Look at what ${name} made: ${s.text}. Is it good?` : `${name} needs something for: ${s.text}`, quick: [s.why === 'ok' ? '👍 It is good' : '✅ It is done, go on'], quickly: (b) => act.step(s, 'good', '', b) };
+      return { ...e, text: s.why === 'ok' ? `Look at what ${name} made: ${s.text}. Is it good?` : `${name} needs something for: ${s.text}`, quick: [s.why === 'ok' ? '👍 It is good' : '✅ It is done, go on'], ...(s.why === 'ok' ? {} : { first: '💬 Answer' }), quickly: (b) => act.step(s, 'good', '', b) };
     });
     const brain = (p) => ['🧠', [modelName(p.info?.model) || 'Your default model', p.info?.effort && `${p.info.effort} effort`].filter(Boolean).join(' · ')].join(' ');
     return [...head, el('p', { className: 'mg-headline', textContent: left ? `${steps.length - left} of ${steps.length} steps done.` : '🎉 All steps are done.' }),

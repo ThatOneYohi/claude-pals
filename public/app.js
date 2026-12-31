@@ -7,7 +7,7 @@ import { setupBook, used, moment } from './book.js';
 import { placeHelpers } from './helpers.js';
 import { watchSize } from './toosmall.js';
 import { setupInfo } from './info.js';
-import { flowList, waitLine } from './flow.js';
+import { mark, waitLine } from './flow.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
 import { setupSky, setPlace } from './sky.js';
@@ -413,7 +413,7 @@ function removePet(p) {
 const nameIn = (p) => (id) => pets.get(id)?.name || groupOf(p)?.flow?.names[id] || '…';
 const newsOf = (g) => !!g.news || !!g.flow?.steps.some((s) => s.state === 'you' || s.state === 'stopped');   // the dot on the name of a group
 function showStatus(p) {
-  const text = p.resting && ['idle', 'sleep'].includes(p.action) ? restText() : p.action === 'vacation' ? world().words.away : ACTION_TEXT[p.action] || (p.action === 'idle' && waitLine(groupOf(p), p, nameIn(p))) || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
+  const text = p.resting && ['idle', 'sleep'].includes(p.action) ? restText() : p.action === 'vacation' ? world().words.away : (['idle', 'cheer'].includes(p.action) && waitLine(groupOf(p), p, nameIn(p))) || ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
   p.status.textContent = text ? plain(p.detail ? `${text} ${clip(p.detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
 }
@@ -693,7 +693,7 @@ document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.com
 const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => guide.tell((await api('/api/news/tour', {})).tour), update: () => { used('updates'); return api('/api/news/update', {}); }, toast });
 const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null), brain: (p, change) => api('/api/brain', { petId: p.id, ...change }).catch((e) => toast(e.message)),
-  steps: (p) => { const all = groupOf(p)?.flow?.steps, mine = all?.filter((s) => s.who === p.id); return mine?.length ? flowList(mine.map((s, i) => ({ ...s, after: i ? [mine[i - 1].id] : [] })), { name: () => p.name, face: () => crewFace(p), open: () => {} }) : null; } });
+  steps: (p) => { const all = groupOf(p)?.flow?.steps; return all?.filter((x) => x.who === p.id).map((x) => [x.text, mark(all, x, nameIn(p))]) || []; } });
 setupWorlds(); watchSize(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => { used('themes'); return pref({ theme }); }, onError: (m) => toast(m) });
@@ -1277,7 +1277,7 @@ const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' &
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
   crew: { group: (id) => groups.find((g) => g.id === id), of: (g) => [...pets.values()].filter((p) => !p.kid && p.group === g.id), open: (p) => { select(p); setMode('continue'); openLog(); }, write: writeToGroup, touch: () => touch.matches,
-    card: (p) => WHEEL.card(p),
+    card: (p) => setTimeout(() => WHEEL.card(p)),                               // (after this click, that would close it again)
     face: crewFace },
   cheer: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '🎉'); },   // you ticked the last item of your list
   pal: (name, note) => {                                                       // from the report to who it is about. Your note on the item comes along into the message box, below what you typed there already
@@ -2042,7 +2042,7 @@ const handlers = {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
     arrangeGroups(); layoutFramesSoon(); renderGroupMenu(); renderDock();
-    for (const p of pets.values()) if (!p.kid && !p.busy && p.action === 'idle') showStatus(p);   // (whom it waits for)
+    for (const p of pets.values()) if (!p.kid && !p.busy && ['idle', 'cheer'].includes(p.action)) showStatus(p);   // (whom it waits for)
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
   info(ev) { const p = owner(ev); if (p) p.info = ev.info; },                   // (the dock is redrawn after every event, and the card with it)

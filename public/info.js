@@ -12,7 +12,7 @@ export function mood(full, tired) { return tired && full >= 90 ? '🥵 Exhausted
 const el = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, ...(textContent === undefined ? {} : { textContent }) });
 function row(name, value) { const r = el('div', 'ic-row'); r.append(el('span', '', name), el('b', '', value)); return r; }
 
-// steps(p): its part of a workflow, drawn, or nothing · brain(p, change): you picked another model or effort
+// steps(p): its part of a workflow, as [[text, how it is], …] · brain(p, change): you picked another model or effort
 export function setupInfo({ card, pal, steps, brain }) {
   let shown = '';
   const pick = (p, key, label, all, value) => {
@@ -25,9 +25,9 @@ export function setupInfo({ card, pal, steps, brain }) {
     const p = pal();
     if (card.hidden) return;
     if (!p) { card.hidden = true; return; }
-    const i = p.info || { pay: {} }, pay = i.pay, key = JSON.stringify([p.id, p.name, p.role, p.cwd, p.tired, i, steps(p)?.outerHTML]);
+    const i = p.info || { pay: {} }, mine = steps(p), pay = i.pay, key = JSON.stringify([p.id, p.name, p.role, p.cwd, p.tired, i, mine]);
     if (key !== shown) {
-      shown = key; const was = card.contains(document.activeElement) && document.activeElement.id, mine = steps(p);
+      shown = key; const was = card.contains(document.activeElement) && document.activeElement.id;
       const full = i.ctx && i.window ? Math.min(100, Math.round((i.ctx / i.window) * 100)) : 0;
       const bar = el('div', 'ic-bar'), fill = el('i', p.tired ? 'hot' : full >= 40 ? 'warm' : ''); fill.style.width = `${full}%`; bar.append(fill);
       const parts = [el('h4', 'ic-name', `🪪 ${p.name}`)];
@@ -46,7 +46,7 @@ export function setupInfo({ card, pal, steps, brain }) {
       } else parts.push(row('Model', [modelName(i.model) || 'your default', i.effort && `${i.effort} effort`].filter(Boolean).join(', ')));
       parts.push(row('Jobs done', String(i.jobs ?? 0)), row('Hired', i.created ? new Date(i.created).toLocaleDateString() : '?'));
       const dir = el('small', 'ic-dir', `📁 ${p.cwd}`); parts.push(dir);
-      if (mine) parts.push(el('h5', '', 'Its steps'), mine);
+      if (mine.length) parts.push(el('h5', '', 'Its steps'), ...mine.map(([text, state]) => row(text, state)));
       card.replaceChildren(...parts); if (was) card.querySelector(`#${was}`)?.focus({ preventScroll: true });
     }
   }
