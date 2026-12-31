@@ -26,7 +26,7 @@
 .managerpanel > * { flex: none; }
 .managerpanel p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .mg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .mg-head h3 { margin: 0; }
-.managerpanel :is(textarea, input, select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-soft); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
+:is(.managerpanel :is(textarea, input, select), .infocard select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-soft); border: 2px solid var(--line); border-radius: 12px; padding: 7px 10px; }
 .managerpanel textarea { resize: vertical; }
 .managerpanel :is(textarea, input, select):focus { outline: none; border-color: var(--accent-2); }
 .managerpanel textarea.mg-standards { min-height: 120px; }
@@ -82,7 +82,7 @@
 .mg-part li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.35; } .mg-part li span { min-width: 0; overflow-wrap: anywhere; } .mg-part li .chip { flex: none; }
 
 /* your list in it: a tick that pops, how far you are, a note on an item, and what you hand over */
-.managerpanel[data-phase="report"] { width: min(440px, calc(100vw - 36px)); }
+.managerpanel:is([data-phase="report"], [data-phase="plan"]) { width: min(440px, calc(100vw - 36px)); }
 .mg-part li.todo, .todo-old li { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 14px; line-height: 1.35; } .mg-part li.todo + .todo { border-top: 2px dashed var(--line); padding-top: 7px; }
 .todo label { position: relative; display: flex; align-items: flex-start; gap: 9px; padding: 3px 0; cursor: pointer; }
 .managerpanel .todo input { position: absolute; left: 0; top: 0; width: 24px; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
@@ -120,3 +120,24 @@
 .gr-foot { position: sticky; bottom: calc(-1 * var(--py)); z-index: 1; background: var(--panel); border-top: 2px solid var(--line); padding: 9px 0 10px; } .gr-foot .go { min-height: 42px; font-size: 15px; padding: 0 16px; } .gr-foot small { flex: 1 1 100%; }
 :is(.gtag, .hg-name).news::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); vertical-align: 1px; }
 .hg-name { border: 0; cursor: pointer; }
+
+/* the workflow of a squad (flow.js) */
+.fl-stage { position: relative; padding: 0 0 4px 30px; } .fl-stage + .fl-stage { padding-top: 8px; }
+.fl-stage::before { content: ''; position: absolute; left: 11px; top: 12px; bottom: -14px; width: 3px; border-radius: 2px; background: var(--line); } .fl-stage:last-child::before { display: none; }
+.fl-stage > h5 { position: relative; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-dim); line-height: 24px; }
+.fl-stage > h5::before { content: attr(data-n); position: absolute; left: -30px; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); box-sizing: border-box; text-align: center; line-height: 18px; font-size: 12px; color: var(--text); }
+.fl-stage.on > h5::before { border-color: var(--accent); } .fl-stage.done > h5::before { content: '✓'; background: #2f9e4c; border-color: #2f9e4c; color: #fff; }
+.fl-step { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 10px; align-items: center; background: var(--panel-soft); border: 2px solid transparent; border-radius: var(--m-round-s); padding: 8px 10px; font-size: 14px; line-height: 1.35; } .fl-step + .fl-step { margin-top: 6px; }
+.fl-step b, .fl-step small { display: block; } .fl-step small { color: var(--text-dim); } .fl-step > div { min-width: 0; overflow-wrap: anywhere; }
+.fl-mark { font-size: 12px; font-weight: 700; color: var(--text-dim); max-width: 96px; text-align: right; }
+.fl-step:is(.doing, .you, .stopped) { border-color: var(--accent); background: var(--panel); } .fl-step.done { opacity: .72; }
+.fl-tag { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 9px; background: var(--chip); color: var(--link); font-size: 12px; font-weight: 600; }
+.fl-ok { grid-column: 2 / -1; display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; padding-top: 4px; } .managerpanel .fl-ok input { width: 20px; height: 20px; flex: none; margin: 0; padding: 0; accent-color: #2f9e4c; }
+.fl-face { flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; line-height: 0; } .fl-face:hover, .fl-face:focus-visible { box-shadow: 0 0 0 3px var(--accent); } .fl-face .gr-face { width: 40px; height: 40px; }
+.fl-wish { flex: 1 1 100%; }
+.fl-crew { display: flex; flex-direction: column; gap: 6px; }
+.fl-crew button { display: grid; grid-template-columns: 42px 1fr auto; gap: 2px 10px; align-items: center; text-align: left; width: 100%; min-height: 58px; border: 2px solid var(--line); border-radius: var(--m-round-s); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; padding: 7px 10px; cursor: pointer; } .fl-crew button:hover { border-color: var(--accent); }
+.fl-crew .gr-face { width: 42px; height: 42px; } .fl-crew :is(b, small) { display: block; } .fl-crew small { color: var(--text-dim); } .fl-more { color: var(--link); font-weight: 600; font-size: 13px; }
+.fl-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.fl-said { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow-y: auto; font-size: 13px; color: var(--text-dim); border-left: 3px solid var(--line); padding-left: 9px; }
+@media (max-width: 700px) { .fl-ok { min-height: 44px; } }

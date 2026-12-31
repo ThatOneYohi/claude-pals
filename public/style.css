@@ -588,7 +588,7 @@ body { --news: var(--accent-dark); --on-news: #fff; }
 @media (max-width: 900px) { .infocard { left: 50%; top: 112px; transform: translateX(-50%); } }
 .infocard h4, .infocard h5 { margin: 0; } .infocard h4 { font-size: 18px; } .infocard h5 { margin-top: 8px; font-size: 13px; opacity: .7; }
 .ic-role { font-size: 13px; font-weight: 600; }
-.ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ic-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; } .ic-row > :last-child { flex: none; max-width: 55%; text-align: right; }
 .infocard small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; }
 .ic-bar { flex: none; height: 14px; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; background: var(--chip); }
 .ic-bar i { display: block; height: 100%; background: #3fc88a; } .ic-bar i.warm { background: #ffb347; } .ic-bar i.hot { background: #ff6b6b; }

@@ -7,6 +7,7 @@ import { setupBook, used, moment } from './book.js';
 import { placeHelpers } from './helpers.js';
 import { watchSize } from './toosmall.js';
 import { setupInfo } from './info.js';
+import { mark, waitLine } from './flow.js';
 import { setupBeside } from './beside.js';
 import { setupManager } from './manager.js';
 import { setupSky, setPlace } from './sky.js';
@@ -409,8 +410,10 @@ function removePet(p) {
   renderEmpty(); wheel.refresh();
 }
 
+const nameIn = (p) => (id) => pets.get(id)?.name || groupOf(p)?.flow?.names[id] || '…';
+const newsOf = (g) => !!g.news || !!g.flow?.steps.some((s) => s.state === 'you' || s.state === 'stopped');   // the dot on the name of a group
 function showStatus(p) {
-  const text = p.resting && ['idle', 'sleep'].includes(p.action) ? restText() : p.action === 'vacation' ? world().words.away : ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
+  const text = p.resting && ['idle', 'sleep'].includes(p.action) ? restText() : p.action === 'vacation' ? world().words.away : (['idle', 'cheer'].includes(p.action) && waitLine(groupOf(p), p, nameIn(p))) || ACTION_TEXT[p.action] || (p.action === 'idle' && p.tired ? '🥵 Burnt out' : '');
   p.status.textContent = text ? plain(p.detail ? `${text} ${clip(p.detail, 28)}` : text) : '';
   p.status.style.display = text ? '' : 'none';
 }
@@ -562,7 +565,7 @@ function layoutFrames() {
     f.style.setProperty('--g', b.g.color);
     if (f.dataset.key !== key) { f.dataset.key = key; f.firstChild.innerHTML = `<svg width="${w}" height="${high}" aria-hidden="true">${world().place(w, high, low)}</svg>`; }
     const tag = f.lastChild; if (tag.textContent !== b.g.name) tag.textContent = b.g.name;
-    tag.title = `How is ${b.g.name} doing?`; tag.classList.toggle('news', !!b.g.news);
+    tag.title = `How is ${b.g.name} doing?`; tag.classList.toggle('news', newsOf(b.g));
   }
 }
 let frameRaf = 0;
@@ -583,7 +586,7 @@ function arrangeHomes() {
     let el = hgEls.get(g.id);
     if (!el) { el = document.createElement('div'); el.className = 'hgroup'; el.innerHTML = '<button type="button" class="hg-name"></button>'; el.firstChild.onclick = () => openGroup(g.id); hgEls.set(g.id, el); }
     el.style.setProperty('--g', g.color);
-    const nm = el.querySelector('.hg-name'); nm.textContent = g.name; nm.title = `How is ${g.name} doing?`; nm.classList.toggle('news', !!g.news);
+    const nm = el.querySelector('.hg-name'); nm.textContent = g.name; nm.title = `How is ${g.name} doing?`; nm.classList.toggle('news', newsOf(g));
     let ref = nm.nextElementSibling;
     for (const p of members) { if (p.house === ref) ref = ref.nextElementSibling; else el.insertBefore(p.house, ref); }
     top.push(el);
@@ -689,7 +692,8 @@ document.addEventListener('click', (e) => { if (!$('groupMenu').hidden && !e.com
 
 const wheel = setupWheel({ toast });
 const news = setupNews({ button: $('newsBtn'), card: $('newsCard'), look: () => api('/api/news', {}), tell: async () => guide.tell((await api('/api/news/tour', {})).tour), update: () => { used('updates'); return api('/api/news/update', {}); }, toast });
-const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null) });
+const infoCard = setupInfo({ card: $('infoCard'), pal: () => (selected && !selected.kid ? selected : null), brain: (p, change) => api('/api/brain', { petId: p.id, ...change }).catch((e) => toast(e.message)),
+  steps: (p) => { const all = groupOf(p)?.flow?.steps; return all?.filter((x) => x.who === p.id).map((x) => [x.text, mark(all, x, nameIn(p))]) || []; } });
 setupWorlds(); watchSize(); setupSky(); setupWeather();
 const pref = (what) => api('/api/prefs', what).catch((e) => toast(e.message));
 setupThemes({ choose: (theme) => { used('themes'); return pref({ theme }); }, onError: (m) => toast(m) });
@@ -1267,12 +1271,14 @@ const placeCards = setupBeside({
   cards: () => [...[...$('askdock').children].filter((c) => c._beside).map((c) => ({ el: c, pal: wheel.owner() === c._beside ? wheel.box : stand(c._beside) })), ...(!$('infoCard').hidden && selected && !selected.kid ? [{ el: $('infoCard'), pal: wheel.owner() === selected ? wheel.box : stand(selected) }] : [])],
   pals: () => [...[...pets.values()].filter((p) => !p.kid && !p.homed).map((p) => p.el), ...document.querySelectorAll('.btw > .pet, .btwbubble.show')],   // (and the heads of side questions)
 });
+function crewFace(p) { const n = Object.assign(document.createElement('div'), { className: 'gr-face', ariaHidden: 'true' }), pet = Object.assign(document.createElement('div'), { className: 'pet' }); Object.assign(pet.dataset, { ...p.el.dataset, action: 'idle' }); n.append(pet); paint(pet, p.look, { gear: p.gear, head: true, round: true }); return n; }   // only its face, in a circle
 const manager = setupManager({ api, toast, used, folder: () => (mode !== 'new' && selected && !selected.kid ? selected.cwd : $('cwd').value.trim()),
   hired: (r) => { const p = pets.get(r.petId); if (p) { select(p); setMode('continue'); } },
   folders: (input) => folderList(input, Object.assign(document.createElement('button'), { type: 'button', className: 'chip folders', textContent: '▾', title: 'Pick a folder you used before', ariaLabel: 'Folders you used before' }), () => input.focus()),
   groups: (from) => toggleGroupMenu(true, { from }),
   crew: { group: (id) => groups.find((g) => g.id === id), of: (g) => [...pets.values()].filter((p) => !p.kid && p.group === g.id), open: (p) => { select(p); setMode('continue'); openLog(); }, write: writeToGroup, touch: () => touch.matches,
-    face: (p) => { const n = Object.assign(document.createElement('div'), { className: 'gr-face', ariaHidden: 'true' }), pet = Object.assign(document.createElement('div'), { className: 'pet' }); Object.assign(pet.dataset, { ...p.el.dataset, action: 'idle' }); n.append(pet); paint(pet, p.look, { gear: p.gear, head: true, round: true }); return n; } },
+    card: (p) => setTimeout(() => WHEEL.card(p)),                               // (after this click, that would close it again)
+    face: crewFace },
   cheer: () => { for (const p of pets.values()) if (!p.kid) floatUp(p, '🎉'); },   // you ticked the last item of your list
   pal: (name, note) => {                                                       // from the report to who it is about. Your note on the item comes along into the message box, below what you typed there already
     const p = [...pets.values()].find((q) => !q.kid && q.name === name), box = $('prompt');
@@ -2036,6 +2042,7 @@ const handlers = {
     groups = ev.groups || [];
     for (const [id, g] of Object.entries(ev.pets || {})) { const p = pets.get(id); if (p) p.group = g; }
     arrangeGroups(); layoutFramesSoon(); renderGroupMenu(); renderDock();
+    for (const p of pets.values()) if (!p.kid && !p.busy && ['idle', 'cheer'].includes(p.action)) showStatus(p);   // (whom it waits for)
   },
   group(ev) { const p = pets.get(ev.petId); if (p) { p.group = ev.group || ''; arrangeGroups(); renderGroupMenu(); renderDock(); } },
   info(ev) { const p = owner(ev); if (p) p.info = ev.info; },                   // (the dock is redrawn after every event, and the card with it)
@@ -2105,7 +2112,7 @@ const handlers = {
     p.busy = false; p.lastActive = Date.now(); p.asks = []; renderAsk(p); p.queued = [];
     if (p.locks.length) renderLocks(p);                                       // the Run buttons wake up now
     for (const t of [...(p.pending?.keys() || [])]) untrackTool(p, t);
-    if (!ev.trip && !(ev.status && ev.ok) && (ev.ok || !ev.stopped)) {                                                // waiting on you now (a result, a question, or a problem)
+    if (!ev.trip && !ev.quiet && !(ev.status && ev.ok) && (ev.ok || !ev.stopped)) {                                                // waiting on you now (a result, a question, or a problem)
       const t = (ev.text || '').replace(/\s+/g, ' ').trim();
       const asking = ev.ok && /\?["')\]]*$/.test(t);
       notify(ev.ok ? (asking ? `❓ ${p.name} has a question` : `✅ ${p.name} is done`) : `⚠️ ${p.name} ran into a problem`,
