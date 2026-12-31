@@ -77,6 +77,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); 
 .step.doing, .step.you { border-color: var(--accent); background: var(--panel); } .step.done { opacity: .72; } .step .tag { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 9px; background: var(--chip); color: var(--link); font-size: 12px; font-weight: 600; }
 .step .ok { grid-column: 2 / -1; display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; padding-top: 4px; } .managerpanel .ok input { width: 20px; height: 20px; flex: none; margin: 0; padding: 0; accent-color: #2f9e4c; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+button.face { padding: 0; border: 0; cursor: pointer; } button.face:hover { box-shadow: 0 0 0 3px var(--accent); }
+.crew { display: flex; flex-direction: column; gap: 6px; } .crew button { display: grid; grid-template-columns: 42px 1fr auto; gap: 2px 10px; align-items: center; text-align: left; width: 100%; min-height: 58px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; padding: 7px 10px; cursor: pointer; }
+.crew button:hover { border-color: var(--accent); } .crew .face { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .crew .face .pet { width: 68px; margin: -18px 0 0 -13px; } .crew small { display: block; color: var(--text-dim); } .crew .go2 { color: var(--link); font-weight: 600; font-size: 13px; }
+.about { display: flex; gap: 12px; align-items: center; } .about .face { flex: none; width: 74px; height: 74px; border-radius: 50%; overflow: hidden; background: var(--sky-mid); } .about .face .pet { width: 120px; margin: -32px 0 0 -23px; } .about .mg-tags { justify-content: flex-start; margin-top: 5px; }
+.managerpanel details > * + * { margin-top: 8px; } .managerpanel summary { cursor: pointer; color: var(--link); font-weight: 600; font-size: 14px; padding: 6px 0; } @media (max-width: 700px) { .managerpanel :is(select, details textarea) { font-size: 16px !important; min-height: 44px; } }
 .job { width: 100%; box-sizing: border-box; min-height: 84px; }
 .pals.away .place { visibility: hidden; }
 .pet-wrap.rest { opacity: .62; } .hand { position: fixed; z-index: 3; left: 0; bottom: 12px; }
@@ -117,8 +122,14 @@ const STEPS = () => [
   { id: 'cancel', who: 'mo', text: 'Let customers cancel', when: 'a cancelled time is free again', after: ['cal'], ms: 5000, tag: '🔎 Added by the checker' },
   { id: 'all', who: 'pip', text: 'Put it all together', when: 'a whole booking works, up to the e-mail', after: ['cancel', 'mail'], ok: true, ask: 'Try the booking page. Is it good?', ms: 5000 }];
 
+const PRICE = { haiku: '💸', sonnet: '💸💸', opus: '💸💸💸', fable: '💸💸💸💸' }, EFFORT = ['low', 'medium', 'high', 'xhigh', 'max'], cap = (t) => t[0].toUpperCase() + t.slice(1);
+const CREW = () => ({
+  pip: { model: 'opus', effort: 'medium', why: 'It designs the page and puts everything together, so mistakes here are expensive.', owns: 'page/', brief: 'Draw the booking page first, as a page to click through. After that, put the calendar and the e-mail in it, and try a whole booking.', how: 'You are a senior designer of web pages. Keep it simple, and check it on a phone too.' },
+  mo: { model: 'sonnet', effort: 'medium', why: 'The job is clear and well described. A bigger model adds little here.', owns: 'calendar/', brief: 'Make the calendar with the free times, and let customers cancel.', how: 'You are a senior developer. Test what happens when two people pick the same time.' },
+  zed: { model: 'haiku', effort: 'low', why: 'One short e-mail. The cheapest model does this well.', owns: 'mail/', brief: 'Write the e-mail customers get after booking, and send a test.', how: 'You write short, friendly e-mails.' } });
+
 let run = 0, s, dom = {}, wheel;
-const fresh = () => ({ phase: 'ask', open: true, view: '', pal: 'pip', steps: [], busy: [], own: null, late: '', change: '', woken: new Set(), log: { pip: [], mo: [], zed: [] } });
+const fresh = () => ({ crew: CREW(), phase: 'ask', open: true, view: '', pal: 'pip', steps: [], busy: [], own: null, late: '', change: '', woken: new Set(), log: { pip: [], mo: [], zed: [] } });
 const wait = (ms) => { const mine = run; return new Promise((ok) => setTimeout(() => mine === run && ok(), quick ? ms / 3 : ms)); };   // ("Start over" drops everything that was still going on)
 const step = (id) => s.steps.find((x) => x.id === id), mineOf = (who) => s.steps.filter((x) => x.who === who), now = (who) => mineOf(who).find((x) => ['doing', 'you', 'stopped'].includes(x.state));
 const ready = (x) => x.state === 'later' && x.after.every((id) => step(id).state === 'done');
@@ -155,10 +166,10 @@ function openWheel(id) {
   const small = innerWidth <= 700, r = small ? 112 : 138, name = NAMES[id]; s.pal = id; draw();
   const items = () => { const x = now(id), off = x?.state === 'stopped'; return [
     { icon: '💬', label: 'Chat', act: 'chat', run: () => { s.open = false; draw(); $('prompt').focus(); } },
-    { icon: '➡️', label: 'Its steps', act: 'log', run: () => { s.view = id; s.open = true; draw(); } },
+    { icon: '📜', label: 'Log', act: 'log', run: same('Log') },
     { icon: '💭', label: 'Side question', act: 'btw', run: same('Side question') },
     off ? { icon: '▶️', label: 'Go on', act: 'stop', run: () => work(x) } : { icon: '✋', label: 'Stop', act: 'stop', off: x?.state === 'doing' ? '' : `${name} isn't working, so there is nothing to stop.`, run: () => { x.go = {}; x.state = 'stopped'; draw(); toast(`${name} stopped. Who waits for it keeps waiting. Click ${name} again to let it go on.`); } },
-    { icon: '📜', label: 'Log', act: 'card', run: same('Log') }, { icon: '🗂️', label: 'Group', act: 'group', run: same('Group') },
+    { icon: '🪪', label: 'Card', act: 'card', run: () => openCard(id) }, { icon: '🗂️', label: 'Group', act: 'group', run: same('Group') },
     { icon: '😴', label: 'Sleep', act: 'sleep', run: same('Sleep') }, { icon: '🎈', label: 'Fun & more', act: 'more', run: same('Fun & more') }]; };
   wheel.open({ owner: id, label: `What to do with ${name}`, angles: RING, radius: r, items, from: () => dom[id].wrap, letter: () => $('prompt').focus(), hub: { label: `${name}: close`, run: () => wheel.close(true), face: () => petEl(id) },
     at: () => { const b = dom[id].pet.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, m = r + 42, X = Math.max(m, Math.min(innerWidth - m, x)), Y = Math.max(m, Math.min(innerHeight - m, y)); return { x: X, y: Y, away: Math.hypot(X - x, Y - y) > 30 }; } });
@@ -220,12 +231,16 @@ function need(id, pal, text, quick, send, label = '💬 Something else') {
   }
   return box;
 }
+const openCard = (id) => { s.back = $('panel').scrollTop; s.view = id; s.open = true; draw(); $('panel').scrollTop = 0; };
+const brain = (id) => { const c = s.crew[id]; return `🧠 ${cap(c.model)} · ${cap(c.effort)} effort · ${PRICE[c.model]}`; };
+const faceBtn = (id) => { const f = el('button', { type: 'button', className: 'face', title: `${NAMES[id]}: ${brain(id)}`, ariaLabel: `About ${NAMES[id]}`, onclick: () => openCard(id) }, petEl(id)); return f; };
+const crew = () => el('div', { className: 'crew' }, ...IDS.map((id) => el('button', { type: 'button', onclick: () => openCard(id) }, face(id), el('div', {}, el('b', { textContent: `${NAMES[id]} · ${JOBS[id]}` }), el('small', { textContent: brain(id) })), el('span', { className: 'go2', textContent: s.phase === 'plan' ? 'Change ›' : 'Card ›' }))));
 const MARK = { later: () => '', doing: () => '⏳ Working', you: () => '🙋 Your OK', stopped: () => '✋ Stopped', done: () => '✅ Done' };
 function stepBox(x) {
   const planning = s.phase === 'plan', names = [...new Set(x.after.map((id) => step(id).who).filter((w) => w !== x.who))].map((w) => NAMES[w]).join(' and ');
   const mark = x.state === 'later' ? (planning ? '' : names && !ready(x) ? `💤 After ${names}` : '💤 Later') : MARK[x.state]();
   const tick = planning && el('label', { className: 'ok' }, el('input', { type: 'checkbox', checked: !!x.ok, onchange: (e) => { x.ok = e.target.checked; x.ask ??= `${x.text}: is it good?`; draw(); } }), 'Wait for my OK after this');
-  return el('div', { className: `step ${x.state}` }, face(x.who), el('div', {}, el('b', { textContent: x.text }), el('small', { textContent: `${NAMES[x.who]} · done when ${x.when}` }), x.redo && x.state !== 'done' && el('small', { textContent: `Changing: “${x.redo}”` }), x.tag && planning && el('span', { className: 'tag', textContent: x.tag })), el('span', { className: 'mark', textContent: mark }), tick);
+  return el('div', { className: `step ${x.state}` }, faceBtn(x.who), el('div', {}, el('b', { textContent: x.text }), el('small', { textContent: `${NAMES[x.who]} · done when ${x.when}` }), x.redo && x.state !== 'done' && el('small', { textContent: `Changing: “${x.redo}”` }), x.tag && planning && el('span', { className: 'tag', textContent: x.tag })), el('span', { className: 'mark', textContent: mark }), tick);
 }
 function flow() {
   const all = stages();
@@ -245,6 +260,7 @@ const VIEW = {
     const li = (t) => el('li', { textContent: t });
     return [el('p', { className: 'mg-headline', textContent: `Three pals, ${s.steps.length} steps. Nobody starts before you approve.` }),
       !s.late ? sec('needs', '🙋 One question first', need('late', 'mo', 'How late may a customer still cancel?', [chip('Any time', () => late('Any time')), chip('One day before', () => late('One day before'))], late)) : sec('', '🙋 You said', el('p', { textContent: `Cancelling: ${s.late}` })),
+      sec('', '🐾 Who does it', crew()),
       sec('', '➡️ The workflow', flow()),
       sec('', '🔎 Checked', el('ul', { className: 'checks' }, li('✅ Every step has a pal'), li('✅ Nobody waits in a circle'), li('✅ No two pals change the same files'), li('🔧 Cancelling was missing, so it was added'))),
       s.own?.id === 'change' ? need('change', '', 'What should change?', [], change) : false,
@@ -255,14 +271,24 @@ const VIEW = {
     const asks = s.steps.filter((x) => x.state === 'you'), done = s.steps.filter((x) => x.state === 'done').length;
     return [el('p', { className: 'mg-headline', textContent: over() ? '🎉 The booking page is finished.' : `${done} of ${s.steps.length} steps done.` }),
       asks.length ? sec('needs', '🙋 You next', ...asks.map((x) => need(x.id, x.who, x.ask, [chip('👍 It is good', () => finish(x))], (t) => notYet(x, t), '💬 Not yet…'))) : el('p', { textContent: over() ? '😌 Nothing needs you.' : '😌 Nothing needs you right now. Who is next starts by itself.' }),
-      sec('', '➡️ The workflow', flow())];
+      sec('', '➡️ The workflow', flow()), sec('', '🐾 Who does it', crew())];
   },
 };
 function late(text) { s.late = text; step('cancel').when = `it follows “${text}”, and the time is free again`; draw(); }
+// Everything about one pal. You can change it until it starts: switching the model halfway makes it read everything again
 function palView(id) {
-  const list = mineOf(id), x = now(id);
-  return [el('p', { className: 'mg-headline', textContent: x ? `Now: ${x.text}` : list.every((y) => y.state === 'done') ? 'Finished its part.' : 'Waits for its turn, and costs nothing meanwhile.' }), sec('', `➡️ ${NAMES[id]}'s own steps`, ...list.map(stepBox)), chip(`🗂️ The whole workflow`, () => { s.view = ''; draw(); })];
+  const c = s.crew[id], open = !s.woken.has(id), list = mineOf(id), x = now(id);
+  const pick = (label, key, all) => { const b = el('select', { id: key, onchange: () => { c[key] = b.value; b.blur(); draw(); $(key)?.focus(); } }, ...all.map((v) => el('option', { value: v, textContent: key === 'model' ? `${cap(v)} ${PRICE[v]}` : cap(v), selected: v === c[key] }))); return el('label', { className: 'mg-field' }, label, b); };
+  const box = (label, key, rows) => { const b = el('textarea', { id: key, rows, value: c[key], readOnly: !open, oninput: () => { c[key] = b.value; } }); return el('label', { className: 'mg-field' }, label, b); };
+  return [el('div', { className: 'about' }, face(id), el('div', {}, el('p', { className: 'mg-headline', textContent: s.phase === 'plan' ? JOBS[id] : x ? `Now: ${x.text}` : list.every((y) => y.state === 'done') ? 'Finished its part' : 'Waits for its turn, and costs nothing meanwhile' }),
+      el('div', { className: 'mg-tags' }, el('span', { textContent: `🧠 ${cap(c.model)}` }), el('span', { textContent: `${cap(c.effort)} effort` }), el('span', { textContent: PRICE[c.model] })))),
+    c.model === CREW()[id].model ? el('p', { textContent: `💡 ${c.why}` }) : el('p', { textContent: `✏️ You picked ${cap(c.model)}. The manager proposed ${cap(CREW()[id].model)}.` }),
+    open ? el('div', { className: 'mg-pair' }, pick('Model', 'model', Object.keys(PRICE)), pick('Effort', 'effort', EFFORT)) : el('small', { textContent: '🔒 It started already, so its model stays. Switching halfway would make it read everything again.' }),
+    el('p', { textContent: `📂 Only ${NAMES[id]} changes ${c.owns}` }),
+    el('details', { open: !!s.prompt, ontoggle: (e) => { s.prompt = e.target.open; } }, el('summary', { textContent: open ? 'See or change the prompt' : 'See the prompt' }), box('The job', 'brief', 5), box('How it works', 'how', 3)),
+    sec('', `➡️ ${NAMES[id]}'s own steps`, ...list.map(stepBox)), chip(s.phase === 'plan' ? '← Back to the plan' : '← The whole workflow', back)];
 }
+function back() { s.view = ''; draw(); $('panel').scrollTop = s.back || 0; }
 function draw() {
   for (const id of IDS) {
     const d = dom[id]; if (!d) continue; const x = now(id), left = mineOf(id).some((y) => y.state !== 'done');
@@ -275,7 +301,7 @@ function draw() {
   $('toPal').textContent = on ? `Ask ${NAMES[s.pal]}` : '✨ New pal'; $('cmd').textContent = on ? '➡️ The workflow' : '👉 Ask the manager'; $('prompt').placeholder = on ? `Tell ${NAMES[s.pal]} something…` : 'Ask the manager for a team';
   $('meter').replaceChildren(on ? `🐾 ${s.steps.filter((x) => x.state === 'doing').length} working `: '🐾 No pals yet ', el('small', { textContent: on ? `${s.woken.size} of 3 started so far` : 'nobody uses tokens' }));
   wheel.refresh();
-  document.body.classList.toggle('open', s.open); const P = $('panel'), top = P.scrollTop; P.hidden = !s.open; if (!s.open) return;
+  document.body.classList.toggle('open', s.open); const P = $('panel'), top = P.scrollTop; P.hidden = !s.open; if (!s.open || (s.view && P.contains(document.activeElement) && /^(SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) return;   // (you are changing its card)
   const typing = document.activeElement?.id === 'own' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
   P.replaceChildren(el('div', { className: 'mg-head' }, el('h3', { textContent: s.view ? NAMES[s.view] + ' · ' + JOBS[s.view] : s.phase === 'run' ? `🗂️ ${GROUP}` : s.phase === 'plan' ? '👉 This is my plan' : s.phase === 'busy' ? '🔎 Making a plan…' : '👉 What do you need?' }), el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close', onclick: () => { s.open = false; draw(); } })),
     ...(s.view ? palView(s.view) : VIEW[s.phase]()).filter(Boolean)); P.scrollTop = top;
