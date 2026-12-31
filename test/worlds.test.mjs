@@ -63,17 +63,17 @@ test('every kind of pal has things of its own in every world, and nobody else ca
 });
 
 test('the easter eggs always have the same name with the same look', () => {
-  assert.deepEqual(EGGS.map((e) => e.name), ['Cat', 'Chuchi']);
+  assert.deepEqual(EGGS.map((e) => e.name), ['Cat', 'Chuchi', 'Patryk']); assert.deepEqual(EGGS.map((e) => e.species), ['cat', 'cat', 'bunny']);
   for (const e of EGGS) {
-    assert.equal(lookOf(e.palette), e); assert.ok(!LOOKS.includes(e)); assert.equal(speciesOf(e.palette), 'cat'); assert.equal(kindOf('yard', e.palette), 'cat');
+    assert.equal(lookOf(e.palette), e); assert.ok(!LOOKS.includes(e)); assert.equal(speciesOf(e.palette), e.species); assert.equal(kindOf('yard', e.palette), e.species);
     assert.equal(lookNumber(e), e.palette % LOOKS.length); assert.equal(!!LOOKS[lookNumber(e)].boy, !!e.boy, 'the server and the page agree on boy or girl');
     for (const w of WORLDS) if (w.kind) assert.equal(w.kind(lookNumber(e)), kindOf(w.id, e.palette));
   }
   LOOKS.forEach((l, n) => { assert.equal(lookOf(n), l); assert.equal(lookNumber(l), n); });
-  const [cat, chuchi] = EGGS, dice = (...rolls) => () => rolls.shift();
+  const [cat, chuchi, patryk] = EGGS, dice = (...rolls) => () => rolls.shift();
   assert.equal(rollEgg([], dice(EGG_CHANCE)), null, 'mostly an ordinary pal');
-  assert.equal(rollEgg([], dice(0, 0)), cat); assert.equal(rollEgg([], dice(0, .99)), chuchi);
-  assert.equal(rollEgg([cat], dice(0, 0)), chuchi, 'never the same one twice'); assert.equal(rollEgg([cat, chuchi], dice(0, 0)), null);
+  assert.equal(rollEgg([], dice(0, 0)), cat); assert.equal(rollEgg([], dice(0, .99)), patryk);
+  assert.equal(rollEgg([cat], dice(0, 0)), chuchi, 'never the same one twice'); assert.equal(rollEgg(EGGS, dice(0, 0)), null);
 });
 
 test('every tool comes for every pal, for each kind of pal and for the worlds that sell tools', () => {
