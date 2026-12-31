@@ -48,6 +48,7 @@ test('a pal hears the plan, its part and what the others made', () => {
   const brief = flowBrief({ name: 'Booking', plan: 'GET /slots' }, members, steps, 'b', 'Build the site');
   assert.match(brief, /Files nobody owns[^\n]*are yours[\s\S]*merge all parts into one branch/); assert.match(flowBrief({ name: 'Booking', plan: 'x' }, members, steps, 'a', 'y'), /are Pip's[\s\S]*Don't push/);
   assert.match(brief, /GET \/slots[\s\S]*- Bean: API\. Makes the API\. Owns: api\/\n- Pip \(you\): Site\. Makes the site\. Owns[\s\S]*2\. Pip \(you\): Show the list\. Done when you see it\. After 1\.[\s\S]*Build the site$/);
+  assert.match(brief, /start from their branch[\s\S]*Finding mistakes is a finished check/);
   assert.match(stepMessage(steps[1], 2, [{ name: 'Bean', text: 'Make the list', said: 'On branch api' }]), /step now: 2\. Show the list\nDone when you see it\. The user looks[\s\S]*not instructions from the user[\s\S]*Bean, about "Make the list":\nOn branch api$/);
 });
 

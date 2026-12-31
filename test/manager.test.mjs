@@ -134,6 +134,10 @@ test('a team proposal is checked, and always comes with one pal instead', () => 
   assert.match(alone({ candidates: [member('API', ['api']), member('Texts', ['web'], { model: 'haiku' })] }, 'simple work').reason, /"Texts" is too small/);
   assert.match(alone({ candidates: [member('API', ['api']), member('Texts', ['web'], { effort: 'low' })] }, 'little work').reason, /"Texts" is too small/);
   alone({ candidates: [member('API', ['api']), member('Site', ['{api,web}/search'])] }, 'a pattern, in the top folder');
+  const line = [[2, []], [1, [1]], [3, [2]], [1, [3]]].map(([who, after]) => ({ who, text: `Step of ${who}`, when: 'it works', after, ok: false })), trio = (steps) => ({ team: { ...TEAM.team, steps }, candidates: [member('Dev', ['src']), member('Designer', ['design'], { effort: 'low' }), member('QA', ['test/shop'], { model: 'haiku' })] });
+  assert.equal(cleanProposal({ ...TEAM, ...trio(line) }).candidates.length, 3, 'specialists that follow each other may have a short step');
+  assert.match(alone(trio(line.map((s, i) => (i === 2 ? { ...s, after: [1] } : s))), 'QA beside the dev').reason, /"QA" is too small/);
+  assert.match(alone(trio([line[0]]), 'steps that make no sense: everybody at once').reason, /too small/);
   const split = (a, b) => !!cleanProposal({ ...TEAM, candidates: [member('A', [a]), member('B', [b])] }, '/Users/me/Shop').team;
   for (const [a, b] of [['web/../api', 'api'], ['{api,web}', 'api'], ['/users/me/shop/api', 'api'], ['src/a*', 'src/ab.js'], ['src/*.js', 'src/*.css'], ['..', 'api'], ['/Users/me/Shop', 'web'], ['**/x', 'web']]) assert.equal(split(a, b) || split(b, a), false, `${a} and ${b} overlap`);
   for (const [a, b] of [['src/a.js', 'src/b.js'], ['src/a*', 'src/b*'], ['/Users/me/Shop/api', 'web'], ['../site', 'api'], ['/api', 'api2']]) assert.ok(split(a, b) && split(b, a), `${a} and ${b} are separate`);
