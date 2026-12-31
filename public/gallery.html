@@ -25,6 +25,7 @@
 <div id="app"></div>
 <script type="module">
 import { petSVG, LOOKS, lookVars } from './pet.js';
+import { EGGS } from './eggs.js';
 const q = new URLSearchParams(location.search);
 if (q.has('still')) document.body.classList.add('still');
 const big = q.has('big');
@@ -47,8 +48,8 @@ const cols = big ? 4 : 6;
 app.append(Object.assign(document.createElement('h2'), { textContent: 'Looks × actions' }));
 const g1 = document.createElement('div'); g1.className = 'grid'; g1.style.gridTemplateColumns = `60px repeat(${ACTIONS.length}, 1fr)`;
 if (big) g1.style.gridTemplateColumns = `60px repeat(${cols}, 1fr)`;
-for (const [i, look] of LOOKS.entries()) {
-  g1.append(Object.assign(document.createElement('div'), { className: 'row-label', textContent: `${i} ${look.panda ? 'panda' : look.species}` }));
+for (const [i, look] of [...LOOKS, ...EGGS].entries()) {
+  g1.append(Object.assign(document.createElement('div'), { className: 'row-label', textContent: `${look.name || `${i} ${look.panda ? 'panda' : look.species}`}` }));
   for (const a of (big ? ['idle', 'read', 'ask', 'cheer'] : ACTIONS)) g1.append(pet(look, a));
 }
 app.append(g1);
