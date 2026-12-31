@@ -102,7 +102,7 @@ export const PAGES = [
     more: ['Each one says what it would do and which model it uses. More 💸 is a more expensive model.', 'You can read and change its prompt before you hire.', 'Close the panel while it looks. A number on the hand tells you when it is done.', 'The search uses a little of your Claude plan. The panel shows how much.'] },
   { id: 'squad', in: 'team', icon: '🛡️', name: 'Hire a squad', find: 'team lead shared plan parallel several', at: '#manager, #managerBtn', stamp: false,
     say: 'For a job with big separate parts, the manager can propose a **squad**: two or three pals with one shared plan.',
-    more: ['Each one gets its own part. The **🚩 Lead** puts it together and reports to you.', 'It uses several times the tokens of one pal. **🧍 One pal instead** switches for free.', 'Want one? Say so in the job.'] },
+    more: ['Each one gets its own part. The **🚩 Lead** puts it together, reports to you, and hears it when one fails.', 'It uses several times the tokens of one pal. **🧍 One pal instead** switches for free.', 'Want one? Say so in the job.'] },
   { id: 'standards', in: 'team', icon: '📏', name: 'Set your standards', find: 'rules behave quality subject preferences', at: '#manager, #managerBtn',
     say: 'Under the hand, **📏 Standards** is where you write how you expect pals to work. The manager uses them for everyone it hires.',
     more: ['Write them for everyone, or per subject, like *dev* or *qa*.', 'Each candidate\'s card shows what it took from them.'] },

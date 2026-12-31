@@ -193,6 +193,7 @@ function loadState() {
         special: SPECIAL.includes(p.special) ? p.special : '',
         brain: cleanBrain(p.brain), pay: cleanPay(p.pay), jobs: Number(p.jobs) || 0, model: typeof p.model === 'string' ? p.model : '',
         ctx: Number(p.ctx) || 0, window: Number(p.window) || 0,
+        squad: typeof p.squad?.lead === 'string' ? { lead: p.squad.lead, open: p.squad.open !== false } : null,
         waiting: (Array.isArray(p.waiting) ? p.waiting : []).filter((w) => typeof w?.text === 'string').map((w) => ({ text: w.text, images: Array.isArray(w.images) ? w.images : [] })),
         stoppedOn: Number.isFinite(p.stoppedOn?.at) ? { at: p.stoppedOn.at, step: String(p.stoppedOn.step || '').slice(0, 200) } : null,
       });
@@ -211,7 +212,7 @@ function loadState() {
 
 const serialize = () => JSON.stringify({
   version: 1, save: state.save, known: state.known, knownLast: state.knownLast, alerts: state.alerts, theme: state.theme, looks: state.looks, worlds: state.worlds, themes: state.themes, weather: state.weather, rules: state.rules, groups: state.groups, folders: state.folders, journal: state.journal, todos: state.todos, report: report?.phase === 'ready' ? report : null, limits: limits.saved(),
-  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, waiting: p.waiting, stoppedOn: p.stoppedOn, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
+  pets: [...pets.values()].map((p) => ({ id: p.id, name: p.name, role: p.role, cwd: p.cwd, sessionId: p.sessionId, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', special: p.special || '', brain: p.brain, pay: p.pay, jobs: p.jobs, model: p.model || '', ctx: p.ctx || 0, window: p.window || 0, squad: p.squad || undefined, waiting: p.waiting, stoppedOn: p.stoppedOn, busy: p.busy, created: p.created, lastActive: p.lastActive, log: p.log })),
 });
 let writing = Promise.resolve(), saveTimer;
 let handedOver = false;   // a newer server runs now (see restart), and the saved state is its
@@ -686,6 +687,24 @@ function youSpoke(pet) {                                                        
 // Your message as Claude gets it: who the @tags in it are is written below (the Log keeps what you typed)
 const withTags = (pet, text, canWrite = MODE !== 'readonly') => text + tagNote(text, pet, [...pets.values()].filter((p) => !p.special), state.groups, canWrite);
 const listPals = (pet) => `You are ${pet.name}.\n` + (others(pet).map((p) => `- ${p.name}: ${p.role || 'no job yet'}; folder ${p.cwd}; ${p.asks.size ? 'waiting for the user' : p.busy ? 'busy' : 'free'}`).join('\n') || 'There are no other pals in the yard right now.');
+function deliver(from, to, text) {
+  if (to.busy) return pushMessage(to, text, false, [], from);
+  addLog(to, 'mail', text, { from: from.name }); if (!to.role) giveRole(to); emit({ type: 'start', petId: to.id }); run(to, wrapMail(from.name, text));
+}
+// The lead of a squad waits for its members, so it has to hear how each of them ended. Usually the member tells it. If not, we do.
+// pet.squad: { lead: its id, open: the lead still waits for this one, told: it wrote to the lead in this run }
+function tellLead(pet, how, answer = '') {
+  const s = pet.squad, lead = s && pets.get(s.lead);
+  if (!s?.open || !lead) return;
+  if (how === 'done') {
+    if (pet.followups.length || (!s.told && isQuestion(answer))) return;        // not finished yet: more work waits, or you have to answer first
+    if (s.told) { s.open = false; return; }
+    pet.squad = null;                                                           // only once, so the two can't keep waking each other
+  }
+  const what = { done: 'finished without a report to you. This was its last answer', failed: 'ran into a problem and stopped. It may not be finished. The error', home: 'was sent home by the user before it reported to you. Its part may not be finished' }[how];
+  addLog(pet, 'tool', `📣 Told ${lead.name} how it ended`);
+  deliver(pet, lead, `[Written by Claude Pals: ${pet.name} ${what}${answer ? ':' : '.'}]${answer ? `\n\n${clip(answer, 4000)}` : ''}`);
+}
 function sendMail(from, name, text) {
   const to = findPal(name, from);
   if (!to) throw fail(404, `There is no other pal called "${clip(name, 40)}". Use list_pals to see who is here.`);
@@ -706,8 +725,9 @@ function sendMail(from, name, text) {
   mailCount.set(key, n + 1);
   addLog(from, 'mail', text, { to: to.name });
   emit({ type: 'mail', petId: from.id, to: to.id });
-  if (to.busy) pushMessage(to, text, false, [], from);
-  else { addLog(to, 'mail', text, { from: from.name }); if (!to.role) giveRole(to); emit({ type: 'start', petId: to.id }); run(to, wrapMail(from.name, text)); }
+  if (from.squad?.lead === to.id) from.squad.told = true;
+  if (to.squad?.lead === from.id) Object.assign(to.squad, { open: true, told: false });   // the lead wants more from it
+  deliver(from, to, text);
   return `Sent to ${to.name}${to.busy && to.queued.length ? ', who is busy and reads it after the current step' : ''}. If it replies, that arrives as a new message.`;
 }
 async function mailRequest(req, res) {
@@ -876,6 +896,7 @@ function finishTrip(pet, msg) {                                               //
   desktopNotify(ok ? `🌴 ${pet.name} is back from vacation` : `⚠️ ${pet.name} could not go on vacation`, ok ? 'All refreshed and ready for more!' : text);
 }
 
+const isQuestion = (text) => /\?["')\]]*$/.test(text.trim());
 const isAsk = (e) => e.kind === 'you' || (e.kind === 'mail' && !!e.from);       // something it was asked to do, by you or by another pal
 function recordJournal(pet, ok, text) {
   if (pet.special || pet.status) return;
@@ -907,9 +928,10 @@ function finishTurn(pet, msg) {
   if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); if (reward) addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
   else addLog(pet, 'err', text || 'Something went wrong.');
   recordJournal(pet, ok, text); pet.status = false;
+  if (!status) tellLead(pet, ok ? 'done' : 'failed', text);
   emit({ type: 'done', petId: pet.id, ok, text, denials, reward, ...(status ? { status: true } : {}), turns: msg.num_turns, cost: msg.total_cost_usd });
   if (status && ok) return;
-  const t = text.replace(/\s+/g, ' ').trim(), asking = ok && /\?["')\]]*$/.test(t);
+  const t = text.replace(/\s+/g, ' ').trim(), asking = ok && isQuestion(t);
   desktopNotify(ok ? (asking ? `❓ ${pet.name} has a question` : `✅ ${pet.name} is done`) : `⚠️ ${pet.name} ran into a problem`, asking ? t.slice(-180) : t || 'Take a look!');
 }
 
@@ -1066,7 +1088,7 @@ function claudeArgs(pet) {
 function run(pet, prompt, retried = false, images = []) {
   if (limits.paused) { hold(pet, prompt, images); return; }
   limits.started();
-  pet.ended = pet.real = null;
+  pet.ended = pet.real = null; if (pet.squad) pet.squad.told = false;
   const resumed = !!pet.sessionId;
   const args = claudeArgs(pet);
   if (resumed) args.push('--resume', pet.sessionId);
@@ -1115,7 +1137,7 @@ function run(pet, prompt, retried = false, images = []) {
       const text = stopped ? 'Stopped.' : stderr.trim() || `Claude exited (${code ?? signal})`;
       addLog(pet, 'err', text, stopped ? { unread: false } : {});
       emit({ type: 'done', petId: pet.id, ok: false, stopped, text, denials: [] });
-      if (!stopped) desktopNotify(`⚠️ ${pet.name} ran into a problem`, text);
+      if (!stopped) { desktopNotify(`⚠️ ${pet.name} ran into a problem`, text); tellLead(pet, 'failed', text); }
     }
     persistSoon();
     if (limits.paused || pet.waiting.length) { for (const f of pet.followups.splice(0)) if (limits.paused) hold(pet, f.text, f.images); else pet.waiting.push(f); wakePet(pet); return; }
@@ -1231,6 +1253,7 @@ function hire(body) {
   if (folder !== DEFAULT_CWD) setFolders([folder, ...state.folders]);
   if (group) tellGroups();
   if (squad) for (const a of team) for (const b of team) if (a !== b) a.friends.add(b.id);   // hiring them together is your OK that they message each other
+  if (squad) for (const p of team.slice(1)) p.squad = { lead: team[0].id, open: true };
   for (const t of state.todos) if (open.items?.includes(t.id)) Object.assign(t, { palId: team[0].id, pal: team[0].name, cwd: folder, kept: true });
   if (open.items) tellReport();
   endSearch();
@@ -1704,6 +1727,7 @@ function retirePet(id) {
   for (const b of pet.btw.values()) b.proc.kill('SIGTERM');
   pets.delete(id);
   emit({ type: 'retired', petId: id });
+  tellLead(pet, 'home');
   if (state.todos.some((t) => t.palId === id)) tellReport();                    // (its items on your list are for somebody else now)
   persistSoon();
 }

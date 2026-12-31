@@ -27,9 +27,14 @@ if (argv.includes('--json-schema')) {
   else out({ type: 'result', is_error: false, total_cost_usd: 0.05, structured_output: JSON.parse(task) });
 } else require('readline').createInterface({ input: process.stdin }).on('line', async (l) => {
   const msg = JSON.parse(l);
+  if (msg.type === 'control_request') process.exit(0);                             // you pressed Stop
   if (msg.type !== 'user') return;
-  const text = msg.message.content, to = /^tell (\\w+)$/.exec(text)?.[1];
+  const text = msg.message.content, to = /^tell (\\w+)$/.exec(text.split('\\n').at(-1))?.[1];
   let result = JSON.stringify({ model: flag('--model'), effort: flag('--effort'), prompt: flag('--append-system-prompt'), cwd: process.cwd() });
+  if (/^wait$/m.test(text)) return;                                               // still working
+  if (/^ask$/m.test(text)) result = 'Which one do you want?';
+  if (/^die$/m.test(text)) process.exit(3);
+  const bad = /^fail$/m.test(text); if (bad) result = 'Out of luck';
   if (to) {                                                                       // writes to another pal, without asking you first
     const { url } = JSON.parse(flag('--mcp-config')).mcpServers.pals;
     const r = await fetch(url, { method: 'POST', headers: { 'x-pal-key': process.env.PALS_MAIL_KEY }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'message_pal', arguments: { to, message: 'done' } } }) });
@@ -38,7 +43,7 @@ if (argv.includes('--json-schema')) {
   out({ type: 'system', subtype: 'init' });
   out({ type: 'user', isReplay: true, message: { content: text } });
   out({ type: 'assistant', message: { content: [{ type: 'text', text: result }] } });
-  out({ type: 'result', is_error: false, result, num_turns: 1, modelUsage: { m: { inputTokens: 1, outputTokens: 20, cacheReadInputTokens: 300, cacheCreationInputTokens: 4000, costUSD: 0.5, contextWindow: 1000 } } });
+  out({ type: 'result', is_error: bad, result, num_turns: 1, modelUsage: { m: { inputTokens: 1, outputTokens: 20, cacheReadInputTokens: 300, cacheCreationInputTokens: 4000, costUSD: 0.5, contextWindow: 1000 } } });
 });
 `;
 
@@ -111,17 +116,17 @@ test('the manager finds pals and you hire one', async (t) => {
 });
 
 const member = (title, owns, extra) => ({ title, approach: `Makes the ${title}`, why: 'Own codebase', brief: `Build the ${title}`, instructions: `Expert in ${title}`, model: 'sonnet', effort: 'medium', owns, ...extra });
-const TEAM = { reason: 'Two separate codebases', team: { name: 'Booking', plan: 'GET /api/slots returns a list' }, candidates: [member('API', ['api/']), member('Site', ['./web/**'], { model: 'opus', effort: 'low' })], sources: [] };
+const TEAM = { reason: 'Two separate codebases', team: { name: 'Booking', plan: 'GET /api/slots returns a list' }, candidates: [member('API', ['api/'], { effort: 'high' }), member('Site', ['./web/**'], { model: 'opus' })], sources: [] };
 
 test('a team proposal is checked, and always comes with one pal instead', () => {
   const p = cleanProposal(TEAM);
   assert.deepEqual([p.reason, p.team, p.candidates.map((c) => c.owns)], [TEAM.reason, TEAM.team, [['api/'], ['./web/**']]]);
-  assert.deepEqual([p.solo.title, p.solo.model, p.solo.effort, p.solo.owns], ['Booking all-rounder', 'opus', 'medium', undefined], 'the strongest model and effort of the team');
+  assert.deepEqual([p.solo.title, p.solo.model, p.solo.effort, p.solo.owns], ['Booking all-rounder', 'opus', 'high', undefined], 'the strongest model and effort of the team');
   for (const part of ['GET /api/slots', 'Build the API', 'Build the Site']) assert.equal(p.solo.brief.split(part).length, 2, `the one pal is told once: ${part}`);
   assert.match(p.solo.instructions, /Expert in API[\s\S]*Expert in Site/);
 
   const alone = (change, why) => { const x = cleanProposal({ ...TEAM, ...change }); assert.deepEqual([x.team, x.candidates.length, x.candidates[0].title], [undefined, 1, 'Booking all-rounder'], why); return x; };
-  assert.match(alone({ candidates: [member('API', ['src']), member('Site', ['src/web'])] }, 'a folder inside the other').reason, /could not be split/);
+  assert.match(alone({ candidates: [member('API', ['src']), member('Site', ['src/web'])] }, 'a folder inside the other').reason, /two of them would change src\/web\.$/);
   alone({ candidates: [member('API', ['API/']), member('Site', ['web', './api/*'])] }, 'the same folder, written differently');
   alone({ candidates: [member('API', ['.']), member('Site', ['web'])] }, 'the whole folder');
   alone({ candidates: [member('API', ['api']), member('Site')] }, 'nothing of its own');
@@ -129,12 +134,18 @@ test('a team proposal is checked, and always comes with one pal instead', () => 
   assert.match(alone({ candidates: ['a', 'b', 'c', 'd'].map((n) => member(n, [n])) }, 'too many').candidates[0].brief, /Build the d/, 'and no part gets lost');
   assert.equal(cleanProposal({ ...TEAM, candidates: [member('API', ['src']), member('Src', ['src2'])] }).team.name, 'Booking', 'src2 is not inside src');
   assert.deepEqual(cleanProposal({ ...TEAM, candidates: [TEAM.candidates[0], { ...TEAM.candidates[1], brief: '' }] }).candidates, [], 'never half a team');
+  assert.match(alone({ candidates: [member('API', ['api']), member('Texts', ['web'], { model: 'haiku' })] }, 'simple work').reason, /"Texts" is too small/);
+  assert.match(alone({ candidates: [member('API', ['api']), member('Texts', ['web'], { effort: 'low' })] }, 'little work').reason, /"Texts" is too small/);
+  alone({ candidates: [member('API', ['api']), member('Site', ['{api,web}/search'])] }, 'a pattern, in the top folder');
+  const split = (a, b) => !!cleanProposal({ ...TEAM, candidates: [member('A', [a]), member('B', [b])] }, '/Users/me/Shop').team;
+  for (const [a, b] of [['web/../api', 'api'], ['{api,web}', 'api'], ['/users/me/shop/api', 'api'], ['src/a*', 'src/ab.js'], ['src/*.js', 'src/*.css'], ['..', 'api'], ['/Users/me/Shop', 'web'], ['**/x', 'web']]) assert.equal(split(a, b) || split(b, a), false, `${a} and ${b} overlap`);
+  for (const [a, b] of [['src/a.js', 'src/b.js'], ['src/a*', 'src/b*'], ['/Users/me/Shop/api', 'web'], ['../site', 'api'], ['/api', 'api2']]) assert.ok(split(a, b) && split(b, a), `${a} and ${b} are separate`);
   const one = cleanProposal({ ...TEAM, candidates: [TEAM.candidates[0]] });
   assert.deepEqual([one.team, one.candidates.length, one.candidates[0].owns], [undefined, 1, undefined], 'a team of one is one pal');
 
   const names = [{ ...p.candidates[0], name: 'Bean' }, { ...p.candidates[1], name: 'Pip' }], [lead, other] = names.map((_, i) => teamBrief(p.team, names, i, `job ${i}`));
-  assert.match(lead, /Bean \(you, the lead\): API[\s\S]*Pip \(member\): Site[\s\S]*bring them together[\s\S]*job 0$/);
-  assert.match(other, /Bean \(the lead\)[\s\S]*Pip \(you\)[\s\S]*send Bean one message[\s\S]*job 1$/);
+  assert.match(lead, /Bean \(you, the lead\): API[\s\S]*Pip \(member\): Site[\s\S]*Files nobody owns[^\n]*are yours[\s\S]*merge them into one branch[\s\S]*job 0$/);
+  assert.match(other, /Bean \(the lead\)[\s\S]*Pip \(you\)[\s\S]*Files nobody owns[^\n]*are Bean's[\s\S]*send Bean one message[\s\S]*Don't push[\s\S]*job 1$/);
 });
 
 test('a squad is hired with one click', async (t) => {
@@ -173,6 +184,36 @@ test('a squad is hired with one click', async (t) => {
   const full = await hire({ id: m.id, team: true });
   assert.equal(full.status, 429); assert.match(full.error, /needs 2 places and the yard has 1/);
   h = await hello(); assert.deepEqual([h.pets.length, h.groups.length, h.manager.phase], [11, 2, 'ready'], 'everyone or nobody, and the squad keeps waiting');
+});
+
+test('the lead hears how every member ended', async (t) => {
+  const { post, hello, until, start, stop } = await yard(t);
+  const crew = async (job) => {                                      // the lead and its one member, and what the lead got from it
+    await post('/api/manager', { task: JSON.stringify(TEAM) }); const m = (await until('a team', (x) => x.manager?.phase === 'ready')).manager;
+    const { squad: [a, b] } = await post('/api/manager/hire', { id: m.id, team: true, edits: [{ brief: 'x' }, { brief: job }] });
+    const find = (h, n) => h.pets.find((p) => p.name === n), mail = (h) => find(h, a).log.filter((e) => e.kind === 'mail' && e.from === b).map((e) => e.text);
+    const idle = (h) => !find(h, a).busy && !find(h, b).busy;
+    return { a, b, mail, idle, id: (h, n) => find(h, n).id, find, heard: async (n) => mail(await until(`${n} messages`, (h) => mail(h).length === n && idle(h))) };
+  };
+  const quiet = () => new Promise((r) => setTimeout(r, 300));
+
+  let c = await crew('work');
+  assert.match((await c.heard(1))[0], /finished without a report[\s\S]*"model":"opus"/, 'it forgot, so its answer is passed on');
+  await post('/api/task', { petId: c.id(await hello(), c.b), prompt: 'hi' }); await quiet(); await c.heard(1);   // only once
+  assert.match((await (await crew('fail')).heard(1))[0], /ran into a problem[\s\S]*Out of luck/);
+  assert.match((await (await crew('die')).heard(1))[0], /ran into a problem[\s\S]*exited \(3\)/);
+
+  c = await crew('ask'); await until('it asked', c.idle); await quiet(); await c.heard(0);   // you have to answer first
+  const told = await post('/api/task', { petId: c.id(await hello(), c.b), prompt: `tell ${c.a}` }); assert.equal(told.status, 200);
+  assert.deepEqual(await c.heard(1), ['done'], 'its own report is enough'); await quiet(); await c.heard(1);
+  await post('/api/task', { petId: c.id(await hello(), c.b), prompt: 'fail' }); await until('it failed', c.idle); await quiet(); await c.heard(1);   // after its report, what you do with it is between you two
+  for (const p of (await hello()).pets) await post('/api/retire', { petId: p.id });
+
+  c = await crew('wait'); let h = await until('the member works', (x) => c.find(x, c.b).busy && !c.find(x, c.a).busy);
+  await post('/api/stop', { petId: c.id(h, c.b) }); await until('it stopped', c.idle); await quiet(); await c.heard(0);   // you did that yourself
+  await stop(); await start();                                                  // the squad is remembered
+  await post('/api/retire', { petId: c.id(await hello(), c.b) });
+  h = await until('the lead heard it', (x) => c.mail(x).length === 1); assert.match(c.mail(h)[0], /was sent home/);
 });
 
 test('your standards are saved by subject, and every search reads them', async (t) => {
