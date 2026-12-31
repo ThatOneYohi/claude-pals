@@ -1,4 +1,5 @@
 // Everything with the keyboard. One rule: arrows go to what is there on the screen, Enter opens it, Esc closes it, and letters always go to the message box.
+//   (and in the row of the message box:  Manager  ↔  message box  ↔  Send now, Go!  ↔  Shop)
 //   top buttons  ↕  cards  ↕  pals and houses  ↕  a pal's own buttons  ↕  Ask / New pal  ↕  message box  ↕  folder, Manager, Shop
 const $ = (id) => document.getElementById(id);
 const seen = (n) => !!n && n.getClientRects().length > 0 && !n.disabled;
@@ -43,6 +44,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
   const toPal = () => { const p = selected() || pals()[0]; return goTo(p ? stand(p) : prompt); };
   const cardOf = (p) => [...$('askdock').children].find((c) => c._beside === p) || $('askdock').firstElementChild;
   const ownOf = (p) => all(stand(p), '.vac, .pal-stop');
+  const sends = () => [$('nowBtn'), $('go')].filter(seen);
   const who = () => all($('seg')).find((n) => n.classList.contains('on')), above = () => goTo(all($('queued'))[0]) || goTo(all($('tipCard'))[0]) || toPal();
   const menu = () => menus.find((m) => !m.quiet && seen(m.el)), openMenu = () => menu() || menus.find((m) => seen(m.el));
   const lists = (a) => a.nextElementSibling?.matches('[data-folders]') && seen(a.nextElementSibling);   // a folder box with a ▾ list: ↓ opens that
@@ -96,20 +98,23 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     }
     if (a.closest('.tipcard')) { if (flat) goTo(near(a, all($('tipCard')), key)); else if (up) toPal(); else goTo(prompt); return true; }
     if (a.closest('.hud')) { if (flat) goTo(near(a, topRow(), key)); else if (down) goTo(all($('askdock'))[0]) || toPal(); return true; }
-    if (a.id === 'manager' || a.id === 'shopfront') { if (flat) goTo(corners().find((n) => n !== a)); else if (up) goTo(isNew() ? $('cwd') : prompt); return true; }
+    if (a.id === 'manager' || a.id === 'shopfront') { if (flat) { if (step > 0 && a.id === 'manager') goTo(prompt); else if (step < 0 && a.id === 'shopfront') goTo(sends().at(-1)); } else if (up) goTo(isNew() ? $('cwd') : prompt); return true; }
     if (a === prompt) {
       if (!$('suggest').hidden) return false;                                  // the list of commands and tags has its own arrows
-      const v = a.value, end = a.selectionStart === v.length && a.selectionEnd === v.length;
+      const v = a.value, start = !a.selectionStart && !a.selectionEnd, end = a.selectionStart === v.length && a.selectionEnd === v.length;
       if (wide.on()) return false;
       if (up && onTopLine(a)) return goTo(who()) || above();
       if (down && end) return goTo(isNew() ? $('cwd') : corners()[0]) || true;
-      if (flat && !v) { const seg = all($('seg')), i = seg.findIndex((n) => n.classList.contains('on')); seg[Math.max(0, Math.min(seg.length - 1, i + step))]?.click(); goTo(prompt); return true; }
+      if (flat && !e.repeat && (step > 0 ? end : start)) return goTo(step > 0 ? sends()[0] : corners().find((n) => n.id === 'manager'));   // (a key you hold down stops at the end of your text)
       return false;
     }
     if (a === $('cwd')) { if (up) return goTo(prompt); if (down && !lists(a)) return goTo(corners()[0]) || true; return false; }   // (↓ opens the folder list)
     if (a.closest('#seg')) {                                                   // who the message is for: ← and → pick somebody else
       if (flat) { const seg = all($('seg')), to = seg[seg.indexOf(a) + step]; if (to) { to.click(); goTo(to); } } else if (up) above(); else goTo(prompt);
       return true;
+    }
+    if (sends().includes(a) && flat) {                                         // the buttons that send
+      const list = [prompt, ...sends(), corners().find((n) => n.id === 'shopfront')]; goTo(list[list.indexOf(a) + step]); return true;
     }
     if (a.closest('.dock')) { if (flat) goTo(near(a, all(document.querySelector('.dock')), key)); else if (up && !a.closest('.cwd')) toPal(); else goTo(prompt); return true; }
     const p = palOf(a), mine = palOf(a.closest('.house, .pet-wrap')), houses = all($('homes'), '.house');
@@ -154,6 +159,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     }
     if (menu() || typing || e.altKey) { if (a === $('cwd') && e.key === 'Enter') { goTo(prompt); mine(); } return; }
     if (e.key === 'Enter' || e.key === ' ') {
+      if (sends().includes(a)) { mine(); if (!e.repeat) { a.click(); goTo(prompt); } return; }   // (sent: ready for the next message)
       if (e.repeat) { if (p) mine(); return; }
       if (p && e.key === 'Enter') { mine(); openWheel(p); }
       else if (p) { if ($('logpanel').hidden) { select(p); openLog(); } else $('logpanel').hidden = true; goTo(stand(p)); mine(); }   // a quick look, and Space again puts it away
@@ -183,7 +189,8 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     if (a.closest('.askcard')) return say([['←', '→'], 'choose'], [['⏎'], 'answer'], [['↓'], 'back to the pal']);
     if (a.closest('.panel')) return say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'close']);
     if (palOf(a)) return say([['←', '→'], 'pals'], [['⏎'], 'wheel'], [['space'], 'Log'], [['a…'], 'just type'], [['?'], 'all keys']);
-    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['shift', '⏎'], 'new line'], [['↑'], 'Ask / New pal']) : say([['tab'], 'bigger'], [['↑'], 'Ask / New pal'], [['↓'], isNew() ? 'folder' : 'Manager, Shop']);
+    if (a === prompt) return a.value ? say([['⏎'], 'send'], [['shift', '⏎'], 'new line'], [['↑'], 'Ask / New pal']) : say([['tab'], 'bigger'], [['↑'], 'Ask / New pal'], [['←'], 'Manager'], [['→'], 'send, Shop'], ...(isNew() ? [[['↓'], 'folder']] : []));
+    if (sends().includes(a)) return say([['⏎'], 'do it'], [['←'], 'back'], [['→'], a === sends().at(-1) ? 'Shop' : 'next']);
     if (a.closest('#seg')) return say([['←', '→'], 'Ask / New pal'], [['↓'], 'write'], [['↑'], 'pals']);
     say([four, 'move'], [['⏎'], 'do it'], [['esc'], 'to the pals']);
   }
@@ -194,7 +201,7 @@ export function setupKeys({ pals, stand, selected, select, wheel, openWheel, ope
     [[['←', '↑', '→', '↓'], 'Go to what is there'], [['⏎'], 'Open it or do it'], [['esc'], 'Close, back to the pal'], [['a…'], 'Just type: it goes to the pal you picked']],
     'On a pal', [[['⏎'], 'Its wheel'], [['space'], 'A quick look at its Log'], [['1', '–', '9'], 'Jump to that pal'], [['↑'], 'Its question, if it asks one'], [['↓'], 'Its Stop or Give vacation button, then the message box']],
     'In the wheel', [[['1', '–', '8'], 'Do that action right away'], [['0'], 'Pet it']],
-    'In the message box', [[['↑'], 'On the first line: to Ask, 📣 group and ✨ New pal. ← → picks, ↓ goes back'], [['↓'], 'Folder, Manager and Shop'], [['shift', '⏎'], 'A new line'], [['ctrl', '⏎'], 'Send now'], [['tab'], 'Bigger writing view, and small again'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
+    'In the message box', [[['↑'], 'On the first line: to Ask, 📣 group and ✨ New pal. ← → picks, ↓ goes back'], [['→'], 'At the end of your text: to Send now and Go!, then the Shop'], [['←'], 'At the start of your text: to the Manager'], [['↓'], 'Folder, Manager and Shop'], [['shift', '⏎'], 'A new line'], [['ctrl', '⏎'], 'Send now'], [['tab'], 'Bigger writing view, and small again'], [['⏎'], 'Empty box: Allow the first question'], [['esc'], 'Empty box: No to the first question']],
   ];
   function help(open = card.hidden) {
     const inside = card.contains(document.activeElement); card.hidden = !open;

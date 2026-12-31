@@ -54,6 +54,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Changed
 - Shift+Enter starts a new line, and no longer sends to a new pal. For that, press ↑ on the first line of the message box and then → to **✨ New pal**: ↓ takes you back to the text. What you typed comes along when you switch.
+- ← and → take you out of the message box: → at the end of your text goes to **Send now** and **Go!** and then the Shop, ← at the start goes to the Manager. They no longer switch between Ask and New pal in an empty box.
 - Say bye warns you when a pal isn't done yet: like when it waits for your answer, didn't finish its last task or mentioned work left to do. The check is free.
 - The manager tells you about your day: `/summarize`, or **📋 Summary** around its hand, says in a few plain sentences what needs you, what is done and what is still going. No technical words, and a click on a pal's name opens its Log. The Scribe pal is not needed for it any more: if you still have one, you can say bye to it.
 - With the Log open, a click on a pal shows its Log. A pal with unread messages opens its Log on the first click too. Click again, or double-click, for the wheel.
