@@ -14,12 +14,13 @@ const pal = (title, approach, why, model, effort, owns, brief) => ({ title, appr
 const plan = {
   reason: 'The page, the calendar and the e-mails are big parts of their own, each with its own files.',
   team: { name: 'Booking page', plan: 'Goal: customers book a time themselves.\n\nThe calendar answers GET /slots with the free times, and POST /bookings books one. The page and the e-mails only use those two.',
-    steps: [step(1, 'Draw the booking page', 'you can click through it', [], true), step(2, 'Make the calendar', 'two people can\'t book the same time', [1]), step(3, 'Write the e-mail customers get', 'a test e-mail arrives', [1]), step(1, 'Put it all together', 'a whole booking works, up to the e-mail', [2, 3], true)],
+    steps: [step(1, 'Draw the booking page', 'you can click through it', [], true), step(2, 'Make the calendar', 'two people can\'t book the same time', [1]), step(3, 'Write the e-mail customers get', 'a test e-mail arrives', [1]), step(4, 'Try it like a customer', 'every way to book was tried', [2, 3]), step(1, 'Put it all together', 'a whole booking works, up to the e-mail', [4], true)],
     question: { text: 'How late may customers cancel?', quick: ['One day before', 'One hour before'] } },
   candidates: [pal('Booking page', 'Draws the page, and puts everything together at the end', 'Sees the whole through the eyes of a customer', 'opus', 'high', ['web/'], 'Make the page where customers pick a time and book it.'),
     pal('Calendar', 'Makes the free times, booking and cancelling', 'One place that decides if a time is free', 'sonnet', 'medium', ['server/calendar/'], 'Make the calendar with the free times. A time can be booked once.'),
-    pal('E-mails', 'Writes and sends the e-mail after a booking', 'Has its own files and its own test', 'sonnet', 'medium', ['server/mail/'], 'Send the customer an e-mail after booking, with the time in it.')], sources: [] };
-const checked = [...plan.team.steps.slice(0, 3), step(2, 'Let customers cancel', 'a cancelled time is free again', [2], false, true), step(1, 'Put it all together', 'a whole booking works, up to the e-mail', [3, 4], true)];
+    pal('E-mails', 'Writes and sends the e-mail after a booking', 'Has its own files and its own test', 'sonnet', 'medium', ['server/mail/'], 'Send the customer an e-mail after booking, with the time in it.'),
+    pal('QA', 'Tries everything with fresh eyes, and lists what is wrong', 'Did not write the code, so it sees more', 'sonnet', 'medium', ['test/booking/'], 'Try to book, change your mind and break it. Repair nothing, list what is wrong.')], sources: [] };
+const checked = [...plan.team.steps.slice(0, 3), step(2, 'Let customers cancel', 'a cancelled time is free again', [2], false, true), step(4, 'Try it like a customer', 'every way to book was tried', [3, 4]), step(1, 'Put it all together', 'a whole booking works, up to the e-mail', [5], true)];
 const bin = path.join(home, 'claude.cjs');
 writeFileSync(bin, `#!${process.execPath}
 const PLAN = ${JSON.stringify(plan)}, CHECKED = ${JSON.stringify(checked)};
@@ -46,7 +47,8 @@ else {
     else if (/^Make the cal/.test(now)) work(['server/calendar/slots.js', 'server/calendar/book.js'], 'The calendar works. I booked the same time twice, and the second one was refused.' + done);
     else if (/^Write/.test(now)) work(['server/mail/text.md'], 'Which name should be under the e-mail? I can\\'t find the name of the shop anywhere.');
     else if (/^Let/.test(now)) work(['server/calendar/cancel.js'], 'Customers can cancel, and the time is free again.' + done);
-    else if (/^Put/.test(now)) work(['web/page.html', 'web/book.js', 'web/try.md'], 'I booked a time from start to end, and the e-mail came in. Try it yourself: open web/page.html.' + done);
+    else if (/^Try/.test(now)) work(['test/booking/list.md'], 'I tried 12 ways to book. One is wrong: with an empty name you can still book.' + done);
+    else if (/^Put/.test(now)) work(['web/page.html', 'web/book.js', 'web/try.md'], 'I fixed the empty name that QA found. Then I booked a time from start to end, and the e-mail came in. Try it yourself: open web/page.html.' + done);
     else if (/About your step|where you stopped|Your step now/.test(said)) work(['notes.md', 'web/page.html'], 'Done, I worked that in and tried it.' + done);
     else work(['notes.md'], 'This is a demo, so I only pretend to work. 🐾');
   }).on('close', () => process.exit(0));

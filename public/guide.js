@@ -101,7 +101,7 @@ export const PAGES = [
     say: 'Click the **pointing hand**, pick **🤝 Hire** and describe the job. The manager proposes one to three pals. You choose.',
     more: ['Each one says what it would do and which model it uses. More 💸 is a more expensive model.', 'You can read and change its prompt before you hire.', 'Close the panel while it looks. A number on the hand tells you when it is done.', 'The search uses a little of your Claude plan. The panel shows how much.'] },
   { id: 'squad', in: 'team', icon: '🛡️', name: 'Hire a squad', find: 'team shared plan parallel several workflow approve designer architect dev qa role', at: '#manager, #managerBtn',
-    say: 'For a job with big separate parts, the manager proposes a **squad**: two or three pals, with a plan of who does what and when.',
+    say: 'For a job with big separate parts, the manager proposes a **squad**: two to four pals, with a plan of who does what and when.',
     more: ['Click a pal in the plan to pick its model, effort and prompt.', 'Tick **Wait for my OK** at a step you want to see first.', '**💬 Change something** works your own words into the plan.', 'It uses several times the tokens of one pal. **🧍 One pal instead** switches for free.', 'Want one, or a designer, a dev and QA? Say so in the job.'] },
   { id: 'flow', in: 'team', icon: '➡️', name: 'Follow the workflow', find: 'steps order waits next stopped approve ok done', at: '.gtag, .hg-name, #manager, #managerBtn',
     say: 'Click the **name of a squad** to see its steps. A pal starts by itself when the steps before its own are done.',

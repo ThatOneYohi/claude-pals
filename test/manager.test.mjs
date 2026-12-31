@@ -128,7 +128,8 @@ test('a team proposal is checked, and always comes with one pal instead', () => 
   alone({ candidates: [member('API', ['.']), member('Site', ['web'])] }, 'the whole folder');
   alone({ candidates: [member('API', ['api']), member('Site')] }, 'nothing of its own');
   alone({ team: { name: 'Booking' } }, 'no shared plan');
-  assert.match(alone({ candidates: ['a', 'b', 'c', 'd'].map((n) => member(n, [n])) }, 'too many').candidates[0].brief, /Build the d/, 'and no part gets lost');
+  assert.match(alone({ candidates: ['a', 'b', 'c', 'd', 'e'].map((n) => member(n, [n])) }, 'too many').candidates[0].brief, /Build the e/, 'and no part gets lost');
+  const four = cleanProposal({ ...TEAM, candidates: ['a', 'b', 'c', 'd'].map((n) => member(n, [n])) }); assert.deepEqual([four.candidates.length, four.team.steps.length], [4, 5], 'four is the most');
   assert.equal(cleanProposal({ ...TEAM, candidates: [member('API', ['src']), member('Src', ['src2'])] }).team.name, 'Booking', 'src2 is not inside src');
   assert.deepEqual(cleanProposal({ ...TEAM, candidates: [TEAM.candidates[0], { ...TEAM.candidates[1], brief: '' }] }).candidates, [], 'never half a team');
   assert.match(alone({ candidates: [member('API', ['api']), member('Texts', ['web'], { model: 'haiku' })] }, 'simple work').reason, /"Texts" is too small/);
