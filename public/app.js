@@ -1,4 +1,4 @@
-import { LOOKS } from './pet.js';
+import { LOOKS, lookOf, lookNumber } from './pet.js';
 import { FACE, KINDS as FACE_KINDS, SPECIES_ICON, faceOk, faceFits } from './face.js';
 import { renderMarkdown, plainMarkdown } from './md.js';
 import { setupThemes, applyTheme, tryTheme, settle, themesHere, chooseTheme, themeFolder } from './theme.js';
@@ -264,7 +264,7 @@ function dropLock(p, id) { p.locks = p.locks.filter((x) => x.id !== id); renderL
 
 function makePet(id, name, { kid = false, parent = null, cwd = '', palette = 0, pick = true, hat = 'none', outfit = 'dress', gear = {} } = {}) {
   if (pets.has(id)) return pets.get(id);
-  const look = LOOKS[palette % LOOKS.length];
+  const look = kid ? LOOKS[palette % LOOKS.length] : lookOf(palette);           // (a helper is never an easter egg)
   const wrap = document.createElement('div');
   wrap.className = kid ? 'kid' : 'pet-wrap';
   wrap.innerHTML = `
@@ -1581,7 +1581,7 @@ function renderShop() {
   const sp = pal?.look.species;
   // face items: the ones for every pal, then the ones for this pal's kind (a cat's slit pupils are no use to a bunny)
   const things = (slot) => slot.items.map(([id, name, price, draw, kind]) => ({ id, name, price, kind, ...(slot.color ? { sw: true, fur: draw } : { draw }) }));
-  const kind = pal && kindOf(w, LOOKS.indexOf(pal.look));                      // and in every world some things are only for its kind there
+  const kind = pal && kindOf(w, lookNumber(pal.look));                      // and in every world some things are only for its kind there
   const list = (tabSlot ? [{ id: null, name: 'Nothing', e: '🚫', price: 0 }, ...things(tabSlot)] : face ? [...FACE[shopTab].filter((i) => faceFits(i, sp, !!pal?.look.boy) && (w === 'yard' || !i.species || pal?.el.dataset[shopTab] === i.id)), ...(local ? things(local).map((h) => ({ ...h, local: true })) : [])] : clothes ? OUTFITS : HATS).filter((h) => !h.kind || h.kind === kind);
   const keyOf = (h) => (slotOf(h) ? `${w}:${slotOf(h).id}:${h.id}` : face ? `${shopTab}:${h.id}` : h.id);
   const has = (h) => h.price === 0 || bagOf(h).includes(keyOf(h));

@@ -44,7 +44,7 @@ export const PAGES = [
     more: ['Every pal keeps its own unsent text. Click another pal and yours is still there when you come back.', '**Shift+Enter** starts a new line. On a phone, Enter does that.'] },
   { id: 'newpal', in: 'work', icon: '✨', name: 'Bring in a new pal', find: 'add create folder directory project look session', at: '#seg', demo: 'new',
     say: 'Choose **✨ New pal**, type its first task and press **Go!** It starts fresh, in the folder you pick.',
-    more: ['With the keyboard: **↑** on the first line, then **→**. Your text comes along.', '**▾** next to the folder lists the ones you used before.', 'Its look is a surprise.', 'There is room for 12 pals. Swipe or scroll the yard sideways to see them all.'] },
+    more: ['With the keyboard: **↑** on the first line, then **→**. Your text comes along.', '**▾** next to the folder lists the ones you used before.', 'Its look is a surprise, and some are rare.', 'There is room for 12 pals. Swipe or scroll the yard sideways to see them all.'] },
   { id: 'queue', in: 'work', icon: '⚡', name: 'Add something while it works', find: 'queue interrupt busy send now wait change mind', at: '#form', demo: 'type', type: ['Also add a test for it', 'Wait, use the blue one'],
     say: 'Just keep typing. Your message waits for the current step. **⚡ Send now** interrupts the pal and sends it right away.',
     more: ['**Ctrl+Enter** does the same as Send now.'] },

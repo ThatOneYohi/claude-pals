@@ -35,6 +35,7 @@ import { SHOPS, YARD_HATS, cleanGear, itemFits, itemKnown, itemOf, worldPrice, T
 import { parsePlace, zonePlace } from './place.mjs';
 import { createUpdates, newsTour, tldr } from './update.mjs';
 import { KINDS as FACE_KINDS, faceOk, faceKnown, speciesOf } from './public/face.js';
+import { rollEgg } from './public/eggs.js';
 import { tagNote } from './public/tags.js';
 import { createRemote, renew, NO_COOKIE } from './remote.mjs';
 import { createSetup } from './tailscale.mjs';
@@ -1552,7 +1553,8 @@ async function startTask(body) {
     const st = await stat(cwd).catch(() => null);
     if (!st?.isDirectory()) throw fail(400, `Folder not found: ${cwd}`);
     if (cwd !== DEFAULT_CWD) setFolders([cwd, ...state.folders]);
-    pet = addPal(freeName(), cwd);
+    const egg = rollEgg([...pets.values()]);
+    pet = egg ? addPal(egg.name, cwd, { palette: egg.palette }) : addPal(freeName(), cwd);
   }
   if (lockId) dropLock(pet, lockId);
   addLog(pet, 'you', prompt + imageNote(images));
