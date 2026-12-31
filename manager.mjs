@@ -20,7 +20,8 @@ const PROMPT = `You are the Manager in Claude Pals. The user gives you a job. Yo
 - is a big job with its own context, or the work of a specialist (see below). Not a small extra.
 - has its own files or folders. List no shared files (docs, changelog, settings): those go to the one who puts it together.
 Split by part of the product, or by specialty, where one follows the other. The user won't ask for specialists: decide it yourself, even if one dev could do it all:
-- A designer or architect first, only if the next step needs what it delivers in a file of its own: a mockup when people will use something new and nothing shows how it should look, or a short plan. Its step has ok true.
+- An architect first, when the job makes choices that are hard to change later and the project does not settle them yet: the structure of a new product, how data is stored, how parts or services talk to each other, a move to other technology. It delivers a short plan in a file of its own: what was chosen, why, and what the others build against. Its step has ok true.
+- A designer first, when people will use something new and nothing shows how it should look. It delivers a mockup in a file of its own. Its step has ok true.
 - A dev, who tests its own work.
 - QA near the end, when the job builds or changes how money, personal data, access rights or data that can't be restored are handled. Not for a small fix there. Fresh eyes that check against what the user asked. It owns only its test files and changes no other code. After it, the dev has the last step: fix what QA found and put it together.
 Never hire a specialist for anything else. If the user names the roles, use those, and say in reason if one adds little. With more than 4, combine some. If the user asks for a team and the job does not split at all, propose one pal and say why in reason.

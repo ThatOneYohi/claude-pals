@@ -56,7 +56,7 @@ What changed for people who use Claude Pals, newest first. The format follows [K
 
 ### Changed
 - Squads are proposed less often. When a part is small or two pals would change the same files, you get one pal, and its card says why. The pal with the last step takes care of shared files like the changelog and offers one pull request for everybody.
-- Squads can be specialists now: like a designer first, then a dev, then QA with fresh eyes. The manager decides this by itself: a designer or architect when the next step needs their work, and QA when a job changes how money, personal data or access is handled. You can also name the roles, up to four.
+- Squads can be specialists now: like a designer first, then a dev, then QA with fresh eyes. The manager decides this by itself: an architect for choices that are hard to change later, a designer for something new to look at, and QA when a job changes how money, personal data or access is handled. You can also name the roles, up to four.
 - Shift+Enter starts a new line, and no longer sends to a new pal. For that, press ↑ on the first line of the message box and then → to **✨ New pal**: ↓ takes you back to the text. What you typed comes along when you switch.
 - ← and → take you out of the message box: → at the end of your text goes to **Send now** and **Go!** and then the Shop, ← at the start goes to the Manager. They no longer switch between Ask and New pal in an empty box.
 - Say bye warns you when a pal isn't done yet: like when it waits for your answer, didn't finish its last task or mentioned work left to do. The check is free.
