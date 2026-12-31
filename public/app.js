@@ -532,7 +532,8 @@ function arrangeYard() {
 }
 // One place per group (bunting, neon, vines…), sized to all of its pals together and standing on the ground, so they stay level even when
 // one pal is working (it has a status line and helpers, so it is taller) and its neighbour is resting. The name is one button on the top edge.
-const placeH = () => (small.matches ? 332 : 432);   // (lower on a phone, so the name stays on the screen)
+// how high a place is, when its bottom is this far down the window: lower on a phone and in a low window, so the name stays below the bar at the top
+const placeH = (bottom) => (small.matches ? 332 : Math.round(Math.max(332, Math.min(432, bottom - 84))));
 const yframes = new Map();   // group id -> place
 function layoutFrames() {
   headsAgain();
@@ -548,7 +549,7 @@ function layoutFrames() {
     bottom: Math.max(...members.map((p) => p.wrap.offsetTop + p.nameBox.offsetTop + p.nameBox.scrollHeight)) + 6,
   }));
   if (!boxes.length) return;
-  const high = placeH(), bottom = Math.max(...boxes.map((b) => b.feet)) + 58, low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
+  const bottom = Math.max(...boxes.map((b) => b.feet)) + 58, high = placeH(yard.getBoundingClientRect().top + bottom), low = Math.max(0, Math.max(...boxes.map((b) => b.bottom)) - bottom);   // low: how far the names and roles go below it
   for (const b of boxes) {
     let f = yframes.get(b.id);
     if (!f) { 
