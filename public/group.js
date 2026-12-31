@@ -1,0 +1,48 @@
+// How a group is doing, in the manager's panel (manager.js opens it when you click the group's name; group.mjs and the server write the words).
+// Clicking never costs more than the first report: after that it shows the last one, until you ask for an update.
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const btn = (className, textContent, onclick, more = {}) => el('button', { type: 'button', className, textContent, onclick, ...more });
+const keyed = (n, key) => { n.dataset.k = key; return n; };                     // so the focus finds its way back after a redraw
+const MARK = { done: ['✅', 'Done'], doing: ['⏳', 'Being done'], waiting: ['✋', 'Waits for another pal'], you: ['🙋', 'Waits for you'], later: ['○', 'Later'] };
+
+// What a pal is doing right now, from what the page knows: always true, also when the report is old
+export const liveLine = (p) => (p.asks.length ? `🙋 ${p.name} needs your OK` : p.resting ? `😴 ${p.name} is paused` : p.busy ? `🟢 ${p.name} works` : `💤 ${p.name} is free`);
+
+// g: the group as the server tells it · crew: its pals · my: { drafts: Map(need id -> your own words) } · act: what you can do · face(p): its head
+export function groupView(g, crew, my, act, face) {
+  const r = g.report, named = (id) => crew.find((p) => p.id === id), busy = !!g.steps;
+  const part = (cls, title, ...kids) => el('section', { className: `mg-part ${cls}` }, el('h4', { textContent: title }), ...kids);
+  const live = el('div', { className: 'gr-live' }, ...crew.map((p) => keyed(btn('chip', liveLine(p), () => act.pal(p), { title: `Read the Log of ${p.name}` }), `pal ${p.id}`)));
+  const head = [live, busy && el('ul', { className: 'mg-steps', role: 'status' }, ...(g.steps.length ? g.steps : ['🗂️ One moment']).map((t) => el('li', { textContent: t })))];
+  if (!r) return [...head, !busy && el('div', { className: 'mg-foot' }, keyed(btn('go', '🔄 Write a report', act.update), 'update'))].filter(Boolean);
+
+  const need = (e) => {
+    const p = named(e.palId), draft = my.drafts.get(e.id), box = el('div', { className: 'gr-need' }, el('p', { textContent: e.text }));
+    if (e.answer) box.append(el('small', { textContent: `✅ You said: ${e.answer}` }));
+    else if (!p) box.append(el('small', { textContent: 'This pal is not in the group any more.' }));
+    else if (draft === undefined && e.quick.length) box.append(el('div', {}, ...e.quick.map((q) => keyed(btn('chip', q, (ev) => act.answer(e, q, ev.currentTarget), { title: `Send this to ${p.name}` }), `quick ${e.id} ${q}`)), keyed(btn('chip', '💬 Something else', () => act.write(e)), `own ${e.id}`)));
+    else {
+      const text = keyed(el('textarea', { rows: 2, maxLength: 15000, value: draft ?? '', placeholder: `Answer ${p.name}, or ask something back…`, ariaLabel: `Your answer to ${p.name}: ${e.text}`, oninput: () => { my.drafts.set(e.id, text.value); } }), `text ${e.id}`);
+      const send = keyed(btn('chip on', `Send to ${p.name}`, () => act.answer(e, text.value, send)), `send ${e.id}`);
+      text.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && !act.touch()) { ev.preventDefault(); send.click(); } };
+      box.append(text, el('div', {}, send, e.quick.length > 0 && keyed(btn('chip', 'Cancel', () => act.cancel(e)), `cancel ${e.id}`)));
+    }
+    return box;
+  };
+  const pass = (e) => {
+    const from = named(e.from), to = named(e.to); if (!from || !to) return false;
+    return el('li', { className: 'gr-pass' }, el('b', { textContent: '🤝' }), el('span', { textContent: e.done ? `${to.name} got this from ${from.name}: ${e.what}` : `${to.name} can go on. ${from.name} finished: ${e.what}` }),
+      !e.done && keyed(btn('chip', 'Pass it on', (ev) => act.pass(e, ev.currentTarget), { title: `Gives ${to.name} what ${from.name} said about it` }), `pass ${e.id}`));
+  };
+  const auto = keyed(el('input', { type: 'checkbox', checked: !!g.auto, onchange: () => act.auto(auto.checked) }), 'auto');
+  const waits = r.needs.length ? part('needs', '🙋 You next', ...r.needs.map(need)) : el('p', { className: 'mg-calm', textContent: '😌 Nothing needs you right now.' });
+  const time = new Date(r.at).toLocaleString([], { ...(new Date(r.at).toDateString() === new Date().toDateString() ? {} : { weekday: 'short' }), hour: '2-digit', minute: '2-digit' });
+  return [...head, el('p', { className: 'mg-headline', textContent: r.headline }), waits,
+    (r.flow.length > 0 || r.pass.length > 0) && part('', '➡️ Flow of work', el('ul', { className: 'gr-flow' }, ...r.flow.map((e) => el('li', {}, el('b', { textContent: MARK[e.state][0], title: MARK[e.state][1], ariaLabel: MARK[e.state][1], role: 'img' }), el('span', { textContent: e.text }))), ...r.pass.map(pass))),
+    part('', '🐾 Who does what', ...r.pals.map((e) => { const p = named(e.palId); return p && el('div', { className: 'gr-who' }, face(p), el('div', {}, el('b', { textContent: p.name }), el('p', { textContent: e.doing }), e.next && el('p', {}, el('em', { textContent: 'Next: ' }), e.next))); })),
+    el('label', { className: 'gr-auto' }, auto, el('span', {}, el('b', { textContent: '🤝 Pass on finished work by itself' }), el('small', { textContent: 'After an update, a pal that waits for a finished one gets the result, without asking you.' }))),
+    r.plain && el('small', { textContent: 'A simple list this time: I could not reach Claude to write it out.' }),
+    el('div', { className: 'mg-foot gr-foot' }, keyed(btn('go', '🔄 Update', act.update, { disabled: busy, title: 'Asks the pals that are working, and writes a new report' }), 'update'),
+      keyed(btn('chip', '📣 Write to all', act.all), 'all'), keyed(btn('chip', 'Ask everyone', act.everyone, { disabled: busy, title: 'Also wakes the pals that are finished. That uses more tokens' }), 'everyone'),
+      el('small', { textContent: `Report from ${time} · ${g.news ? `${g.news} ${g.news === 1 ? 'task' : 'tasks'} finished since` : 'nothing finished since'}` }))].filter(Boolean);
+}

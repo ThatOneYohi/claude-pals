@@ -61,7 +61,7 @@ export const PAGES = [
     tip: { when: 'long', at: '#form', text: 'That is getting long! Press **Tab** or **⤢** for more room to write.' } },
   { id: 'commands', in: 'work', icon: '💬', name: 'Use commands and skills', find: 'slash skill mcp allowed explain summarize manager compact terminal', at: '#form', demo: 'type', type: ['/btw how is it going?', '/summarize', '/allowed'],
     say: 'Type **/** to see them all: your skills, your own commands and the ones built in to Claude Pals.',
-    more: ['**/btw** asks on the side, **/compact** gives a pal a vacation.', '**/manager** finds someone for a job, **/summarize** tells about today.', '**/allowed** shows what pals may always do, and takes it back.', '**/mcp** lists the MCP servers. To log in to one, use **⌨️ Terminal** in the wheel (Mac).', '**/explain** opens this book.'] },
+    more: ['**/btw** asks on the side, **/compact** gives a pal a vacation.', '**/manager** finds someone for a job, **/summarize** tells about today, **/update** about a group.', '**/allowed** shows what pals may always do, and takes it back.', '**/mcp** lists the MCP servers. To log in to one, use **⌨️ Terminal** in the wheel (Mac).', '**/explain** opens this book.'] },
 
   // ---------- Follow along ----------
   { id: 'wheel', in: 'care', icon: '🎡', name: 'Open the wheel', find: 'menu actions click pal pet rename job flick', at: '#wheel', demo: 'wheel',
@@ -116,6 +116,9 @@ export const PAGES = [
   { id: 'group', in: 'team', icon: '🗂️', name: 'Make a group', find: 'groups together write everyone colour', at: '#wheel', demo: 'wheel',
     say: '**🗂️ Group** in the wheel puts pals that belong together side by side. Then **📣** at the bottom writes to all of them.',
     more: ['Everyone who gets the message uses tokens to read it.', '**🗂️ Groups** under the hand lists them all.'] },
+  { id: 'crew', in: 'team', icon: '🚩', name: 'See how a group is doing', find: 'group report update status next flow pass on finished work waiting leader', at: '.gtag, .hg-name, #manager, #managerBtn',
+    say: 'Click the **name of a group**. You see what waits for you, what comes next and who does what.',
+    more: ['Opening it wakes nobody. **🔄 Update**, or **/update**, asks only the pals that are working.', 'Answer a question right there, also in your own words.', '**🤝 Pass it on** gives finished work to a pal that waits for it. The switch below lets the group do that itself, after an update.', 'A dot on the name: somebody finished a task since the report.'] },
 
   // ---------- Have fun ----------
   { id: 'coins', in: 'fun', icon: '🪙', name: 'Earn coins', find: 'xp level happiness heart treat pet', at: '.stats',

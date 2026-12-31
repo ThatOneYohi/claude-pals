@@ -24,6 +24,7 @@ import { offerFor, covered } from './rules.mjs';
 import { CHAPTERS, PAGES } from './public/guide.js';
 import { openSignals, leftovers } from './leftovers.mjs';
 import { writeReport, plainReport, cleanReport } from './report.mjs';
+import { STATUS_QUESTION, wrapPass, cleanForm, savedForm, plainForm, groupRecord, writeGroupReport } from './group.mjs';
 import { cleanTodos, mergeTodos, todosRecord, handoverJob, MAX_NOTE } from './todos.mjs';
 import { scout, cleanCandidate, teamBrief, hiredPrompt, cleanBrain, cleanSubject, cleanStandards, MAX_STANDARDS, MAX_SUBJECTS, MAX_PLAN, EVERYONE } from './manager.mjs';
 import { cleanPay, notePay, noteSide, payOf } from './pay.mjs';
@@ -94,17 +95,18 @@ function setFolders(list) { state.folders = cleanFolders(list); persistSoon(); e
 const JOURNAL_DAYS = 7, MAX_JOURNAL = 400;
 const cleanJournal = (list) => (Array.isArray(list) ? list : []).filter((e) => e && Number.isFinite(e.at) && typeof e.pal === 'string').slice(-MAX_JOURNAL)
   .map((e) => ({ at: e.at, palId: String(e.palId ?? '').slice(0, 20), pal: e.pal.slice(0, 30), role: String(e.role ?? '').slice(0, 60), group: String(e.group ?? '').slice(0, 30), cwd: String(e.cwd ?? '').slice(0, 300), ask: String(e.ask ?? '').slice(0, 500), answer: String(e.answer ?? '').slice(0, 1500), ok: e.ok !== false }));
-const MAX_GROUPS = 12;
+const MAX_GROUPS = 12, MAX_PASSED = 60;
 const GROUP_COLORS = ['#ff7eb0', '#5aa7ff', '#3fc88a', '#ffb347', '#a98bff', '#ff8a5c', '#2fc4c4', '#b7c93a'];
 const cleanGroupName = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
-const tellGroups = () => emit({ type: 'groups', groups: state.groups, pets: Object.fromEntries([...pets.values()].map((q) => [q.id, q.group || ''])) });
+const tellGroups = () => emit({ type: 'groups', groups: state.groups.map(showGroup), pets: Object.fromEntries([...pets.values()].map((q) => [q.id, q.group || ''])) });
 function makeGroup(name, color) {
   const g = { id: randomUUID().slice(0, 8), name, color: GROUP_COLORS.includes(color) ? color : GROUP_COLORS.find((c) => !state.groups.some((x) => x.color === c)) || GROUP_COLORS[state.groups.length % GROUP_COLORS.length] };
   state.groups.push(g);
   return g;
 }
 const cleanGroups = (list) => (Array.isArray(list) ? list : []).filter((g) => g && typeof g.id === 'string' && cleanGroupName(g.name))
-  .slice(0, MAX_GROUPS).map((g) => ({ id: g.id.slice(0, 12), name: cleanGroupName(g.name), color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0] }));
+  .slice(0, MAX_GROUPS).map((g) => ({ id: g.id.slice(0, 12), name: cleanGroupName(g.name), color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0],
+    ...(g.auto === true ? { auto: true } : {}), ...(savedForm(g.report) ? { report: savedForm(g.report) } : {}), ...(Array.isArray(g.passed) ? { passed: g.passed.map(String).slice(-MAX_PASSED) } : {}) }));   // (see "how a group is doing")
 
 // What Claude itself reported (in its init message) the last time it ran in a folder: every usable
 // slash command, which of those are skills, and the installed plugins. Powers the "/" autocomplete.
@@ -241,7 +243,8 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function addLog(pet, kind, text, extra = {}) {
   const mail = (kind === 'pet' || kind === 'err') && !extra.actor;                // the pal talking to you (not its steps, or its helpers): unread until you see it in the Log
-  const entry = { kind, text: clip(String(text), MAX_ENTRY), ...(mail ? { unread: true } : {}), ...extra };
+  const status = pet.status && kind === 'pet' && !extra.actor;                    // only told its group how it is going: no news, and not what it said about its work
+  const entry = { kind, text: clip(String(text), MAX_ENTRY), ...(status ? { status: true } : mail ? { unread: true } : {}), ...extra };
   pet.log.push(entry);
   if (pet.log.length > MAX_LOG) pet.log.shift();
   let total = 0; for (const e of pet.log) total += e.text.length;
@@ -400,7 +403,7 @@ async function fallbackPlugins() { // before Claude has run once: find the newes
 }
 const BUILTIN_DESC = {
   manager: 'Give the manager a job: it proposes up to 3 pals for it, and you hire one',
-  btw: 'Ask a quick side question without interrupting the task', explain: 'Open the guide book. Add a word to go straight to a page, like /explain phone', summarize: 'The manager tells you in short, plain words what got done today and what needs you', compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
+  btw: 'Ask a quick side question without interrupting the task', explain: 'Open the guide book. Add a word to go straight to a page, like /explain phone', update: 'How is the group of this pal doing? What waits for you, what comes next, and who does what', summarize: 'The manager tells you in short, plain words what got done today and what needs you', compact: 'Send the pal on vacation: sum up the conversation to free up its memory', context: 'See what is using up the context window', cost: 'Show usage and cost',
   init: 'Create a CLAUDE.md for this project', clear: 'Start over with an empty conversation', model: 'Pick the model', mcp: 'Show connected MCP servers',
   allowed: 'See or undo what you told pals to always allow', agents: 'Manage sub-agents', memory: 'Edit memory files', review: 'Review a pull request', 'security-review': 'Security review of the pending changes',
 };
@@ -430,7 +433,7 @@ async function listCommands(cwd) {
   let list = [...byName.values()];
   if (exact) { const real = new Set(exact.slash); list = list.filter((c) => real.has(c.name)); } // hide stale / disabled ones
   if (!list.some((c) => c.name === 'allowed')) list.push({ name: 'allowed', desc: BUILTIN_DESC.allowed, kind: 'builtin', source: 'built-in' });
-  for (const n of ['explain', 'summarize', 'manager']) if (!list.some((c) => c.name === n)) list.push({ name: n, desc: BUILTIN_DESC[n], kind: 'builtin', source: 'built-in' });   // answered by Claude Pals itself
+  for (const n of ['explain', 'summarize', 'update', 'manager']) if (!list.some((c) => c.name === n)) list.push({ name: n, desc: BUILTIN_DESC[n], kind: 'builtin', source: 'built-in' });   // answered by Claude Pals itself
   if (!list.some((c) => c.name === 'btw')) list.push({ name: 'btw', desc: BUILTIN_DESC.btw, kind: 'builtin', source: 'built-in' });   // pals answer this one themselves
   const rank = (c) => (c.kind === 'builtin' ? 3 : SOURCE_RANK[c.source] ?? 2);
   return list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
@@ -615,6 +618,7 @@ function clearQueued(pet) {
 // otherwise Claude reads it after the step it is on (like typing while it works in the terminal).
 // from: the pal that wrote it, when it isn't you · group: you sent it to everyone in this group
 function pushMessage(pet, text, now, images, from, group) {
+  pet.status = false; pet.real = null;                                         // (real work again)
   const log = (extra) => (from ? addLog(pet, 'mail', text, { ...extra, from: from.name }) : addLog(pet, 'you', text + imageNote(images), { ...extra, ...(group ? { group: group.name } : {}) }));
   const sent = from ? wrapMail(from.name, text) : withTags(pet, text) + (group ? groupNote(group, pet) : '');
   if (!pet.proc || !pet.stdinOpen || pet.stopping) { // Claude is just wrapping up, or you stopped it: this becomes the next task
@@ -800,7 +804,7 @@ function restPet(pet) {
 }
 // It was interrupted: remember how to go on, with the messages it had not read yet behind that. finished: it was just done, so only those are left.
 function finishRest(pet, finished) {
-  const unread = pet.queued.map((q) => q.full), pr = pet.proc;
+  const unread = pet.queued.filter((q) => !q.status).map((q) => q.full), pr = pet.proc;
   pet.resting = pet.stopping = false;
   pet.waiting.push(...(finished ? [] : [pet.echoed && !pet.trip ? { text: RESUME, images: [] } : pet.job]), ...unread);   // (never got to read its task: that one again)
   if (finished) pet.stoppedOn = null;
@@ -874,16 +878,18 @@ function finishTrip(pet, msg) {                                               //
 
 const isAsk = (e) => e.kind === 'you' || (e.kind === 'mail' && !!e.from);       // something it was asked to do, by you or by another pal
 function recordJournal(pet, ok, text) {
-  if (pet.special) return;
+  if (pet.special || pet.status) return;
   const ask = [...pet.log].reverse().find(isAsk)?.text ?? '';
   state.journal.push({ at: Date.now(), palId: pet.id, pal: pet.name, role: pet.role || '', group: state.groups.find((g) => g.id === pet.group)?.name || '', cwd: pet.cwd,
     ask: clip(String(ask).replace(/\s+/g, ' ').trim(), 500), answer: clip(String(text || '').trim(), 1500), ok });
   const from = Date.now() - JOURNAL_DAYS * 864e5;
   state.journal = state.journal.filter((e) => e.at >= from).slice(-MAX_JOURNAL);
   persistSoon();
+  if (state.groups.some((g) => g.id === pet.group && g.report)) tellGroups();   // (its report has a "finished since")
 }
 function finishTurn(pet, msg) {
   if (pet.gotResult) return;
+  if (pet.real) { msg = pet.real; pet.real = null; pet.status = false; }        // it told its group how it is going after its work was done: the work is what counts
   pet.held = null;
   clearTimeout(pet.grace); pet.grace = null;
   closeStdin(pet); // the turn is over; closing stdin lets Claude exit
@@ -893,15 +899,16 @@ function finishTurn(pet, msg) {
   if (pet.trip) return finishTrip(pet, msg);
   const ok = !msg.is_error;
   if (ok) { pet.jobs++; tellInfo(pet); }
-  const reward = ok ? { xp: 10 + Math.min(pet.tools, 20), coins: 3 + Math.floor(pet.tools / 3) } : null;
+  const status = pet.status, reward = ok && !status ? { xp: 10 + Math.min(pet.tools, 20), coins: 3 + Math.floor(pet.tools / 3) } : null;
   // Counted here, so it also counts when no page is open. An open page adds the same to what it shows, and saves that.
   if (reward && state.save) state.save = cleanSave({ ...state.save, xp: state.save.xp + reward.xp, coins: state.save.coins + reward.coins, tasks: state.save.tasks + 1 });
   const denials = Array.isArray(msg.permission_denials) ? [...new Set(msg.permission_denials.map((d) => d.tool_name))] : [];
   const text = typeof msg.result === 'string' ? msg.result : '';
-  if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
+  if (ok) { if (denials.length) addLog(pet, 'tool', `🚫 Not allowed to use: ${denials.join(', ')}`); if (reward) addLog(pet, 'tool', `+${reward.xp} XP · +${reward.coins} 🪙`); }
   else addLog(pet, 'err', text || 'Something went wrong.');
-  recordJournal(pet, ok, text);
-  emit({ type: 'done', petId: pet.id, ok, text, denials, reward, turns: msg.num_turns, cost: msg.total_cost_usd });
+  recordJournal(pet, ok, text); pet.status = false;
+  emit({ type: 'done', petId: pet.id, ok, text, denials, reward, ...(status ? { status: true } : {}), turns: msg.num_turns, cost: msg.total_cost_usd });
+  if (status && ok) return;
   const t = text.replace(/\s+/g, ' ').trim(), asking = ok && /\?["')\]]*$/.test(t);
   desktopNotify(ok ? (asking ? `❓ ${pet.name} has a question` : `✅ ${pet.name} is done`) : `⚠️ ${pet.name} ran into a problem`, asking ? t.slice(-180) : t || 'Take a look!');
 }
@@ -923,12 +930,14 @@ function handleMessage(pet, msg) {
   }
   if (msg.type === 'user' && msg.isReplay) { // Claude reading one of our messages: the echo tells us a queued one was picked up
     pet.echoed++;
+    if (pet.direct || !pet.queued[0]?.status) pet.ended = null;
     pet.interrupting = false; pet.between = false; // the new message's turn has begun
     if (!/^<local-command/.test(String(msg.message?.content))) { pet.trip = false; comeBack(pet); } // a normal message: this is a task (again)
     if (pet.direct) pet.direct--;   // it never waited in the queue
     else if (pet.echoed > 1 && pet.queued.length) {
       const q = pet.queued.shift();
-      addLog(pet, 'tool', q.from ? `📥 Read ${q.from}'s message` : '📥 Got your message');
+      if (q.status && pet.ended) { pet.real = pet.ended; pet.status = true; }
+      addLog(pet, 'tool', q.status ? '🗂️ Your group asks how it is going' : q.from ? `📥 Read ${q.from}'s message` : '📥 Got your message', q.status ? { reads: q.id } : {});
       emit({ type: 'delivered', petId: pet.id, id: q.id });
     }
     return;
@@ -1024,7 +1033,7 @@ function handleMessage(pet, msg) {
     }
     pet.held = null;
     if (pet.sent > pet.echoed && pet.stdinOpen && !(pet.trip && pet.sent === 1)) {   // a queued message hasn't started yet: give it a moment
-      clearTimeout(pet.grace);
+      clearTimeout(pet.grace); pet.ended = msg;
       pet.grace = setTimeout(() => finishTurn(pet, msg), 8000);
       return;
     }
@@ -1057,6 +1066,7 @@ function claudeArgs(pet) {
 function run(pet, prompt, retried = false, images = []) {
   if (limits.paused) { hold(pet, prompt, images); return; }
   limits.started();
+  pet.ended = pet.real = null;
   const resumed = !!pet.sessionId;
   const args = claudeArgs(pet);
   if (resumed) args.push('--resume', pet.sessionId);
@@ -1099,7 +1109,7 @@ function run(pet, prompt, retried = false, images = []) {
     }
     comeBack(pet);
     if (pet.held && !pet.gotResult) finishTurn(pet, pet.held);   // Claude ended on its own while we were holding the answer back
-    pet.busy = false; pet.last = null; pet.kids = new Map(); pet.children = new Set(); pet.pending = new Map();
+    pet.busy = false; pet.status = false; pet.real = null; pet.last = null; pet.kids = new Map(); pet.children = new Set(); pet.pending = new Map();
     if (!pet.gotResult) {
       const stopped = signal === 'SIGTERM' || wasStopping;
       const text = stopped ? 'Stopped.' : stderr.trim() || `Claude exited (${code ?? signal})`;
@@ -1257,6 +1267,102 @@ function messageGroup(body) {
   return { sent: members.map((p) => p.id) };
 }
 
+// ---------- how a group is doing (group.mjs has the words) ----------
+// The report is written from what the pals said already. Only the ones that are working are asked, because what the others said last is still true.
+// There is no timer: a report starts when you open it for the first time or ask for an update, so nothing here can keep itself going.
+const groupRuns = new Map();                                                    // group id -> the steps of the report being written, in memory only
+const WAIT_FOR_ANSWERS = 60_000;
+const andList = (names) => new Intl.ListFormat('en').format(names);
+const groupById = (id) => { const g = state.groups.find((x) => x.id === String(id)); if (!g) throw fail(404, 'That group is not there any more.'); return g; };
+const showGroup = ({ passed, report: r, ...g }) => {                            // news: how many tasks its pals finished since the report
+  const here = new Set(inGroup(g).map((p) => p.id));
+  return { ...g, ...(groupRuns.has(g.id) ? { steps: groupRuns.get(g.id) } : {}), ...(r ? { report: { ...r, key: undefined }, news: state.journal.filter((e) => e.at > r.at && here.has(e.palId)).length } : {}) };
+};
+const saidIn = (p) => p.log.filter((e) => e.kind === 'pet' && !e.actor && e.text.trim());
+// What a pal said about its last finished work, to pass on: { text, key }, or null when it is working, failed, or never finished anything
+function finishedWork(p) {
+  if (p.busy || p.waiting.length) return null;
+  const last = p.log.findLast((e) => (e.kind === 'pet' && !e.actor && !e.status && e.text.trim()) || e.kind === 'err');
+  return last?.kind === 'pet' ? { text: clip(last.text, 12_000), key: createHash('sha1').update(last.text).digest('hex').slice(0, 10) } : null;
+}
+const passKey = (from, to, work) => `${from.id}>${to.id}:${work.key}`;
+function canPass(g, e) {                                                        // Claude only proposes it. These are the rules, looked up again when it is sent
+  const from = pets.get(e?.from), to = pets.get(e?.to), work = from && finishedWork(from);
+  return !!work && !!to && from !== to && from.group === g.id && to.group === g.id && !to.special && !to.busy && !to.waiting.length && to.log.some(isAsk) && !(g.passed || []).includes(passKey(from, to, work));
+}
+function memberInfo(p) {
+  const all = saidIn(p), last = all.at(-1), work = all.findLast((e) => !e.status), signs = openSignals(p).map((x) => x.record);
+  const state = p.asks.size ? 'WAITING FOR AN APPROVAL from the boss' : p.waiting.length ? `PAUSED, because the usage limit was reached. Goes on by itself ${untilWhen()}` : p.busy ? `WORKING${p.last?.detail ? ` (now: ${clip(String(p.last.detail), 120)})` : ''}`
+    : `NOT WORKING${signs.length ? `; ${signs.join('; ')}` : p.log.some(isAsk) ? '; finished its last task' : ''}`;
+  const said = p.busy ? all.slice(-3) : work && last !== work ? [work, last] : all.slice(-1);
+  return { id: p.id, name: p.name, role: p.role || '', folder: shortDir(p.cwd), working: p.busy, state, ask: p.log.findLast(isAsk)?.text ?? '', said: said.map((e) => e.text) };
+}
+// Asks one pal, and resolves to whether it answered in time
+function askStatus(pet) {
+  const from = pet.log.at(-1), since = () => { const i = pet.log.lastIndexOf(from); return i < 0 ? pet.log : pet.log.slice(i + 1); };
+  if (pet.busy) {                                                               // it reads this after the step it is on, like any message
+    pet.queued.push(Object.defineProperty({ id: randomUUID().slice(0, 6), text: '🗂️ Your group asks how it is going', now: false, status: true }, 'full', { value: { text: STATUS_QUESTION, images: [] } }));
+    emit({ type: 'queued', petId: pet.id, item: pet.queued.at(-1) });
+    if (wire(pet, userMsg(STATUS_QUESTION, []))) pet.sent++;
+  } else { pet.status = true; addLog(pet, 'tool', '🗂️ Your group asks how it is going'); emit({ type: 'start', petId: pet.id }); run(pet, STATUS_QUESTION); }
+  const item = pet.busy ? pet.queued.findLast((q) => q.status) : null, until = Date.now() + WAIT_FOR_ANSWERS;
+  return new Promise((done) => {
+    const look = () => {
+      const news = since(), read = item ? news.findIndex((e) => e.reads === item.id) : 0;
+      if (read >= 0 && news.slice(read).some((e) => e.kind === 'pet' && !e.actor)) return done(true);
+      if (!pets.has(pet.id) || !pet.busy || Date.now() > until) return done(false);
+      setTimeout(look, 250);
+    };
+    look();
+  });
+}
+const mayAsk = (p) => !p.asks.size && !p.waiting.length && !p.trip && !p.stopping && (p.busy ? !!p.proc && p.stdinOpen && !p.between && !p.gotResult : !limits.paused && p.log.some(isAsk));
+function updateGroup(g, how) {
+  if (groupRuns.has(g.id)) return;                                              // (one at a time: every page sees the same one)
+  if (!inGroup(g).length) throw fail(404, `Nobody is in ${g.name} yet. Put a pal in it with 🗂️ Group in its wheel.`);
+  reportOn(g, how).catch((e) => console.error(e));
+}
+async function reportOn(g, { everyone = false, first = false } = {}) {
+  const crew = inGroup(g), steps = []; groupRuns.set(g.id, steps); tellWhy();
+  const step = (text) => { steps.push(text); tellGroups(); };
+  try {
+    const ask = first ? [] : crew.filter((p) => (everyone || p.busy) && mayAsk(p)), rest = crew.filter((p) => !ask.includes(p));
+    if (first) step('📚 Reading what they already told you');
+    else if (rest.length) step(`💤 No need to ask ${andList(rest.map((p) => p.name))}: what they said last is still true`);
+    if (ask.length) step(`✈️ Asking ${andList(ask.map((p) => p.name))}`);
+    await Promise.all(ask.map(async (p) => step(await askStatus(p) ? `💬 ${p.name} answered` : `⏳ No answer from ${p.name} yet: I use what I know`)));
+    const now = inGroup(g).map(memberInfo), record = groupRecord(g.name, now), key = createHash('sha1').update(record).digest('hex').slice(0, 20);
+    if (g.report?.key === key && !g.report.plain) g.report.at = Date.now();       // nothing happened since: it still holds, and costs nothing
+    else if (now.length) {
+      step('📝 Writing it up');
+      const raw = await new Promise((done) => writeGroupReport({ bin: CLAUDE_BIN, env: PAL_ENV, record, names: now.map((m) => m.name) }, done)), newId = () => randomUUID().slice(0, 8);
+      const form = raw && cleanForm(raw, now, newId);
+      if (form) for (const m of now) if (!form.pals.some((e) => e.palId === m.id)) form.pals.push(plainForm([m]).pals[0]);   // (nobody is left out)
+      g.report = { at: Date.now(), key, plain: !form, ...(form || plainForm(now)) };
+    }
+    if (g.report) g.report.pass = g.report.pass.filter((e) => e.done || canPass(g, e));
+  } finally { groupRuns.delete(g.id); persistSoon(); if (state.groups.includes(g)) tellGroups(); tellWhy(); }
+  if (g.auto && !first && state.groups.includes(g)) for (const e of g.report?.pass || []) if (!e.done && canPass(g, e)) passOn(g, e);   // you switched this on. Never from a pal that only just got something itself: it is working then
+}
+// Gives what one pal finished to the one that waits for it. The first pal is not woken: its answer is in its Log.
+function passOn(g, e) {
+  if (!e || e.done) throw fail(404, 'That was passed on already.');
+  if (!canPass(g, e)) throw fail(409, 'That does not fit any more: one of them is working, or left. Ask for an update.');
+  const from = pets.get(e.from), to = pets.get(e.to), work = finishedWork(from);
+  e.done = true; g.passed = [...(g.passed || []), passKey(from, to, work)].slice(-MAX_PASSED);
+  addLog(from, 'tool', `🤝 ${g.name} passed this on to ${to.name}`); addLog(to, 'mail', work.text, { from: from.name });
+  emit({ type: 'mail', petId: from.id, to: to.id }); emit({ type: 'start', petId: to.id });
+  run(to, wrapPass(from.name, g.name, work.text)); persistSoon(); tellGroups();
+}
+async function answerNeed(body) {
+  const g = groupById(body.id), need = g.report?.needs.find((e) => e.id === String(body.need)), text = String(body.text ?? '').trim();
+  if (!need || need.answer) throw fail(404, need ? 'You answered that one already.' : 'That question is not there any more.');
+  if (!text) throw fail(400, 'Say something first!');
+  if (!pets.has(need.palId)) throw fail(404, 'That pal is not here any more.');
+  need.answer = clip(text, 300);                                                // (first, so a second click can't send it twice)
+  try { const r = await startTask({ petId: need.palId, prompt: `About "${need.text}"\n\n${text}` }); persistSoon(); tellGroups(); return r; } catch (e) { need.answer = ''; throw e; }
+}
+
 async function startTask(body) {
   let prompt = String(body.prompt || '').trim();
   let lockPet = null, lockId = null;
@@ -1304,6 +1410,12 @@ async function startTask(body) {
   const about = /^\/explain(?:\s+(.*))?$/i.exec(prompt);
   if (about) { noPictures(); return { explain: (about[1] || '').trim() }; }       // built in: the page opens its guide book with this
   if (/^\/summari[sz]e\s*$/i.test(prompt)) { noPictures(); startReport(); return { manager: 'report' }; }   // built in: the page opens the manager's report with this
+  if (/^\/update\s*$/i.test(prompt)) {                                            // built in: how the group of this pal is doing. The page opens its report with this
+    noPictures();
+    const g = state.groups.find((x) => x.id === pets.get(String(body.petId))?.group);
+    if (!g) throw fail(400, '/update tells how a group is doing. Pick a pal that is in one.');
+    updateGroup(g); return { group: g.id };
+  }
   const boss = /^\/manager(?:\s+([\s\S]*))?$/i.exec(prompt);
   if (boss) {                                                                   // the page opens the manager's panel with this
     noPictures();
@@ -1646,7 +1758,7 @@ const showNews = () => updates.news && { step: updates.news.step, lines: updates
 
 // "Update now": get the new version and restart into it. Only when nobody is working, because a restart would cut that short.
 let updating = false;
-const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/manager', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
+const NOT_NOW = new Set(['/api/task', '/api/group/message', '/api/group/update', '/api/group/answer', '/api/group/pass', '/api/manager', '/api/manager/hire', '/api/manager/report', '/api/now']);   // no new work while the server is about to restart
 // Why a restart has to wait ('' = it can go ahead). The page shows the same sentence at the grey button.
 function whyNot() {
   const all = [...pets.values()], list = (a) => new Intl.ListFormat('en').format(a), are = (a) => (a.length === 1 ? 'is' : 'are');
@@ -1656,6 +1768,7 @@ function whyNot() {
     side.length && `${side.length > 3 ? `${side.length} pals` : list(side)} ${are(side)} answering a side question`,
     search?.phase === 'busy' && 'the manager is looking for pals',
     report?.phase === 'busy' && 'your summary is being written',
+    groupRuns.size && 'a group is writing its report',
   ].filter(Boolean);
   return who.length ? `Can't restart while ${list(who)}: it would cut the work short. Try again when the work is done.` : '';
 }
@@ -1705,7 +1818,7 @@ async function handOver() {
 
 const NOT_HERE = 'You can only do this on the laptop itself.';
 const helloEvent = (phone) => ({
-  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups, folders: showFolders(), manager: showSearch(), report: showReport(), todos: showTodos(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(), limits: limits.info(),
+  type: 'hello', phone: phone?.name || '', ...(phone ? {} : { ...phoneInfo(), claude: claude.info() }), build: buildId(), mode: MODE, cwd: DEFAULT_CWD, save: state.save, desktop: IS_MAC, alerts: state.alerts, groups: state.groups.map(showGroup), folders: showFolders(), manager: showSearch(), report: showReport(), todos: showTodos(), look: themeInfo(), ...worldsInfo(), place: PLACE, news: showNews(), blocked: phone ? NOT_HERE : whyNot(), limits: limits.info(),
   pets: [...pets.values()].map((p) => ({
     id: p.id, name: p.name, role: p.role || '', special: p.special || '', cwd: p.cwd, palette: p.palette, hat: p.hat, outfit: p.outfit, eyes: p.eyes, nose: p.nose, mouth: p.mouth, skin: p.skin, hair: p.hair, laptop: p.laptop, book: p.book, glass: p.glass, hammer: p.hammer, flash: p.flash, gear: p.gear, group: p.group || '', ...memoryOf(p), away: p.away, busy: p.busy, resting: p.waiting.length, info: infoOf(p), lastActive: p.lastActive, log: p.log, last: p.last,
     asks: [...p.asks.values()].map(publicAsk), queued: p.queued,
@@ -1757,6 +1870,9 @@ const server = http.createServer(async (req, res) => {
       if (swapping && NOT_NOW.has(url.pathname)) throw fail(409, 'Claude Code is updating. Try again in a moment.');
       if (url.pathname === '/api/task') out = await startTask(body);
       else if (url.pathname === '/api/group/message') out = messageGroup(body);
+      else if (url.pathname === '/api/group/update') { const g = groupById(body.id); if (body.first !== true || !g.report) updateGroup(g, { everyone: body.everyone === true, first: body.first === true }); }
+      else if (url.pathname === '/api/group/answer') out = await answerNeed(body);
+      else if (url.pathname === '/api/group/pass') { const g = groupById(body.id); passOn(g, g.report?.pass.find((e) => e.id === String(body.pass))); }
       else if (url.pathname === '/api/manager') await startScout(body);
       else if (url.pathname === '/api/manager/end') endSearch();
       else if (url.pathname === '/api/manager/report') startReport();
@@ -1827,6 +1943,7 @@ const server = http.createServer(async (req, res) => {
         } else if (!g) throw fail(404, 'That group is not there any more.');
         else if (act === 'rename') { const name = cleanGroupName(body.name); if (!name) throw fail(400, 'Give the group a name.'); g.name = name; }
         else if (act === 'color') { if (!GROUP_COLORS.includes(body.color)) throw fail(400, 'Not one of the group colours.'); g.color = body.color; }
+        else if (act === 'auto') g.auto = body.on === true;                    // pass on finished work by itself, after an update
         else if (act === 'delete') { state.groups = state.groups.filter((x) => x !== g); for (const q of pets.values()) if (q.group === g.id) q.group = ''; }
         else throw fail(400, 'Unknown group action.');
         persistSoon(); tellGroups();
